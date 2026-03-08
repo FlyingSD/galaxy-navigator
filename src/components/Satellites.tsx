@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { useGLTF, Html } from '@react-three/drei';
+import { useGLTF, Clone, Html } from '@react-three/drei';
 import type * as THREE from 'three';
 import { PLANETS } from '../data/planets';
 
@@ -65,7 +65,7 @@ function SatelliteModel({ sat }: { sat: SatelliteData }) {
 
   return (
     <group ref={groupRef}>
-      <primitive object={scene.clone()} scale={sat.scale} />
+      <Clone object={scene} scale={sat.scale} />
       <Html position={[0, 0.3, 0]} center distanceFactor={10}>
         <div className="bg-black/70 backdrop-blur px-2 py-0.5 rounded-full text-white text-[10px] whitespace-nowrap border border-white/20">
           🛰️ {sat.nameBg}

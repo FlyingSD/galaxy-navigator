@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { useMemo } from 'react';
+import { useDispose } from '../hooks/useDispose';
 
 export function OrbitRing({ distance }: { distance: number }) {
   const points = useMemo(() => {
@@ -14,6 +15,8 @@ export function OrbitRing({ distance }: { distance: number }) {
   const geometry = useMemo(() => {
     return new THREE.BufferGeometry().setFromPoints(points);
   }, [points]);
+
+  useDispose(geometry);
 
   return (
     <line>
