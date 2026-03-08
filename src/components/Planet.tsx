@@ -15,6 +15,8 @@ interface PlanetProps {
 
 export function Planet({ data }: PlanetProps) {
   const isSelected = useAppStore((s) => s.selectedPlanet?.name === data.name);
+  const zoomLevel = useAppStore((s) => s.zoomLevel);
+  const segments = isSelected && zoomLevel === 'planet' ? 32 : 16;
   const groupRef = useRef<THREE.Group>(null!);
   const meshRef = useRef<THREE.Mesh>(null!);
   const moonRef = useRef<THREE.Mesh>(null!);
@@ -69,7 +71,7 @@ export function Planet({ data }: PlanetProps) {
           document.body.style.cursor = 'default';
         }}
       >
-        <sphereGeometry args={[data.radius, 32, 32]} />
+        <sphereGeometry args={[data.radius, segments, segments]} />
         <meshLambertMaterial
           key={texture?.id}
           map={texture}
@@ -88,7 +90,7 @@ export function Planet({ data }: PlanetProps) {
 
       {data.ring && ringTexture && (
         <mesh rotation={[Math.PI / 2 + data.tilt, 0, 0]}>
-          <ringGeometry args={[data.ring.innerRadius, data.ring.outerRadius, 32]} />
+          <ringGeometry args={[data.ring.innerRadius, data.ring.outerRadius, segments]} />
           <meshLambertMaterial
             map={ringTexture}
             side={THREE.DoubleSide}
@@ -100,7 +102,7 @@ export function Planet({ data }: PlanetProps) {
 
       {data.name === 'Earth' && moonTexture && (
         <mesh ref={moonRef}>
-          <sphereGeometry args={[MOON_DATA.radius, 32, 32]} />
+          <sphereGeometry args={[MOON_DATA.radius, 16, 16]} />
           <meshLambertMaterial map={moonTexture} />
         </mesh>
       )}

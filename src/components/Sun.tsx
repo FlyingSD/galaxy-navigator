@@ -22,7 +22,7 @@ export function Sun() {
 
       {/* Sun mesh */}
       <mesh ref={meshRef}>
-        <sphereGeometry args={[SUN_DATA.radius, 32, 32]} />
+        <sphereGeometry args={[SUN_DATA.radius, 24, 24]} />
         <meshBasicMaterial key={texture?.id} map={texture} />
       </mesh>
     </group>
