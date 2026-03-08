@@ -1,12 +1,15 @@
 import { SolarSystem } from './components/SolarSystem';
 import { InfoPanel } from './components/InfoPanel';
+import { WebGLErrorBoundary } from './components/WebGLErrorBoundary';
 import './App.css';
 
 function App() {
   return (
     <div className="w-full h-full relative">
       {/* 3D Scene */}
-      <SolarSystem />
+      <WebGLErrorBoundary>
+        <SolarSystem />
+      </WebGLErrorBoundary>
 
       {/* Title */}
       <div className="absolute top-6 left-6 z-10 pointer-events-none">

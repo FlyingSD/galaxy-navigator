@@ -1,11 +1,12 @@
-import { Suspense, useRef } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Suspense, useRef, useCallback } from 'react';
+import { Canvas, type RootState } from '@react-three/fiber';
 import { OrbitControls, Stars } from '@react-three/drei';
 import { Sun } from './Sun';
 import { Planet } from './Planet';
 import { OrbitRing } from './OrbitRing';
 import { CameraController } from './CameraController';
 import { PLANETS } from '../data/planets';
+import { useAppStore } from '../stores/useAppStore';
 
 function Scene() {
   const controlsRef = useRef<React.ComponentRef<typeof OrbitControls>>(null!);
@@ -41,6 +42,22 @@ function Scene() {
 }
 
 export function SolarSystem() {
+  const handleCreated = useCallback((state: RootState) => {
+    const canvas = state.gl.domElement;
+
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      useAppStore.getState().setWebGLLost(true);
+    };
+
+    const onRestored = () => {
+      useAppStore.getState().setWebGLLost(false);
+    };
+
+    canvas.addEventListener('webglcontextlost', onLost);
+    canvas.addEventListener('webglcontextrestored', onRestored);
+  }, []);
+
   return (
     <Canvas
       camera={{ position: [0, 30, 60], fov: 50, near: 0.1, far: 500 }}
@@ -52,6 +69,7 @@ export function SolarSystem() {
         stencil: false,
         depth: true,
       }}
+      onCreated={handleCreated}
     >
       <Suspense fallback={null}>
         <Scene />
