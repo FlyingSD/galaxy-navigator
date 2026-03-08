@@ -5,8 +5,7 @@ import { Sun } from './Sun';
 import { Planet } from './Planet';
 import { OrbitRing } from './OrbitRing';
 import { CameraController } from './CameraController';
-import { PLANETS } from '../data/planets';
-import type { PlanetData } from '../data/planets';
+import { PLANETS, type PlanetData } from '../data/planets';
 
 interface SolarSystemProps {
   onSelectPlanet: (planet: PlanetData) => void;

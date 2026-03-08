@@ -1,9 +1,8 @@
 import { useRef, useState } from 'react';
-import { useFrame, useLoader } from '@react-three/fiber';
+import { useFrame, useLoader, type ThreeEvent } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import type { PlanetData } from '../data/planets';
-import { MOON_DATA } from '../data/planets';
+import { MOON_DATA, type PlanetData } from '../data/planets';
 import { cameraStore } from '../stores/cameraStore';
 
 interface PlanetProps {
@@ -54,7 +53,7 @@ export function Planet({ data, onSelect, isSelected }: PlanetProps) {
     }
   });
 
-  const handleClick = (e: THREE.Event) => {
+  const handleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     onSelect(data);
   };

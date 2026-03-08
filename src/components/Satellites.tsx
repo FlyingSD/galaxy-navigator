@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF, Html } from '@react-three/drei';
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import { PLANETS } from '../data/planets';
 
 // Configure Draco loader for compressed ISS model
