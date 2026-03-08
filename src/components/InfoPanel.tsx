@@ -1,5 +1,4 @@
 import type { PlanetData } from '../data/planets';
-import { SUN_DATA } from '../data/planets';
 
 interface InfoPanelProps {
   planet: PlanetData | null;

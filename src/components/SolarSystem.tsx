@@ -5,7 +5,6 @@ import { Sun } from './Sun';
 import { Planet } from './Planet';
 import { OrbitRing } from './OrbitRing';
 import { CameraController } from './CameraController';
-import { Satellites } from './Satellites';
 import { PLANETS } from '../data/planets';
 import type { PlanetData } from '../data/planets';
 
@@ -15,7 +14,7 @@ interface SolarSystemProps {
 }
 
 function Scene({ onSelectPlanet, selectedPlanet }: SolarSystemProps) {
-  const controlsRef = useRef<any>(null!);
+  const controlsRef = useRef<React.ComponentRef<typeof OrbitControls>>(null!);
 
   return (
     <>

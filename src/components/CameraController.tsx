@@ -3,8 +3,13 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { cameraStore } from '../stores/cameraStore';
 
+interface OrbitControlsLike {
+  target: THREE.Vector3;
+  update: () => void;
+}
+
 interface CameraControllerProps {
-  controlsRef: React.RefObject<any>;
+  controlsRef: React.RefObject<OrbitControlsLike | null>;
 }
 
 const OVERVIEW_POS = new THREE.Vector3(0, 30, 60);
@@ -22,8 +27,12 @@ export function CameraController({ controlsRef }: CameraControllerProps) {
     const canvas = document.querySelector('canvas');
     if (!canvas) return;
 
-    const onDown = () => { isDragging.current = true; };
-    const onUp = () => { isDragging.current = false; };
+    const onDown = () => {
+      isDragging.current = true;
+    };
+    const onUp = () => {
+      isDragging.current = false;
+    };
 
     canvas.addEventListener('pointerdown', onDown);
     window.addEventListener('pointerup', onUp);
@@ -53,7 +62,7 @@ export function CameraController({ controlsRef }: CameraControllerProps) {
         const desiredPos = new THREE.Vector3(
           t.x + offset * 0.5,
           t.y + offset * 0.4,
-          t.z + offset * 0.7
+          t.z + offset * 0.7,
         );
 
         camera.position.lerp(desiredPos, 0.05);

@@ -18,9 +18,15 @@ export function Planet({ data, onSelect, isSelected }: PlanetProps) {
   const moonRef = useRef<THREE.Mesh>(null!);
   const [hovered, setHovered] = useState(false);
 
-  const texture = useLoader(THREE.TextureLoader, data.texture);
-  const moonTexture = data.name === 'Earth' ? useLoader(THREE.TextureLoader, MOON_DATA.texture) : null;
-  const ringTexture = data.ring ? useLoader(THREE.TextureLoader, data.ring.texture) : null;
+  const texturePaths = [
+    data.texture,
+    ...(data.name === 'Earth' ? [MOON_DATA.texture] : []),
+    ...(data.ring ? [data.ring.texture] : []),
+  ];
+  const textures = useLoader(THREE.TextureLoader, texturePaths);
+  const texture = textures[0];
+  const moonTexture = data.name === 'Earth' ? textures[1] : null;
+  const ringTexture = data.ring ? textures[textures.length - 1] : null;
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
@@ -48,7 +54,7 @@ export function Planet({ data, onSelect, isSelected }: PlanetProps) {
     }
   });
 
-  const handleClick = (e: any) => {
+  const handleClick = (e: THREE.Event) => {
     e.stopPropagation();
     onSelect(data);
   };
@@ -59,8 +65,14 @@ export function Planet({ data, onSelect, isSelected }: PlanetProps) {
         ref={meshRef}
         rotation={[data.tilt, 0, 0]}
         onClick={handleClick}
-        onPointerOver={() => { setHovered(true); document.body.style.cursor = 'pointer'; }}
-        onPointerOut={() => { setHovered(false); document.body.style.cursor = 'default'; }}
+        onPointerOver={() => {
+          setHovered(true);
+          document.body.style.cursor = 'pointer';
+        }}
+        onPointerOut={() => {
+          setHovered(false);
+          document.body.style.cursor = 'default';
+        }}
       >
         <sphereGeometry args={[data.radius, 32, 32]} />
         <meshLambertMaterial
