@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
-import { useFrame, useLoader, type ThreeEvent } from '@react-three/fiber';
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { MOON_DATA, type PlanetData } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
+import { useManagedTexture } from '../hooks/useTexture';
 
 // Module-level scratch vector for getWorldPosition — avoids allocation in useFrame
 const _worldPos = new THREE.Vector3();
@@ -19,15 +20,9 @@ export function Planet({ data }: PlanetProps) {
   const moonRef = useRef<THREE.Mesh>(null!);
   const [hovered, setHovered] = useState(false);
 
-  const texturePaths = [
-    data.texture,
-    ...(data.name === 'Earth' ? [MOON_DATA.texture] : []),
-    ...(data.ring ? [data.ring.texture] : []),
-  ];
-  const textures = useLoader(THREE.TextureLoader, texturePaths);
-  const texture = textures[0];
-  const moonTexture = data.name === 'Earth' ? textures[1] : null;
-  const ringTexture = data.ring ? textures[textures.length - 1] : null;
+  const texture = useManagedTexture(data.texture);
+  const moonTexture = useManagedTexture(data.name === 'Earth' ? MOON_DATA.texture : '');
+  const ringTexture = useManagedTexture(data.ring?.texture ?? '');
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
@@ -76,6 +71,7 @@ export function Planet({ data }: PlanetProps) {
       >
         <sphereGeometry args={[data.radius, 32, 32]} />
         <meshLambertMaterial
+          key={texture?.id}
           map={texture}
           emissive={hovered ? '#334' : '#000'}
           emissiveIntensity={hovered ? 0.3 : 0}

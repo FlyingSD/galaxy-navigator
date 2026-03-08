@@ -1,11 +1,12 @@
 import { useRef } from 'react';
-import { useFrame, useLoader } from '@react-three/fiber';
-import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
+import type * as THREE from 'three';
 import { SUN_DATA } from '../data/planets';
+import { useManagedTexture } from '../hooks/useTexture';
 
 export function Sun() {
   const meshRef = useRef<THREE.Mesh>(null!);
-  const texture = useLoader(THREE.TextureLoader, SUN_DATA.texture);
+  const texture = useManagedTexture(SUN_DATA.texture);
 
   useFrame(() => {
     if (meshRef.current) {
@@ -22,7 +23,7 @@ export function Sun() {
       {/* Sun mesh */}
       <mesh ref={meshRef}>
         <sphereGeometry args={[SUN_DATA.radius, 32, 32]} />
-        <meshBasicMaterial map={texture} />
+        <meshBasicMaterial key={texture?.id} map={texture} />
       </mesh>
     </group>
   );
