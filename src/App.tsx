@@ -1,22 +1,12 @@
-import { useState, useCallback } from 'react';
 import { SolarSystem } from './components/SolarSystem';
 import { InfoPanel } from './components/InfoPanel';
-import type { PlanetData } from './data/planets';
-import { cameraStore } from './stores/cameraStore';
 import './App.css';
 
 function App() {
-  const [selectedPlanet, setSelectedPlanet] = useState<PlanetData | null>(null);
-
-  const handleClose = useCallback(() => {
-    setSelectedPlanet(null);
-    cameraStore.hasTarget = false;
-  }, []);
-
   return (
     <div className="w-full h-full relative">
       {/* 3D Scene */}
-      <SolarSystem onSelectPlanet={setSelectedPlanet} selectedPlanet={selectedPlanet} />
+      <SolarSystem />
 
       {/* Title */}
       <div className="absolute top-6 left-6 z-10 pointer-events-none">
@@ -27,7 +17,7 @@ function App() {
       </div>
 
       {/* Info Panel */}
-      <InfoPanel planet={selectedPlanet} onClose={handleClose} />
+      <InfoPanel />
     </div>
   );
 }

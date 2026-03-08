@@ -5,14 +5,9 @@ import { Sun } from './Sun';
 import { Planet } from './Planet';
 import { OrbitRing } from './OrbitRing';
 import { CameraController } from './CameraController';
-import { PLANETS, type PlanetData } from '../data/planets';
+import { PLANETS } from '../data/planets';
 
-interface SolarSystemProps {
-  onSelectPlanet: (planet: PlanetData) => void;
-  selectedPlanet: PlanetData | null;
-}
-
-function Scene({ onSelectPlanet, selectedPlanet }: SolarSystemProps) {
+function Scene() {
   const controlsRef = useRef<React.ComponentRef<typeof OrbitControls>>(null!);
 
   return (
@@ -26,12 +21,7 @@ function Scene({ onSelectPlanet, selectedPlanet }: SolarSystemProps) {
       ))}
 
       {PLANETS.map((planet) => (
-        <Planet
-          key={planet.name}
-          data={planet}
-          onSelect={onSelectPlanet}
-          isSelected={selectedPlanet?.name === planet.name}
-        />
+        <Planet key={planet.name} data={planet} />
       ))}
 
       {/* <Satellites /> temporarily disabled — testing GPU stability */}
@@ -50,7 +40,7 @@ function Scene({ onSelectPlanet, selectedPlanet }: SolarSystemProps) {
   );
 }
 
-export function SolarSystem({ onSelectPlanet, selectedPlanet }: SolarSystemProps) {
+export function SolarSystem() {
   return (
     <Canvas
       camera={{ position: [0, 30, 60], fov: 50, near: 0.1, far: 500 }}
@@ -64,7 +54,7 @@ export function SolarSystem({ onSelectPlanet, selectedPlanet }: SolarSystemProps
       }}
     >
       <Suspense fallback={null}>
-        <Scene onSelectPlanet={onSelectPlanet} selectedPlanet={selectedPlanet} />
+        <Scene />
       </Suspense>
     </Canvas>
   );

@@ -3,15 +3,17 @@ import { useFrame, useLoader, type ThreeEvent } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { MOON_DATA, type PlanetData } from '../data/planets';
-import { cameraStore } from '../stores/cameraStore';
+import { useAppStore } from '../stores/useAppStore';
+
+// Module-level scratch vector for getWorldPosition — avoids allocation in useFrame
+const _worldPos = new THREE.Vector3();
 
 interface PlanetProps {
   data: PlanetData;
-  onSelect: (planet: PlanetData) => void;
-  isSelected: boolean;
 }
 
-export function Planet({ data, onSelect, isSelected }: PlanetProps) {
+export function Planet({ data }: PlanetProps) {
+  const isSelected = useAppStore((s) => s.selectedPlanet?.name === data.name);
   const groupRef = useRef<THREE.Group>(null!);
   const meshRef = useRef<THREE.Mesh>(null!);
   const moonRef = useRef<THREE.Mesh>(null!);
@@ -34,11 +36,10 @@ export function Planet({ data, onSelect, isSelected }: PlanetProps) {
       groupRef.current.position.x = Math.cos(t * data.orbitSpeed * 10) * data.distance;
       groupRef.current.position.z = Math.sin(t * data.orbitSpeed * 10) * data.distance;
 
-      // Write position to shared store when selected
+      // Write position to store when selected
       if (isSelected) {
-        groupRef.current.getWorldPosition(cameraStore.targetPosition);
-        cameraStore.hasTarget = true;
-        cameraStore.targetRadius = data.radius;
+        groupRef.current.getWorldPosition(_worldPos);
+        useAppStore.getState().setCameraTarget(_worldPos, data.radius);
       }
     }
 
@@ -55,7 +56,7 @@ export function Planet({ data, onSelect, isSelected }: PlanetProps) {
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
-    onSelect(data);
+    useAppStore.getState().selectPlanet(data);
   };
 
   return (
