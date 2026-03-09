@@ -10,20 +10,26 @@ import { useAppStore } from '../stores/useAppStore';
 
 function Scene() {
   const controlsRef = useRef<React.ComponentRef<typeof OrbitControls>>(null!);
+  const zoomLevel = useAppStore((s) => s.zoomLevel);
+  const selectedPlanetName = useAppStore((s) => s.selectedPlanet?.name);
 
   return (
     <>
-      <Stars radius={200} depth={100} count={2000} factor={4} saturation={0} fade speed={1} />
+      {zoomLevel === 2 && (
+        <Stars radius={200} depth={100} count={2000} factor={4} saturation={0} fade speed={1} />
+      )}
       <ambientLight intensity={0.4} />
-      <Sun />
+      {zoomLevel >= 2 && <Sun />}
 
-      {PLANETS.map((planet) => (
-        <OrbitRing key={`orbit-${planet.name}`} distance={planet.distance} />
-      ))}
+      {zoomLevel >= 2 &&
+        PLANETS.map((planet) => (
+          <OrbitRing key={`orbit-${planet.name}`} distance={planet.distance} />
+        ))}
 
-      {PLANETS.map((planet) => (
-        <Planet key={planet.name} data={planet} />
-      ))}
+      {PLANETS.map((planet) => {
+        const show = zoomLevel <= 3 || selectedPlanetName === planet.name;
+        return show ? <Planet key={planet.name} data={planet} /> : null;
+      })}
 
       {/* <Satellites /> temporarily disabled — testing GPU stability */}
       <CameraController controlsRef={controlsRef} />

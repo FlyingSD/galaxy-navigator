@@ -80,7 +80,7 @@ export function Planet({ data }: PlanetProps) {
         />
       </mesh>
 
-      {(hovered || isSelected) && (
+      {(isSelected || (hovered && zoomLevel >= 3)) && (
         <Html position={[0, data.radius + 0.5, 0]} center distanceFactor={20}>
           <div className="bg-black/70 backdrop-blur px-3 py-1 rounded-full text-white text-sm whitespace-nowrap border border-white/20">
             {data.nameBg}
