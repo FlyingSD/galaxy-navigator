@@ -42,8 +42,8 @@ function Scene() {
         enablePan
         enableZoom
         enableRotate
-        minDistance={1}
-        maxDistance={400}
+        minDistance={zoomLevel <= 1 ? 10 : 1}
+        maxDistance={zoomLevel <= 1 ? 400 : 150}
         zoomSpeed={0.8}
       />
     </>
