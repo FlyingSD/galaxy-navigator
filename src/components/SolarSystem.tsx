@@ -10,6 +10,7 @@ import { ConstellationLines } from './ConstellationLines';
 import { StarLabels } from './StarLabels';
 import { PLANETS } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
+import { textureManager } from '../lib/TextureManager';
 
 function Scene() {
   const controlsRef = useRef<React.ComponentRef<typeof OrbitControls>>(null!);
@@ -43,7 +44,7 @@ function Scene() {
         enableZoom
         enableRotate
         minDistance={zoomLevel <= 1 ? 10 : 1}
-        maxDistance={zoomLevel <= 1 ? 400 : 150}
+        maxDistance={400}
         zoomSpeed={0.8}
       />
     </>
@@ -52,6 +53,9 @@ function Scene() {
 
 export function SolarSystem() {
   const handleCreated = useCallback((state: RootState) => {
+    // Initialize KTX2 transcoder with the WebGL renderer
+    textureManager.initKTX2(state.gl);
+
     const canvas = state.gl.domElement;
 
     const onLost = (e: Event) => {
@@ -71,9 +75,9 @@ export function SolarSystem() {
     <Canvas
       camera={{ position: [0, 100, 300], fov: 50, near: 1, far: 2000 }}
       style={{ width: '100%', height: '100%' }}
-      dpr={1}
+      dpr={[0.5, 1]}
       gl={{
-        powerPreference: 'low-power',
+        powerPreference: 'high-performance',
         antialias: false,
         stencil: false,
         depth: true,

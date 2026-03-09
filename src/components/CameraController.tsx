@@ -13,6 +13,8 @@ interface CameraControllerProps {
   controlsRef: React.RefObject<OrbitControlsLike | null>;
 }
 
+type CameraState = 'idle' | 'flying' | 'orbiting' | 'returning';
+
 const GALAXY_POS = new THREE.Vector3(0, 100, 300);
 const OVERVIEW_POS = new THREE.Vector3(0, 30, 60);
 const CENTER = new THREE.Vector3(0, 0, 0);
@@ -22,9 +24,8 @@ const _desiredPos = new THREE.Vector3();
 const _delta = new THREE.Vector3();
 
 export function CameraController({ controlsRef }: CameraControllerProps) {
-  const isReturning = useRef(false);
+  const cameraState = useRef<CameraState>('idle');
   const isDragging = useRef(false);
-  const arrivedAtPlanet = useRef(false);
   const lastTarget = useRef(new THREE.Vector3());
 
   // Track when user is manually controlling camera
@@ -47,12 +48,15 @@ export function CameraController({ controlsRef }: CameraControllerProps) {
     };
   }, []);
 
-  useFrame((state) => {
+  useFrame((state, dt) => {
     if (!controlsRef.current) return;
     const controls = controlsRef.current;
     const cam = state.camera as THREE.PerspectiveCamera;
 
     const { cameraTarget, zoomLevel, setZoomLevel } = useAppStore.getState();
+
+    // Delta-based damping factor (frame-rate independent)
+    const factor = 1 - Math.pow(0.001, dt);
 
     // --- Zoom level computation ---
     let newLevel = zoomLevel;
@@ -80,25 +84,29 @@ export function CameraController({ controlsRef }: CameraControllerProps) {
       const t = cameraTarget.position;
 
       // Detect planet switch — if target jumped far, re-fly
-      if (arrivedAtPlanet.current && lastTarget.current.distanceTo(t) > 3) {
-        arrivedAtPlanet.current = false;
+      if (cameraState.current === 'orbiting' && lastTarget.current.distanceTo(t) > 3) {
+        cameraState.current = 'flying';
       }
 
-      // Only auto-fly if we haven't arrived yet
-      if (!arrivedAtPlanet.current) {
+      // Start flying when target appears and we're idle or returning
+      if (cameraState.current === 'idle' || cameraState.current === 'returning') {
+        cameraState.current = 'flying';
+      }
+
+      if (cameraState.current === 'flying') {
         const offset = cameraTarget.radius * 4 + 2;
 
         _desiredPos.set(t.x + offset * 0.5, t.y + offset * 0.4, t.z + offset * 0.7);
 
-        cam.position.lerp(_desiredPos, 0.05);
-        controls.target.lerp(t, 0.05);
+        cam.position.lerp(_desiredPos, factor);
+        controls.target.lerp(t, factor);
         controls.update();
 
         // Check if we've arrived close enough
         if (cam.position.distanceTo(_desiredPos) < 0.5) {
-          arrivedAtPlanet.current = true;
+          cameraState.current = 'orbiting';
         }
-      } else {
+      } else if (cameraState.current === 'orbiting') {
         // We've arrived — only update the orbit center to follow the planet
         // Don't touch camera position — let OrbitControls handle it
         if (!isDragging.current) {
@@ -111,19 +119,22 @@ export function CameraController({ controlsRef }: CameraControllerProps) {
       }
 
       lastTarget.current.copy(t);
-      isReturning.current = true;
-    } else if (isReturning.current) {
+    } else if (cameraState.current === 'flying' || cameraState.current === 'orbiting') {
+      // Planet deselected — start returning
+      cameraState.current = 'returning';
+    }
+
+    if (cameraState.current === 'returning') {
       // Fly back: choose target based on how far away we are
       const distFromOrigin = cam.position.distanceTo(CENTER);
       const flyTarget = distFromOrigin > 160 ? GALAXY_POS : OVERVIEW_POS;
 
-      arrivedAtPlanet.current = false;
-      cam.position.lerp(flyTarget, 0.03);
-      controls.target.lerp(CENTER, 0.03);
+      cam.position.lerp(flyTarget, factor);
+      controls.target.lerp(CENTER, factor);
       controls.update();
 
       if (cam.position.distanceTo(flyTarget) < 1) {
-        isReturning.current = false;
+        cameraState.current = 'idle';
       }
     }
   });

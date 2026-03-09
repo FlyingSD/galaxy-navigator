@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useRef, useMemo, useCallback } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { MOON_DATA, type PlanetData } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
 import { useManagedTexture } from '../hooks/useTexture';
+import { useDisposeAll } from '../hooks/useDispose';
 
 // Module-level scratch vector for getWorldPosition — avoids allocation in useFrame
 const _worldPos = new THREE.Vector3();
@@ -20,7 +21,7 @@ export function Planet({ data }: PlanetProps) {
   const groupRef = useRef<THREE.Group>(null!);
   const meshRef = useRef<THREE.Mesh>(null!);
   const moonRef = useRef<THREE.Mesh>(null!);
-  const [hovered, setHovered] = useState(false);
+  const hoveredRef = useRef(false);
 
   const useHighRes = isSelected && zoomLevel >= 3;
   const texPath = useHighRes ? data.textures.high : data.textures.low;
@@ -34,6 +35,48 @@ export function Planet({ data }: PlanetProps) {
       : data.ring.textures.low
     : '';
   const ringTexture = useManagedTexture(ringTexPath);
+
+  // Memoized geometries and materials
+  const planetGeo = useMemo(
+    () => new THREE.SphereGeometry(data.radius, segments, segments),
+    [data.radius, segments],
+  );
+  const planetMat = useMemo(() => new THREE.MeshLambertMaterial({ map: texture }), [texture]);
+
+  const ringGeo = useMemo(
+    () =>
+      data.ring
+        ? new THREE.RingGeometry(data.ring.innerRadius, data.ring.outerRadius, segments)
+        : null,
+    [data.ring, segments],
+  );
+  const ringMat = useMemo(
+    () =>
+      data.ring && ringTexture
+        ? new THREE.MeshLambertMaterial({
+            map: ringTexture,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.8,
+          })
+        : null,
+    [data.ring, ringTexture],
+  );
+
+  const moonGeo = useMemo(
+    () => (data.name === 'Earth' ? new THREE.SphereGeometry(MOON_DATA.radius, 16, 16) : null),
+    [data.name],
+  );
+  const moonMat = useMemo(
+    () =>
+      data.name === 'Earth' && moonTexture
+        ? new THREE.MeshLambertMaterial({ map: moonTexture })
+        : null,
+    [data.name, moonTexture],
+  );
+
+  // Dispose all GPU resources on unmount
+  useDisposeAll([planetGeo, planetMat, ringGeo, ringMat, moonGeo, moonMat]);
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
@@ -60,10 +103,29 @@ export function Planet({ data }: PlanetProps) {
     }
   });
 
-  const handleClick = (e: ThreeEvent<MouseEvent>) => {
-    e.stopPropagation();
-    useAppStore.getState().selectPlanet(data);
-  };
+  const handleClick = useCallback(
+    (e: ThreeEvent<MouseEvent>) => {
+      e.stopPropagation();
+      useAppStore.getState().selectPlanet(data);
+    },
+    [data],
+  );
+
+  const handlePointerOver = useCallback((e: ThreeEvent<PointerEvent>) => {
+    hoveredRef.current = true;
+    document.body.style.cursor = 'pointer';
+    const mat = e.object.material as THREE.MeshLambertMaterial;
+    mat.emissive.set('#334');
+    mat.emissiveIntensity = 0.3;
+  }, []);
+
+  const handlePointerOut = useCallback((e: ThreeEvent<PointerEvent>) => {
+    hoveredRef.current = false;
+    document.body.style.cursor = 'default';
+    const mat = e.object.material as THREE.MeshLambertMaterial;
+    mat.emissive.set('#000');
+    mat.emissiveIntensity = 0;
+  }, []);
 
   return (
     <group ref={groupRef}>
@@ -71,25 +133,13 @@ export function Planet({ data }: PlanetProps) {
         ref={meshRef}
         rotation={[data.tilt, 0, 0]}
         onClick={handleClick}
-        onPointerOver={() => {
-          setHovered(true);
-          document.body.style.cursor = 'pointer';
-        }}
-        onPointerOut={() => {
-          setHovered(false);
-          document.body.style.cursor = 'default';
-        }}
-      >
-        <sphereGeometry args={[data.radius, segments, segments]} />
-        <meshLambertMaterial
-          key={texture?.id}
-          map={texture}
-          emissive={hovered ? '#334' : '#000'}
-          emissiveIntensity={hovered ? 0.3 : 0}
-        />
-      </mesh>
+        onPointerOver={handlePointerOver}
+        onPointerOut={handlePointerOut}
+        geometry={planetGeo}
+        material={planetMat}
+      />
 
-      {(isSelected || (hovered && zoomLevel >= 3)) && (
+      {isSelected && (
         <Html position={[0, data.radius + 0.5, 0]} center distanceFactor={20}>
           <div className="bg-black/70 backdrop-blur px-3 py-1 rounded-full text-white text-sm whitespace-nowrap border border-white/20">
             {data.nameBg}
@@ -97,23 +147,12 @@ export function Planet({ data }: PlanetProps) {
         </Html>
       )}
 
-      {data.ring && ringTexture && (
-        <mesh rotation={[Math.PI / 2 + data.tilt, 0, 0]}>
-          <ringGeometry args={[data.ring.innerRadius, data.ring.outerRadius, segments]} />
-          <meshLambertMaterial
-            map={ringTexture}
-            side={THREE.DoubleSide}
-            transparent
-            opacity={0.8}
-          />
-        </mesh>
+      {data.ring && ringGeo && ringMat && (
+        <mesh rotation={[Math.PI / 2 + data.tilt, 0, 0]} geometry={ringGeo} material={ringMat} />
       )}
 
-      {data.name === 'Earth' && moonTexture && (
-        <mesh ref={moonRef}>
-          <sphereGeometry args={[MOON_DATA.radius, 16, 16]} />
-          <meshLambertMaterial map={moonTexture} />
-        </mesh>
+      {data.name === 'Earth' && moonGeo && moonMat && (
+        <mesh ref={moonRef} geometry={moonGeo} material={moonMat} />
       )}
     </group>
   );
