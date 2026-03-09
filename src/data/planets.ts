@@ -2,11 +2,11 @@ export interface PlanetData {
   name: string;
   nameBg: string;
   texture: string;
-  radius: number;        // visual radius in scene units
-  distance: number;      // distance from sun in scene units
-  orbitSpeed: number;    // radians per frame
+  radius: number; // visual radius in scene units
+  distance: number; // distance from sun in scene units
+  orbitSpeed: number; // radians per frame
   rotationSpeed: number; // self-rotation speed
-  tilt: number;          // axial tilt in radians
+  tilt: number; // axial tilt in radians
   ring?: {
     texture: string;
     innerRadius: number;

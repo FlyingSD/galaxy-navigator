@@ -1,0 +1,9 @@
+node_modules
+dist
+dist-ssr
+package-lock.json
+public/draco
+public/models
+public/textures
+*.glb
+*.wasm

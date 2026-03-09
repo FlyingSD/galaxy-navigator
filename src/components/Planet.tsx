@@ -1,26 +1,30 @@
 import { useRef, useState } from 'react';
-import { useFrame, useLoader } from '@react-three/fiber';
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import type { PlanetData } from '../data/planets';
-import { MOON_DATA } from '../data/planets';
-import { cameraStore } from '../stores/cameraStore';
+import { MOON_DATA, type PlanetData } from '../data/planets';
+import { useAppStore } from '../stores/useAppStore';
+import { useManagedTexture } from '../hooks/useTexture';
+
+// Module-level scratch vector for getWorldPosition — avoids allocation in useFrame
+const _worldPos = new THREE.Vector3();
 
 interface PlanetProps {
   data: PlanetData;
-  onSelect: (planet: PlanetData) => void;
-  isSelected: boolean;
 }
 
-export function Planet({ data, onSelect, isSelected }: PlanetProps) {
+export function Planet({ data }: PlanetProps) {
+  const isSelected = useAppStore((s) => s.selectedPlanet?.name === data.name);
+  const zoomLevel = useAppStore((s) => s.zoomLevel);
+  const segments = isSelected && zoomLevel === 'planet' ? 32 : 16;
   const groupRef = useRef<THREE.Group>(null!);
   const meshRef = useRef<THREE.Mesh>(null!);
   const moonRef = useRef<THREE.Mesh>(null!);
   const [hovered, setHovered] = useState(false);
 
-  const texture = useLoader(THREE.TextureLoader, data.texture);
-  const moonTexture = data.name === 'Earth' ? useLoader(THREE.TextureLoader, MOON_DATA.texture) : null;
-  const ringTexture = data.ring ? useLoader(THREE.TextureLoader, data.ring.texture) : null;
+  const texture = useManagedTexture(data.texture);
+  const moonTexture = useManagedTexture(data.name === 'Earth' ? MOON_DATA.texture : '');
+  const ringTexture = useManagedTexture(data.ring?.texture ?? '');
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
@@ -29,11 +33,10 @@ export function Planet({ data, onSelect, isSelected }: PlanetProps) {
       groupRef.current.position.x = Math.cos(t * data.orbitSpeed * 10) * data.distance;
       groupRef.current.position.z = Math.sin(t * data.orbitSpeed * 10) * data.distance;
 
-      // Write position to shared store when selected
+      // Write position to store when selected
       if (isSelected) {
-        groupRef.current.getWorldPosition(cameraStore.targetPosition);
-        cameraStore.hasTarget = true;
-        cameraStore.targetRadius = data.radius;
+        groupRef.current.getWorldPosition(_worldPos);
+        useAppStore.getState().setCameraTarget(_worldPos, data.radius);
       }
     }
 
@@ -48,9 +51,9 @@ export function Planet({ data, onSelect, isSelected }: PlanetProps) {
     }
   });
 
-  const handleClick = (e: any) => {
+  const handleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
-    onSelect(data);
+    useAppStore.getState().selectPlanet(data);
   };
 
   return (
@@ -59,11 +62,18 @@ export function Planet({ data, onSelect, isSelected }: PlanetProps) {
         ref={meshRef}
         rotation={[data.tilt, 0, 0]}
         onClick={handleClick}
-        onPointerOver={() => { setHovered(true); document.body.style.cursor = 'pointer'; }}
-        onPointerOut={() => { setHovered(false); document.body.style.cursor = 'default'; }}
+        onPointerOver={() => {
+          setHovered(true);
+          document.body.style.cursor = 'pointer';
+        }}
+        onPointerOut={() => {
+          setHovered(false);
+          document.body.style.cursor = 'default';
+        }}
       >
-        <sphereGeometry args={[data.radius, 32, 32]} />
+        <sphereGeometry args={[data.radius, segments, segments]} />
         <meshLambertMaterial
+          key={texture?.id}
           map={texture}
           emissive={hovered ? '#334' : '#000'}
           emissiveIntensity={hovered ? 0.3 : 0}
@@ -80,7 +90,7 @@ export function Planet({ data, onSelect, isSelected }: PlanetProps) {
 
       {data.ring && ringTexture && (
         <mesh rotation={[Math.PI / 2 + data.tilt, 0, 0]}>
-          <ringGeometry args={[data.ring.innerRadius, data.ring.outerRadius, 32]} />
+          <ringGeometry args={[data.ring.innerRadius, data.ring.outerRadius, segments]} />
           <meshLambertMaterial
             map={ringTexture}
             side={THREE.DoubleSide}
@@ -92,7 +102,7 @@ export function Planet({ data, onSelect, isSelected }: PlanetProps) {
 
       {data.name === 'Earth' && moonTexture && (
         <mesh ref={moonRef}>
-          <sphereGeometry args={[MOON_DATA.radius, 32, 32]} />
+          <sphereGeometry args={[MOON_DATA.radius, 16, 16]} />
           <meshLambertMaterial map={moonTexture} />
         </mesh>
       )}

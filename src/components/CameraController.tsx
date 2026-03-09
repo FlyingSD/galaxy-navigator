@@ -1,14 +1,23 @@
 import { useRef, useEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { cameraStore } from '../stores/cameraStore';
+import { useAppStore } from '../stores/useAppStore';
+
+interface OrbitControlsLike {
+  target: THREE.Vector3;
+  update: () => void;
+}
 
 interface CameraControllerProps {
-  controlsRef: React.RefObject<any>;
+  controlsRef: React.RefObject<OrbitControlsLike | null>;
 }
 
 const OVERVIEW_POS = new THREE.Vector3(0, 30, 60);
 const CENTER = new THREE.Vector3(0, 0, 0);
+
+// Module-level scratch vectors — reused every frame, no allocations in useFrame
+const _desiredPos = new THREE.Vector3();
+const _delta = new THREE.Vector3();
 
 export function CameraController({ controlsRef }: CameraControllerProps) {
   const { camera } = useThree();
@@ -22,8 +31,12 @@ export function CameraController({ controlsRef }: CameraControllerProps) {
     const canvas = document.querySelector('canvas');
     if (!canvas) return;
 
-    const onDown = () => { isDragging.current = true; };
-    const onUp = () => { isDragging.current = false; };
+    const onDown = () => {
+      isDragging.current = true;
+    };
+    const onUp = () => {
+      isDragging.current = false;
+    };
 
     canvas.addEventListener('pointerdown', onDown);
     window.addEventListener('pointerup', onUp);
@@ -37,8 +50,10 @@ export function CameraController({ controlsRef }: CameraControllerProps) {
     if (!controlsRef.current) return;
     const controls = controlsRef.current;
 
-    if (cameraStore.hasTarget) {
-      const t = cameraStore.targetPosition;
+    const { cameraTarget } = useAppStore.getState();
+
+    if (cameraTarget) {
+      const t = cameraTarget.position;
 
       // Detect planet switch — if target jumped far, re-fly
       if (arrivedAtPlanet.current && lastTarget.current.distanceTo(t) > 3) {
@@ -47,21 +62,16 @@ export function CameraController({ controlsRef }: CameraControllerProps) {
 
       // Only auto-fly if we haven't arrived yet
       if (!arrivedAtPlanet.current) {
-        const r = cameraStore.targetRadius;
-        const offset = r * 4 + 2;
+        const offset = cameraTarget.radius * 4 + 2;
 
-        const desiredPos = new THREE.Vector3(
-          t.x + offset * 0.5,
-          t.y + offset * 0.4,
-          t.z + offset * 0.7
-        );
+        _desiredPos.set(t.x + offset * 0.5, t.y + offset * 0.4, t.z + offset * 0.7);
 
-        camera.position.lerp(desiredPos, 0.05);
+        camera.position.lerp(_desiredPos, 0.05);
         controls.target.lerp(t, 0.05);
         controls.update();
 
         // Check if we've arrived close enough
-        if (camera.position.distanceTo(desiredPos) < 0.5) {
+        if (camera.position.distanceTo(_desiredPos) < 0.5) {
           arrivedAtPlanet.current = true;
         }
       } else {
@@ -69,8 +79,8 @@ export function CameraController({ controlsRef }: CameraControllerProps) {
         // Don't touch camera position — let OrbitControls handle it
         if (!isDragging.current) {
           // Smoothly move the orbit center to follow the moving planet
-          const delta = new THREE.Vector3().subVectors(t, lastTarget.current);
-          camera.position.add(delta);
+          _delta.subVectors(t, lastTarget.current);
+          camera.position.add(_delta);
         }
         controls.target.copy(t);
         controls.update();

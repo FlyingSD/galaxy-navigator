@@ -13,7 +13,14 @@ interface SatelliteProps {
   scale: number;
 }
 
-export function Satellite({ modelPath, name, nameBg, parentRef, orbitRadius, orbitSpeed, scale }: SatelliteProps) {
+export function Satellite({
+  modelPath,
+  nameBg,
+  parentRef,
+  orbitRadius,
+  orbitSpeed,
+  scale,
+}: SatelliteProps) {
   const groupRef = useRef<THREE.Group>(null!);
   const { scene } = useGLTF(modelPath);
 

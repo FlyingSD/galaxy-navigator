@@ -1,15 +1,16 @@
-import type { PlanetData } from '../data/planets';
-import { SUN_DATA } from '../data/planets';
+import { useAppStore } from '../stores/useAppStore';
 
-interface InfoPanelProps {
-  planet: PlanetData | null;
-  onClose: () => void;
-}
+export function InfoPanel() {
+  const planet = useAppStore((s) => s.selectedPlanet);
+  const selectPlanet = useAppStore((s) => s.selectPlanet);
 
-export function InfoPanel({ planet, onClose }: InfoPanelProps) {
   if (!planet) return null;
 
   const info = planet.info;
+
+  const handleClose = () => {
+    selectPlanet(null);
+  };
 
   return (
     <div className="absolute right-0 top-0 h-full w-96 bg-black/80 backdrop-blur-xl border-l border-white/10 p-6 overflow-y-auto z-50 animate-slide-in">
@@ -17,7 +18,7 @@ export function InfoPanel({ planet, onClose }: InfoPanelProps) {
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-2xl font-bold">{planet.nameBg}</h2>
         <button
-          onClick={onClose}
+          onClick={handleClose}
           className="text-white/50 hover:text-white text-2xl transition-colors cursor-pointer"
         >
           ✕

@@ -1,21 +1,15 @@
-import { Suspense, useRef } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Suspense, useRef, useCallback } from 'react';
+import { Canvas, type RootState } from '@react-three/fiber';
 import { OrbitControls, Stars } from '@react-three/drei';
 import { Sun } from './Sun';
 import { Planet } from './Planet';
 import { OrbitRing } from './OrbitRing';
 import { CameraController } from './CameraController';
-import { Satellites } from './Satellites';
 import { PLANETS } from '../data/planets';
-import type { PlanetData } from '../data/planets';
+import { useAppStore } from '../stores/useAppStore';
 
-interface SolarSystemProps {
-  onSelectPlanet: (planet: PlanetData) => void;
-  selectedPlanet: PlanetData | null;
-}
-
-function Scene({ onSelectPlanet, selectedPlanet }: SolarSystemProps) {
-  const controlsRef = useRef<any>(null!);
+function Scene() {
+  const controlsRef = useRef<React.ComponentRef<typeof OrbitControls>>(null!);
 
   return (
     <>
@@ -28,12 +22,7 @@ function Scene({ onSelectPlanet, selectedPlanet }: SolarSystemProps) {
       ))}
 
       {PLANETS.map((planet) => (
-        <Planet
-          key={planet.name}
-          data={planet}
-          onSelect={onSelectPlanet}
-          isSelected={selectedPlanet?.name === planet.name}
-        />
+        <Planet key={planet.name} data={planet} />
       ))}
 
       {/* <Satellites /> temporarily disabled — testing GPU stability */}
@@ -52,7 +41,23 @@ function Scene({ onSelectPlanet, selectedPlanet }: SolarSystemProps) {
   );
 }
 
-export function SolarSystem({ onSelectPlanet, selectedPlanet }: SolarSystemProps) {
+export function SolarSystem() {
+  const handleCreated = useCallback((state: RootState) => {
+    const canvas = state.gl.domElement;
+
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      useAppStore.getState().setWebGLLost(true);
+    };
+
+    const onRestored = () => {
+      useAppStore.getState().setWebGLLost(false);
+    };
+
+    canvas.addEventListener('webglcontextlost', onLost);
+    canvas.addEventListener('webglcontextrestored', onRestored);
+  }, []);
+
   return (
     <Canvas
       camera={{ position: [0, 30, 60], fov: 50, near: 0.1, far: 500 }}
@@ -64,9 +69,10 @@ export function SolarSystem({ onSelectPlanet, selectedPlanet }: SolarSystemProps
         stencil: false,
         depth: true,
       }}
+      onCreated={handleCreated}
     >
       <Suspense fallback={null}>
-        <Scene onSelectPlanet={onSelectPlanet} selectedPlanet={selectedPlanet} />
+        <Scene />
       </Suspense>
     </Canvas>
   );

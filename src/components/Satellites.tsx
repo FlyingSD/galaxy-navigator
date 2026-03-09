@@ -1,8 +1,7 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { useGLTF, Html } from '@react-three/drei';
-import * as THREE from 'three';
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { useGLTF, Clone, Html } from '@react-three/drei';
+import type * as THREE from 'three';
 import { PLANETS } from '../data/planets';
 
 // Configure Draco loader for compressed ISS model
@@ -43,7 +42,7 @@ function SatelliteModel({ sat }: { sat: SatelliteData }) {
   const groupRef = useRef<THREE.Group>(null!);
   const { scene } = useGLTF(sat.model);
 
-  const planet = PLANETS.find(p => p.name === sat.parentPlanet)!;
+  const planet = PLANETS.find((p) => p.name === sat.parentPlanet)!;
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
@@ -66,7 +65,7 @@ function SatelliteModel({ sat }: { sat: SatelliteData }) {
 
   return (
     <group ref={groupRef}>
-      <primitive object={scene.clone()} scale={sat.scale} />
+      <Clone object={scene} scale={sat.scale} />
       <Html position={[0, 0.3, 0]} center distanceFactor={10}>
         <div className="bg-black/70 backdrop-blur px-2 py-0.5 rounded-full text-white text-[10px] whitespace-nowrap border border-white/20">
           🛰️ {sat.nameBg}
