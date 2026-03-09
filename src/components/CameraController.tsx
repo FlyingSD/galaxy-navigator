@@ -53,17 +53,24 @@ export function CameraController({ controlsRef }: CameraControllerProps) {
 
     const { cameraTarget, zoomLevel, setZoomLevel } = useAppStore.getState();
 
-    // Compute distance to target (planet or origin)
-    const focusPoint = cameraTarget ? cameraTarget.position : CENTER;
-    const distance = cam.position.distanceTo(focusPoint);
+    // Only compute zoom transitions when a planet is selected
+    if (cameraTarget) {
+      const distance = cam.position.distanceTo(cameraTarget.position);
 
-    // Update zoom level based on distance
-    const newLevel = computeZoomLevel(distance, zoomLevel);
-    if (newLevel !== zoomLevel) {
-      setZoomLevel(newLevel);
+      const newLevel = computeZoomLevel(distance, zoomLevel);
+      if (newLevel !== zoomLevel) {
+        setZoomLevel(newLevel);
 
-      // Update camera near/far planes
-      const planes = CAMERA_PLANES[newLevel];
+        // Update camera near/far planes
+        const planes = CAMERA_PLANES[newLevel];
+        cam.near = planes.near;
+        cam.far = planes.far;
+        cam.updateProjectionMatrix();
+      }
+    } else if (zoomLevel !== 2) {
+      // Reset to overview when no planet selected
+      setZoomLevel(2);
+      const planes = CAMERA_PLANES[2];
       cam.near = planes.near;
       cam.far = planes.far;
       cam.updateProjectionMatrix();

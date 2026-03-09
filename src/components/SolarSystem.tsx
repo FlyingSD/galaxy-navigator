@@ -15,9 +15,7 @@ function Scene() {
 
   return (
     <>
-      {zoomLevel === 2 && (
-        <Stars radius={200} depth={100} count={2000} factor={4} saturation={0} fade speed={1} />
-      )}
+      <Stars radius={80} depth={60} count={3000} factor={5} saturation={0} fade speed={1} />
       <ambientLight intensity={0.4} />
       {zoomLevel >= 2 && <Sun />}
 
