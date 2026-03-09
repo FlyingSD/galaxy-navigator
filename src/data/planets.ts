@@ -2,6 +2,7 @@ export interface PlanetData {
   name: string;
   nameBg: string;
   texture: string;
+  textures: { low: string; high: string };
   radius: number; // visual radius in scene units
   distance: number; // distance from sun in scene units
   orbitSpeed: number; // radians per frame
@@ -9,6 +10,7 @@ export interface PlanetData {
   tilt: number; // axial tilt in radians
   ring?: {
     texture: string;
+    textures: { low: string; high: string };
     innerRadius: number;
     outerRadius: number;
   };
@@ -28,6 +30,7 @@ export const SUN_DATA = {
   name: 'Sun',
   nameBg: 'Слънце',
   texture: '/textures/sun.jpg',
+  textures: { low: '/textures/sun_256.jpg', high: '/textures/sun_1k.jpg' },
   radius: 4,
   info: {
     type: 'Звезда (жълт джудже, G2V)',
@@ -48,6 +51,7 @@ export const PLANETS: PlanetData[] = [
     name: 'Mercury',
     nameBg: 'Меркурий',
     texture: '/textures/mercury.jpg',
+    textures: { low: '/textures/mercury_256.jpg', high: '/textures/mercury_1k.jpg' },
     radius: 0.4,
     distance: 8,
     orbitSpeed: 0.004,
@@ -72,6 +76,7 @@ export const PLANETS: PlanetData[] = [
     name: 'Venus',
     nameBg: 'Венера',
     texture: '/textures/venus.jpg',
+    textures: { low: '/textures/venus_256.jpg', high: '/textures/venus_1k.jpg' },
     radius: 0.9,
     distance: 12,
     orbitSpeed: 0.0015,
@@ -96,6 +101,7 @@ export const PLANETS: PlanetData[] = [
     name: 'Earth',
     nameBg: 'Земя',
     texture: '/textures/earth.jpg',
+    textures: { low: '/textures/earth_256.jpg', high: '/textures/earth_1k.jpg' },
     radius: 1,
     distance: 16,
     orbitSpeed: 0.001,
@@ -120,6 +126,7 @@ export const PLANETS: PlanetData[] = [
     name: 'Mars',
     nameBg: 'Марс',
     texture: '/textures/mars.jpg',
+    textures: { low: '/textures/mars_256.jpg', high: '/textures/mars_1k.jpg' },
     radius: 0.5,
     distance: 21,
     orbitSpeed: 0.0008,
@@ -144,6 +151,7 @@ export const PLANETS: PlanetData[] = [
     name: 'Jupiter',
     nameBg: 'Юпитер',
     texture: '/textures/jupiter.jpg',
+    textures: { low: '/textures/jupiter_256.jpg', high: '/textures/jupiter_1k.jpg' },
     radius: 2.5,
     distance: 28,
     orbitSpeed: 0.0004,
@@ -168,6 +176,7 @@ export const PLANETS: PlanetData[] = [
     name: 'Saturn',
     nameBg: 'Сатурн',
     texture: '/textures/saturn.jpg',
+    textures: { low: '/textures/saturn_256.jpg', high: '/textures/saturn_1k.jpg' },
     radius: 2.2,
     distance: 36,
     orbitSpeed: 0.0003,
@@ -175,6 +184,7 @@ export const PLANETS: PlanetData[] = [
     tilt: 0.47,
     ring: {
       texture: '/textures/saturn_ring.png',
+      textures: { low: '/textures/saturn_ring_256.png', high: '/textures/saturn_ring_1k.png' },
       innerRadius: 2.5,
       outerRadius: 4.5,
     },
@@ -197,6 +207,7 @@ export const PLANETS: PlanetData[] = [
     name: 'Uranus',
     nameBg: 'Уран',
     texture: '/textures/uranus.jpg',
+    textures: { low: '/textures/uranus_256.jpg', high: '/textures/uranus_1k.jpg' },
     radius: 1.5,
     distance: 44,
     orbitSpeed: 0.0002,
@@ -221,6 +232,7 @@ export const PLANETS: PlanetData[] = [
     name: 'Neptune',
     nameBg: 'Нептун',
     texture: '/textures/neptune.jpg',
+    textures: { low: '/textures/neptune_256.jpg', high: '/textures/neptune_1k.jpg' },
     radius: 1.4,
     distance: 52,
     orbitSpeed: 0.00015,
@@ -247,6 +259,7 @@ export const MOON_DATA = {
   name: 'Moon',
   nameBg: 'Луна',
   texture: '/textures/moon.jpg',
+  textures: { low: '/textures/moon_256.jpg', high: '/textures/moon_1k.jpg' },
   radius: 0.27,
   distance: 2.5,
   orbitSpeed: 0.01,

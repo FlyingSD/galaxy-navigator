@@ -22,9 +22,18 @@ export function Planet({ data }: PlanetProps) {
   const moonRef = useRef<THREE.Mesh>(null!);
   const [hovered, setHovered] = useState(false);
 
-  const texture = useManagedTexture(data.texture);
-  const moonTexture = useManagedTexture(data.name === 'Earth' ? MOON_DATA.texture : '');
-  const ringTexture = useManagedTexture(data.ring?.texture ?? '');
+  const useHighRes = isSelected && zoomLevel >= 3;
+  const texPath = useHighRes ? data.textures.high : data.textures.low;
+  const texture = useManagedTexture(texPath);
+  const moonTexPath =
+    data.name === 'Earth' ? (useHighRes ? MOON_DATA.textures.high : MOON_DATA.textures.low) : '';
+  const moonTexture = useManagedTexture(moonTexPath);
+  const ringTexPath = data.ring
+    ? useHighRes
+      ? data.ring.textures.high
+      : data.ring.textures.low
+    : '';
+  const ringTexture = useManagedTexture(ringTexPath);
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();

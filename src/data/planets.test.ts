@@ -17,6 +17,8 @@ describe('PLANETS data', () => {
       expect(planet.name).toBeTruthy();
       expect(planet.nameBg).toBeTruthy();
       expect(planet.texture).toMatch(/^\/textures\/.+\.jpg$/);
+      expect(planet.textures.low).toMatch(/^\/textures\/.+_256\.jpg$/);
+      expect(planet.textures.high).toMatch(/^\/textures\/.+_1k\.jpg$/);
       expect(planet.radius).toBeGreaterThan(0);
       expect(planet.distance).toBeGreaterThan(0);
       expect(planet.orbitSpeed).toBeGreaterThan(0);
@@ -37,10 +39,12 @@ describe('PLANETS data', () => {
     }
   });
 
-  it('Saturn should have a ring', () => {
+  it('Saturn should have a ring with multi-res textures', () => {
     const saturn = PLANETS.find((p) => p.name === 'Saturn');
     expect(saturn?.ring).toBeDefined();
     expect(saturn?.ring?.innerRadius).toBeLessThan(saturn?.ring?.outerRadius ?? 0);
+    expect(saturn?.ring?.textures.low).toMatch(/_256\.png$/);
+    expect(saturn?.ring?.textures.high).toMatch(/_1k\.png$/);
   });
 
   it('Earth should have exactly 1 moon', () => {
@@ -50,20 +54,24 @@ describe('PLANETS data', () => {
 });
 
 describe('SUN_DATA', () => {
-  it('should have valid properties', () => {
+  it('should have valid properties with multi-res textures', () => {
     expect(SUN_DATA.name).toBe('Sun');
     expect(SUN_DATA.nameBg).toBe('Слънце');
     expect(SUN_DATA.radius).toBeGreaterThan(0);
+    expect(SUN_DATA.textures.low).toMatch(/_256\.jpg$/);
+    expect(SUN_DATA.textures.high).toMatch(/_1k\.jpg$/);
     expect(SUN_DATA.info.facts.length).toBeGreaterThanOrEqual(1);
   });
 });
 
 describe('MOON_DATA', () => {
-  it('should have valid properties', () => {
+  it('should have valid properties with multi-res textures', () => {
     expect(MOON_DATA.name).toBe('Moon');
     expect(MOON_DATA.nameBg).toBe('Луна');
     expect(MOON_DATA.radius).toBeGreaterThan(0);
     expect(MOON_DATA.radius).toBeLessThan(1);
     expect(MOON_DATA.distance).toBeGreaterThan(0);
+    expect(MOON_DATA.textures.low).toMatch(/_256\.jpg$/);
+    expect(MOON_DATA.textures.high).toMatch(/_1k\.jpg$/);
   });
 });

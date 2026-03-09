@@ -2,11 +2,14 @@ import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type * as THREE from 'three';
 import { SUN_DATA } from '../data/planets';
+import { useAppStore } from '../stores/useAppStore';
 import { useManagedTexture } from '../hooks/useTexture';
 
 export function Sun() {
   const meshRef = useRef<THREE.Mesh>(null!);
-  const texture = useManagedTexture(SUN_DATA.texture);
+  const zoomLevel = useAppStore((s) => s.zoomLevel);
+  const texPath = zoomLevel >= 3 ? SUN_DATA.textures.high : SUN_DATA.textures.low;
+  const texture = useManagedTexture(texPath);
 
   useFrame(() => {
     if (meshRef.current) {

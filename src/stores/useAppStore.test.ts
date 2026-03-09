@@ -7,6 +7,7 @@ const mockPlanet: PlanetData = {
   name: 'TestPlanet',
   nameBg: 'Тест',
   texture: '/textures/test.jpg',
+  textures: { low: '/textures/test_256.jpg', high: '/textures/test_1k.jpg' },
   radius: 1,
   distance: 10,
   orbitSpeed: 0.001,
