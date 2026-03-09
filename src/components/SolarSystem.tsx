@@ -6,6 +6,8 @@ import { Planet } from './Planet';
 import { OrbitRing } from './OrbitRing';
 import { CameraController } from './CameraController';
 import { Starfield } from './Starfield';
+import { ConstellationLines } from './ConstellationLines';
+import { StarLabels } from './StarLabels';
 import { PLANETS } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
 
@@ -17,6 +19,8 @@ function Scene() {
   return (
     <>
       <Starfield />
+      {zoomLevel <= 1 && <ConstellationLines />}
+      <StarLabels visible={zoomLevel <= 1} />
       <ambientLight intensity={0.4} />
       {zoomLevel >= 2 && <Sun />}
 
