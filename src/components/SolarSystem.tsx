@@ -1,10 +1,11 @@
 import { Suspense, useRef, useCallback } from 'react';
 import { Canvas, type RootState } from '@react-three/fiber';
-import { OrbitControls, Stars } from '@react-three/drei';
+import { OrbitControls } from '@react-three/drei';
 import { Sun } from './Sun';
 import { Planet } from './Planet';
 import { OrbitRing } from './OrbitRing';
 import { CameraController } from './CameraController';
+import { Starfield } from './Starfield';
 import { PLANETS } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
 
@@ -15,7 +16,7 @@ function Scene() {
 
   return (
     <>
-      <Stars radius={80} depth={60} count={3000} factor={5} saturation={0} fade speed={1} />
+      <Starfield />
       <ambientLight intensity={0.4} />
       {zoomLevel >= 2 && <Sun />}
 
