@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 
 interface TextureEntry {
   texture: THREE.Texture;
@@ -12,6 +13,16 @@ const MAX_RESOLUTION = 1024;
 class TextureManager {
   private cache = new Map<string, TextureEntry>();
   private loader = new THREE.TextureLoader();
+  private ktx2Loader: KTX2Loader | null = null;
+  /**
+   * Must be called once with the WebGLRenderer so KTX2Loader can detect GPU format.
+   */
+  initKTX2(renderer: THREE.WebGLRenderer): void {
+    if (this.ktx2Loader) return;
+    this.ktx2Loader = new KTX2Loader();
+    this.ktx2Loader.setTranscoderPath('/basis/');
+    this.ktx2Loader.detectSupport(renderer);
+  }
 
   load(path: string): Promise<THREE.Texture> {
     const existing = this.cache.get(path);
@@ -21,6 +32,30 @@ class TextureManager {
       return Promise.resolve(existing.texture);
     }
 
+    const isKTX2 = path.endsWith('.ktx2');
+
+    if (isKTX2 && this.ktx2Loader) {
+      return this.loadKTX2(path);
+    }
+
+    return this.loadStandard(path);
+  }
+
+  private loadKTX2(path: string): Promise<THREE.Texture> {
+    return new Promise((resolve, reject) => {
+      this.ktx2Loader!.load(
+        path,
+        (texture) => {
+          this.addToCache(path, texture);
+          resolve(texture);
+        },
+        undefined,
+        reject,
+      );
+    });
+  }
+
+  private loadStandard(path: string): Promise<THREE.Texture> {
     return new Promise((resolve, reject) => {
       this.loader.load(
         path,
@@ -31,23 +66,25 @@ class TextureManager {
               `[TextureManager] ${path} is ${String(img.width)}x${String(img.height)}, exceeds ${String(MAX_RESOLUTION)}px limit`,
             );
           }
-
-          this.cache.set(path, {
-            texture,
-            refCount: 1,
-            lastAccess: Date.now(),
-          });
-
-          if (this.cache.size > MAX_TEXTURES) {
-            this.evict();
-          }
-
+          this.addToCache(path, texture);
           resolve(texture);
         },
         undefined,
         reject,
       );
     });
+  }
+
+  private addToCache(path: string, texture: THREE.Texture): void {
+    this.cache.set(path, {
+      texture,
+      refCount: 1,
+      lastAccess: Date.now(),
+    });
+
+    if (this.cache.size > MAX_TEXTURES) {
+      this.evict();
+    }
   }
 
   touch(path: string): void {
@@ -90,6 +127,10 @@ class TextureManager {
       entry.texture.dispose();
     }
     this.cache.clear();
+    if (this.ktx2Loader) {
+      this.ktx2Loader.dispose();
+      this.ktx2Loader = null;
+    }
   }
 
   /** Exposed for testing */
