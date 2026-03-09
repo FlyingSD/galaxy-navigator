@@ -2,7 +2,7 @@ import { useRef, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useAppStore } from '../stores/useAppStore';
-import { computeZoomLevel, CAMERA_PLANES } from '../core/ZoomLevelManager';
+import { computeGalaxyZoom, computePlanetZoom, CAMERA_PLANES } from '../core/ZoomLevelManager';
 
 interface OrbitControlsLike {
   target: THREE.Vector3;
@@ -13,6 +13,7 @@ interface CameraControllerProps {
   controlsRef: React.RefObject<OrbitControlsLike | null>;
 }
 
+const GALAXY_POS = new THREE.Vector3(0, 100, 300);
 const OVERVIEW_POS = new THREE.Vector3(0, 30, 60);
 const CENTER = new THREE.Vector3(0, 0, 0);
 
@@ -53,29 +54,28 @@ export function CameraController({ controlsRef }: CameraControllerProps) {
 
     const { cameraTarget, zoomLevel, setZoomLevel } = useAppStore.getState();
 
-    // Only compute zoom transitions when a planet is selected
+    // --- Zoom level computation ---
+    let newLevel = zoomLevel;
+
     if (cameraTarget) {
-      const distance = cam.position.distanceTo(cameraTarget.position);
+      // Planet selected: compute planet zoom (L2/L3/L4)
+      const distToPlanet = cam.position.distanceTo(cameraTarget.position);
+      newLevel = computePlanetZoom(distToPlanet, zoomLevel);
+    } else {
+      // No planet: compute galaxy zoom (L0/L1/L2) from origin distance
+      const distFromOrigin = cam.position.distanceTo(CENTER);
+      newLevel = computeGalaxyZoom(distFromOrigin, zoomLevel);
+    }
 
-      const newLevel = computeZoomLevel(distance, zoomLevel);
-      if (newLevel !== zoomLevel) {
-        setZoomLevel(newLevel);
-
-        // Update camera near/far planes
-        const planes = CAMERA_PLANES[newLevel];
-        cam.near = planes.near;
-        cam.far = planes.far;
-        cam.updateProjectionMatrix();
-      }
-    } else if (zoomLevel !== 2) {
-      // Reset to overview when no planet selected
-      setZoomLevel(2);
-      const planes = CAMERA_PLANES[2];
+    if (newLevel !== zoomLevel) {
+      setZoomLevel(newLevel);
+      const planes = CAMERA_PLANES[newLevel];
       cam.near = planes.near;
       cam.far = planes.far;
       cam.updateProjectionMatrix();
     }
 
+    // --- Camera movement ---
     if (cameraTarget) {
       const t = cameraTarget.position;
 
@@ -113,13 +113,16 @@ export function CameraController({ controlsRef }: CameraControllerProps) {
       lastTarget.current.copy(t);
       isReturning.current = true;
     } else if (isReturning.current) {
-      // Fly back to overview
+      // Fly back: choose target based on how far away we are
+      const distFromOrigin = cam.position.distanceTo(CENTER);
+      const flyTarget = distFromOrigin > 160 ? GALAXY_POS : OVERVIEW_POS;
+
       arrivedAtPlanet.current = false;
-      cam.position.lerp(OVERVIEW_POS, 0.03);
+      cam.position.lerp(flyTarget, 0.03);
       controls.target.lerp(CENTER, 0.03);
       controls.update();
 
-      if (cam.position.distanceTo(OVERVIEW_POS) < 1) {
+      if (cam.position.distanceTo(flyTarget) < 1) {
         isReturning.current = false;
       }
     }

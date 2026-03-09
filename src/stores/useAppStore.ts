@@ -27,7 +27,7 @@ const _scratchVec3 = new THREE.Vector3();
 export const useAppStore = create<AppState>((set) => ({
   selectedPlanet: null,
   cameraTarget: null,
-  zoomLevel: 2,
+  zoomLevel: 0,
   webglLost: false,
 
   selectPlanet: (planet) => {

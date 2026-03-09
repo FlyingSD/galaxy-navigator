@@ -25,7 +25,7 @@ function Scene() {
         ))}
 
       {PLANETS.map((planet) => {
-        const show = zoomLevel <= 3 || selectedPlanetName === planet.name;
+        const show = zoomLevel >= 2 && (zoomLevel <= 3 || selectedPlanetName === planet.name);
         return show ? <Planet key={planet.name} data={planet} /> : null;
       })}
 
@@ -38,7 +38,7 @@ function Scene() {
         enableZoom
         enableRotate
         minDistance={1}
-        maxDistance={150}
+        maxDistance={400}
         zoomSpeed={0.8}
       />
     </>
@@ -64,7 +64,7 @@ export function SolarSystem() {
 
   return (
     <Canvas
-      camera={{ position: [0, 30, 60], fov: 50, near: 0.1, far: 500 }}
+      camera={{ position: [0, 100, 300], fov: 50, near: 1, far: 2000 }}
       style={{ width: '100%', height: '100%' }}
       dpr={1}
       gl={{
