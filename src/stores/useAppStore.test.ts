@@ -29,7 +29,7 @@ describe('useAppStore', () => {
     useAppStore.setState({
       selectedPlanet: null,
       cameraTarget: null,
-      zoomLevel: 'system',
+      zoomLevel: 2,
       webglLost: false,
     });
   });
@@ -38,7 +38,7 @@ describe('useAppStore', () => {
     const state = useAppStore.getState();
     expect(state.selectedPlanet).toBeNull();
     expect(state.cameraTarget).toBeNull();
-    expect(state.zoomLevel).toBe('system');
+    expect(state.zoomLevel).toBe(2);
     expect(state.webglLost).toBe(false);
   });
 
@@ -66,15 +66,15 @@ describe('useAppStore', () => {
     expect(useAppStore.getState().cameraTarget).toBeNull();
   });
 
-  it('zoomLevel transitions', () => {
-    useAppStore.getState().setZoomLevel('galaxy');
-    expect(useAppStore.getState().zoomLevel).toBe('galaxy');
+  it('zoomLevel transitions (numeric)', () => {
+    useAppStore.getState().setZoomLevel(3);
+    expect(useAppStore.getState().zoomLevel).toBe(3);
 
-    useAppStore.getState().setZoomLevel('planet');
-    expect(useAppStore.getState().zoomLevel).toBe('planet');
+    useAppStore.getState().setZoomLevel(4);
+    expect(useAppStore.getState().zoomLevel).toBe(4);
 
-    useAppStore.getState().setZoomLevel('surface');
-    expect(useAppStore.getState().zoomLevel).toBe('surface');
+    useAppStore.getState().setZoomLevel(2);
+    expect(useAppStore.getState().zoomLevel).toBe(2);
   });
 
   it('webglLost flag', () => {

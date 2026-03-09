@@ -1,8 +1,7 @@
 import { create } from 'zustand';
 import * as THREE from 'three';
 import type { PlanetData } from '../data/planets';
-
-type ZoomLevel = 'galaxy' | 'system' | 'planet' | 'surface';
+import type { ZoomLevel } from '../core/ZoomLevelManager';
 
 interface CameraTarget {
   position: THREE.Vector3;
@@ -28,7 +27,7 @@ const _scratchVec3 = new THREE.Vector3();
 export const useAppStore = create<AppState>((set) => ({
   selectedPlanet: null,
   cameraTarget: null,
-  zoomLevel: 'system',
+  zoomLevel: 2,
   webglLost: false,
 
   selectPlanet: (planet) => {

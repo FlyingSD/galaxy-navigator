@@ -16,7 +16,7 @@ interface PlanetProps {
 export function Planet({ data }: PlanetProps) {
   const isSelected = useAppStore((s) => s.selectedPlanet?.name === data.name);
   const zoomLevel = useAppStore((s) => s.zoomLevel);
-  const segments = isSelected && zoomLevel === 'planet' ? 32 : 16;
+  const segments = isSelected && zoomLevel >= 4 ? 32 : 16;
   const groupRef = useRef<THREE.Group>(null!);
   const meshRef = useRef<THREE.Mesh>(null!);
   const moonRef = useRef<THREE.Mesh>(null!);

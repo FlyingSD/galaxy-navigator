@@ -1,7 +1,8 @@
 import { useRef, useEffect } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useAppStore } from '../stores/useAppStore';
+import { computeZoomLevel, CAMERA_PLANES } from '../core/ZoomLevelManager';
 
 interface OrbitControlsLike {
   target: THREE.Vector3;
@@ -20,7 +21,6 @@ const _desiredPos = new THREE.Vector3();
 const _delta = new THREE.Vector3();
 
 export function CameraController({ controlsRef }: CameraControllerProps) {
-  const { camera } = useThree();
   const isReturning = useRef(false);
   const isDragging = useRef(false);
   const arrivedAtPlanet = useRef(false);
@@ -46,11 +46,28 @@ export function CameraController({ controlsRef }: CameraControllerProps) {
     };
   }, []);
 
-  useFrame(() => {
+  useFrame((state) => {
     if (!controlsRef.current) return;
     const controls = controlsRef.current;
+    const cam = state.camera as THREE.PerspectiveCamera;
 
-    const { cameraTarget } = useAppStore.getState();
+    const { cameraTarget, zoomLevel, setZoomLevel } = useAppStore.getState();
+
+    // Compute distance to target (planet or origin)
+    const focusPoint = cameraTarget ? cameraTarget.position : CENTER;
+    const distance = cam.position.distanceTo(focusPoint);
+
+    // Update zoom level based on distance
+    const newLevel = computeZoomLevel(distance, zoomLevel);
+    if (newLevel !== zoomLevel) {
+      setZoomLevel(newLevel);
+
+      // Update camera near/far planes
+      const planes = CAMERA_PLANES[newLevel];
+      cam.near = planes.near;
+      cam.far = planes.far;
+      cam.updateProjectionMatrix();
+    }
 
     if (cameraTarget) {
       const t = cameraTarget.position;
@@ -66,12 +83,12 @@ export function CameraController({ controlsRef }: CameraControllerProps) {
 
         _desiredPos.set(t.x + offset * 0.5, t.y + offset * 0.4, t.z + offset * 0.7);
 
-        camera.position.lerp(_desiredPos, 0.05);
+        cam.position.lerp(_desiredPos, 0.05);
         controls.target.lerp(t, 0.05);
         controls.update();
 
         // Check if we've arrived close enough
-        if (camera.position.distanceTo(_desiredPos) < 0.5) {
+        if (cam.position.distanceTo(_desiredPos) < 0.5) {
           arrivedAtPlanet.current = true;
         }
       } else {
@@ -80,7 +97,7 @@ export function CameraController({ controlsRef }: CameraControllerProps) {
         if (!isDragging.current) {
           // Smoothly move the orbit center to follow the moving planet
           _delta.subVectors(t, lastTarget.current);
-          camera.position.add(_delta);
+          cam.position.add(_delta);
         }
         controls.target.copy(t);
         controls.update();
@@ -91,11 +108,11 @@ export function CameraController({ controlsRef }: CameraControllerProps) {
     } else if (isReturning.current) {
       // Fly back to overview
       arrivedAtPlanet.current = false;
-      camera.position.lerp(OVERVIEW_POS, 0.03);
+      cam.position.lerp(OVERVIEW_POS, 0.03);
       controls.target.lerp(CENTER, 0.03);
       controls.update();
 
-      if (camera.position.distanceTo(OVERVIEW_POS) < 1) {
+      if (cam.position.distanceTo(OVERVIEW_POS) < 1) {
         isReturning.current = false;
       }
     }
