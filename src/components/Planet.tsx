@@ -114,7 +114,8 @@ export function Planet({ data }: PlanetProps) {
   const handlePointerOver = useCallback((e: ThreeEvent<PointerEvent>) => {
     hoveredRef.current = true;
     document.body.style.cursor = 'pointer';
-    const mat = e.object.material as THREE.MeshLambertMaterial;
+    const mesh = e.object as THREE.Mesh;
+    const mat = mesh.material as THREE.MeshLambertMaterial;
     mat.emissive.set('#334');
     mat.emissiveIntensity = 0.3;
   }, []);
@@ -122,7 +123,8 @@ export function Planet({ data }: PlanetProps) {
   const handlePointerOut = useCallback((e: ThreeEvent<PointerEvent>) => {
     hoveredRef.current = false;
     document.body.style.cursor = 'default';
-    const mat = e.object.material as THREE.MeshLambertMaterial;
+    const mesh = e.object as THREE.Mesh;
+    const mat = mesh.material as THREE.MeshLambertMaterial;
     mat.emissive.set('#000');
     mat.emissiveIntensity = 0;
   }, []);
@@ -140,7 +142,7 @@ export function Planet({ data }: PlanetProps) {
       />
 
       {isSelected && (
-        <Html position={[0, data.radius + 0.5, 0]} center distanceFactor={20}>
+        <Html position={[0, data.radius + 0.5, 0]} center>
           <div className="bg-black/70 backdrop-blur px-3 py-1 rounded-full text-white text-sm whitespace-nowrap border border-white/20">
             {data.nameBg}
           </div>

@@ -1,7 +1,8 @@
-import { useMemo, useEffect, useRef } from 'react';
+import { useMemo, useEffect } from 'react';
 import * as THREE from 'three';
 import { visibleStars } from 'three-starmap/src/data/visibleStarsFormatted.js';
 import { bvToRgb } from '../lib/starColors';
+import { galaxyUniforms } from '../core/galaxyRefs';
 import vertexShader from '../shaders/star.vert.glsl';
 import fragmentShader from '../shaders/star.frag.glsl';
 
@@ -12,9 +13,6 @@ const EARTH_TILT = new THREE.Quaternion().setFromAxisAngle(
 );
 
 export function Starfield() {
-  const geometryRef = useRef<THREE.BufferGeometry>(null);
-  const materialRef = useRef<THREE.ShaderMaterial>(null);
-
   const geometry = useMemo(() => {
     const count = visibleStars.length;
     const positions = new Float32Array(count * 3);
@@ -45,17 +43,15 @@ export function Starfield() {
     () =>
       new THREE.ShaderMaterial({
         uniforms: {
-          attenuation: { value: false },
-          starMin: { value: 0.5 },
-          starMax: { value: 5.0 },
-          starFadeDactor: { value: 0.0 },
-          starMinBrightnes: { value: 6.5 },
+          starMin: { value: 3.0 },
+          starMax: { value: 16.0 },
+          u_opacity: galaxyUniforms.starOpacity,
         },
         vertexShader,
         fragmentShader,
         transparent: true,
         blending: THREE.AdditiveBlending,
-        depthTest: false,
+        depthTest: true,
         depthWrite: false,
       }),
     [],
@@ -69,17 +65,5 @@ export function Starfield() {
     };
   }, [geometry, material]);
 
-  return (
-    <points
-      ref={(mesh) => {
-        if (mesh) {
-          geometryRef.current = mesh.geometry as THREE.BufferGeometry;
-          materialRef.current = mesh.material as THREE.ShaderMaterial;
-        }
-      }}
-      geometry={geometry}
-      material={material}
-      quaternion={EARTH_TILT}
-    />
-  );
+  return <points geometry={geometry} material={material} quaternion={EARTH_TILT} />;
 }

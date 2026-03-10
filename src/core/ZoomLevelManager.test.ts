@@ -87,8 +87,8 @@ describe('computePlanetZoom', () => {
 
 describe('CAMERA_PLANES', () => {
   it('has planes for all zoom levels', () => {
-    expect(CAMERA_PLANES[0]).toEqual({ near: 1, far: 2000 });
-    expect(CAMERA_PLANES[1]).toEqual({ near: 0.5, far: 1000 });
+    expect(CAMERA_PLANES[0]).toEqual({ near: 1, far: 3000 });
+    expect(CAMERA_PLANES[1]).toEqual({ near: 0.5, far: 1500 });
     expect(CAMERA_PLANES[2]).toEqual({ near: 0.1, far: 500 });
     expect(CAMERA_PLANES[3]).toEqual({ near: 0.05, far: 200 });
     expect(CAMERA_PLANES[4]).toEqual({ near: 0.01, far: 50 });

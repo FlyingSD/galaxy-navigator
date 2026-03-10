@@ -16,8 +16,8 @@ const THRESHOLDS = {
 
 // Near/far planes per zoom level
 export const CAMERA_PLANES: Record<ZoomLevel, { near: number; far: number }> = {
-  0: { near: 1, far: 2000 },
-  1: { near: 0.5, far: 1000 },
+  0: { near: 1, far: 3000 },
+  1: { near: 0.5, far: 1500 },
   2: { near: 0.1, far: 500 },
   3: { near: 0.05, far: 200 },
   4: { near: 0.01, far: 50 },
