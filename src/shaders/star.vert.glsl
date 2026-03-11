@@ -16,7 +16,10 @@ void main() {
   float dist = length(mvPosition.xyz);
   float attenuation = clamp(600.0 / max(dist, 1.0), 0.05, 4.0);
 
-  float finalSize = size * attenuation;
+  // At extreme distance, keep stars visible as tiny dots (galaxy-scale view)
+  float farMin = smoothstep(800.0, 2500.0, dist) * 2.5;
+
+  float finalSize = max(size * attenuation, farMin);
   vSize = finalSize;
   gl_PointSize = clamp(finalSize, 0.5, 28.0);
 
