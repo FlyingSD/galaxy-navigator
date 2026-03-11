@@ -1,10 +1,12 @@
 import type * as THREE from 'three';
 
-export type CameraState = 'idle' | 'flying' | 'orbiting';
+export type CameraState = 'idle' | 'flying' | 'orbiting' | 'viewing';
 
 export interface FlyTarget {
   position: THREE.Vector3;
+  lookAt?: THREE.Vector3; // where camera looks (defaults to position)
   label: string;
+  constellationAbbr?: string; // triggers detail view on arrival
 }
 
 export interface POI {

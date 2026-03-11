@@ -5,10 +5,19 @@ import * as THREE from 'three';
 
 // camera-controls ACTION enum values (avoid direct import that causes WebGL issues)
 const ACTION_NONE = 0;
+const ACTION_DOLLY = 8;
+const ACTION_ROTATE = 1; // left-button rotate (used to disable in viewing)
 import { useAppStore } from '../stores/useAppStore';
 import { setCameraControlsRef } from '../core/cameraRef';
 import { sCurve } from '../core/sCurve';
+import { computeConstellationCenters } from '../data/constellationNames';
 import type { CameraState } from '../core/types';
+
+// Pre-compute constellation centers for camera restore
+const constellationCentersMap = new Map<string, [number, number, number]>();
+for (const c of computeConstellationCenters()) {
+  constellationCentersMap.set(c.abbr, c.center);
+}
 
 // Module-level scratch vectors — zero allocations in useFrame
 const _delta = new THREE.Vector3();
@@ -20,6 +29,9 @@ const _camTarget = new THREE.Vector3();
 const _flightStart = new THREE.Vector3();
 const _flightEnd = new THREE.Vector3();
 const _flightCurrent = new THREE.Vector3();
+
+// Viewing mode look-at target (persists between frames)
+const _viewLookAt = new THREE.Vector3();
 
 export function CameraController() {
   const controlsRef = useRef<CameraControls>(null);
@@ -33,6 +45,7 @@ export function CameraController() {
   const flightDuration = useRef(2.0);
   const flightStartPos = useRef(new THREE.Vector3());
   const flightEndPos = useRef(new THREE.Vector3());
+  const flightLookAt = useRef<THREE.Vector3 | null>(null);
 
   // Track pointer drag state
   useEffect(() => {
@@ -76,11 +89,52 @@ export function CameraController() {
     controls.mouseButtons.wheel = ACTION_NONE;
     controls.touches.three = ACTION_NONE;
 
+    // Restore camera to constellation position after returning from detail — free flight
+    const store = useAppStore.getState();
+    if (store.returnToConstellation) {
+      const center = constellationCentersMap.get(store.returnToConstellation);
+      if (center) {
+        const px = center[0] * 0.25;
+        const py = center[1] * 0.25;
+        const pz = center[2] * 0.25;
+        void controls.setLookAt(px, py, pz, center[0], center[1], center[2], false);
+      }
+      cameraState.current = 'idle';
+      store.setReturnToConstellation(null);
+      store.setFocusedConstellation(null);
+    }
+
     const canvas = document.querySelector('canvas');
     if (!canvas) return () => setCameraControlsRef(null);
 
-    // --- Wheel: fly forward/backward ---
+    // Switch to viewing mode controls — zoom only, no orbit
+    const _enterViewingMode = (lookAt: THREE.Vector3) => {
+      controls.mouseButtons.wheel = ACTION_DOLLY; // scroll = zoom
+      controls.mouseButtons.left = ACTION_NONE; // disable orbit drag
+      controls.mouseButtons.right = ACTION_NONE; // disable pan
+      controls.touches.one = ACTION_NONE; // disable touch orbit
+      controls.touches.two = ACTION_DOLLY; // pinch = zoom
+      controls.minDistance = 50;
+      controls.maxDistance = 400;
+      void controls.setTarget(lookAt.x, lookAt.y, lookAt.z, false);
+    };
+
+    // Switch back to free flight controls
+    const exitViewingMode = () => {
+      controls.mouseButtons.wheel = ACTION_NONE; // our custom fly-through
+      controls.mouseButtons.left = ACTION_ROTATE; // restore orbit
+      controls.mouseButtons.right = 2; // restore pan (TRUCK=2)
+      controls.touches.one = ACTION_ROTATE; // restore touch orbit
+      controls.touches.two = ACTION_DOLLY;
+      controls.minDistance = 0;
+      controls.maxDistance = Infinity;
+    };
+
+    // --- Wheel: fly forward/backward (only in idle mode) ---
     const handleWheel = (e: WheelEvent) => {
+      // In viewing mode, let CameraControls handle dolly natively
+      if (cameraState.current === 'viewing') return;
+
       e.preventDefault();
 
       camera.getWorldDirection(_forward);
@@ -89,7 +143,10 @@ export function CameraController() {
 
       // Normalize deltaY (Windows = ±100+, Mac = ±1-3) then scale
       const raw = Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 150);
-      const speed = raw * -0.15;
+      // Adaptive speed: slow near planets, fast in deep space
+      const distFromOrigin = _camPos.length();
+      const speedScale = Math.max(1, distFromOrigin * 0.02);
+      const speed = raw * -0.15 * speedScale;
       _camPos.addScaledVector(_forward, speed);
       _camTarget.addScaledVector(_forward, speed);
 
@@ -111,6 +168,11 @@ export function CameraController() {
         const store = useAppStore.getState();
         if (store.selectedPlanet) store.selectPlanet(null);
         if (store.flyTarget) store.setFlyTarget(null);
+        if (store.focusedConstellation) store.setFocusedConstellation(null);
+
+        if (cameraState.current === 'viewing') {
+          exitViewingMode();
+        }
         cameraState.current = 'idle';
       }
     };
@@ -132,11 +194,22 @@ export function CameraController() {
     const { cameraTarget, flyTarget, setFlyTarget } = useAppStore.getState();
 
     // --- S-curve flight animation ---
-    if (flyTarget && cameraState.current === 'idle') {
+    if (flyTarget && (cameraState.current === 'idle' || cameraState.current === 'viewing')) {
+      // Exit viewing mode if starting a new flight
+      if (cameraState.current === 'viewing') {
+        controls.mouseButtons.wheel = ACTION_NONE;
+        controls.mouseButtons.left = ACTION_ROTATE;
+        controls.mouseButtons.right = 2; // TRUCK
+        controls.touches.one = ACTION_ROTATE;
+        controls.minDistance = 0;
+        controls.maxDistance = Infinity;
+      }
+
       const cam = state.camera;
       flightProgress.current = 0;
       flightStartPos.current.copy(cam.position);
       flightEndPos.current.copy(flyTarget.position);
+      flightLookAt.current = flyTarget.lookAt ?? null;
 
       const distance = flightStartPos.current.distanceTo(flightEndPos.current);
       const raw = Math.log10(distance + 1) * 1.5;
@@ -154,21 +227,45 @@ export function CameraController() {
       _flightEnd.copy(flightEndPos.current);
       _flightCurrent.lerpVectors(_flightStart, _flightEnd, eased);
 
+      const look = flyTarget.lookAt ?? flyTarget.position;
       void controls.setLookAt(
         _flightCurrent.x,
         _flightCurrent.y,
         _flightCurrent.z,
-        flyTarget.position.x,
-        flyTarget.position.y,
-        flyTarget.position.z,
+        look.x,
+        look.y,
+        look.z,
         false,
       );
 
       if (t >= 1) {
-        setFlyTarget(null);
-        cameraState.current = 'idle';
+        if (flyTarget.lookAt) {
+          _viewLookAt.copy(flyTarget.lookAt);
+          cameraState.current = 'viewing';
+
+          // Zoom only — no orbit (preserves constellation alignment)
+          controls.mouseButtons.wheel = ACTION_DOLLY;
+          controls.mouseButtons.left = ACTION_NONE;
+          controls.mouseButtons.right = ACTION_NONE;
+          controls.touches.one = ACTION_NONE;
+          controls.touches.two = ACTION_DOLLY;
+          controls.minDistance = 50;
+          controls.maxDistance = 400;
+          void controls.setTarget(_viewLookAt.x, _viewLookAt.y, _viewLookAt.z, false);
+
+          // Show "Explore" button if this is a constellation
+          if (flyTarget.constellationAbbr) {
+            useAppStore.getState().setFocusedConstellation(flyTarget.constellationAbbr);
+          }
+          setFlyTarget(null);
+        } else {
+          cameraState.current = 'idle';
+          setFlyTarget(null);
+        }
       }
     }
+
+    // --- Viewing mode: nothing to do, CameraControls handles orbit+dolly ---
 
     // --- Planet-following logic ---
     if (cameraTarget) {
@@ -178,7 +275,16 @@ export function CameraController() {
         cameraState.current = 'flying';
       }
 
-      if (cameraState.current === 'idle' || cameraState.current === 'returning') {
+      if (cameraState.current === 'idle' || cameraState.current === 'viewing') {
+        // Exit viewing mode for planet selection
+        if (cameraState.current === 'viewing') {
+          controls.mouseButtons.wheel = ACTION_NONE;
+          controls.mouseButtons.left = ACTION_ROTATE;
+          controls.mouseButtons.right = 2; // TRUCK
+          controls.touches.one = ACTION_ROTATE;
+          controls.minDistance = 0;
+          controls.maxDistance = Infinity;
+        }
         cameraState.current = 'flying';
       }
 

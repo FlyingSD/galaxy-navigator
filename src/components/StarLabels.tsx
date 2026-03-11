@@ -9,8 +9,8 @@ const _pos = new THREE.Vector3();
 const _starPos = new THREE.Vector3();
 
 // Show label only within this distance from camera
-const FADE_START = 150;
-const FADE_END = 400;
+const FADE_START = 300;
+const FADE_END = 1200;
 
 export function StarLabels() {
   const groupRef = useRef<THREE.Group>(null);
@@ -42,7 +42,7 @@ export function StarLabels() {
           dist < FADE_START ? 0.9 : 0.9 * (1 - (dist - FADE_START) / (FADE_END - FADE_START));
         const text = children[i].children[0] as THREE.Mesh;
         if (text?.material && 'opacity' in text.material) {
-          (text.material).opacity = opacity;
+          text.material.opacity = opacity;
         }
       }
     }
@@ -57,7 +57,7 @@ export function StarLabels() {
           follow={true}
         >
           <Text
-            fontSize={2}
+            fontSize={6}
             color="#c8d4e8"
             anchorX="center"
             anchorY="bottom"

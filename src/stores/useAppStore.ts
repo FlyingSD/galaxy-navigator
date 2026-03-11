@@ -12,6 +12,10 @@ interface AppState {
   selectedPlanet: PlanetData | null;
   cameraTarget: CameraTarget | null;
   flyTarget: FlyTarget | null;
+  focusedConstellation: string | null; // arrived at, showing "Explore" button
+  viewingConstellation: string | null; // in detail view
+  returnToConstellation: string | null; // restore camera here after exiting detail
+  sceneFading: boolean;
   showOctree: boolean;
   webglLost: boolean;
 
@@ -20,6 +24,10 @@ interface AppState {
   setCameraTarget: (position: THREE.Vector3, radius: number) => void;
   clearCameraTarget: () => void;
   setFlyTarget: (target: FlyTarget | null) => void;
+  setFocusedConstellation: (abbr: string | null) => void;
+  setViewingConstellation: (abbr: string | null) => void;
+  setReturnToConstellation: (abbr: string | null) => void;
+  setSceneFading: (fading: boolean) => void;
   setWebGLLost: (lost: boolean) => void;
 }
 
@@ -30,6 +38,10 @@ export const useAppStore = create<AppState>((set) => ({
   selectedPlanet: null,
   cameraTarget: null,
   flyTarget: null,
+  focusedConstellation: null,
+  viewingConstellation: null,
+  returnToConstellation: null,
+  sceneFading: false,
   showOctree: false,
   webglLost: false,
 
@@ -53,6 +65,22 @@ export const useAppStore = create<AppState>((set) => ({
 
   setFlyTarget: (target) => {
     set({ flyTarget: target });
+  },
+
+  setFocusedConstellation: (abbr) => {
+    set({ focusedConstellation: abbr });
+  },
+
+  setViewingConstellation: (abbr) => {
+    set({ viewingConstellation: abbr, focusedConstellation: null });
+  },
+
+  setReturnToConstellation: (abbr) => {
+    set({ returnToConstellation: abbr });
+  },
+
+  setSceneFading: (fading) => {
+    set({ sceneFading: fading });
   },
 
   toggleOctree: () => {

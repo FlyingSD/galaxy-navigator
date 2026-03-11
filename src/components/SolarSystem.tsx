@@ -10,12 +10,13 @@ import { SunBeacon } from './SunBeacon';
 import { ConstellationLines } from './ConstellationLines';
 import { StarLabels } from './StarLabels';
 import { ConstellationLabels } from './ConstellationLabels';
+import { ConstellationDetail } from './ConstellationDetail';
 import { OctreeVisualization } from './OctreeVisualization';
 import { PLANETS } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
 import { textureManager } from '../lib/TextureManager';
 
-function Scene() {
+function MainScene() {
   const showOctree = useAppStore((s) => s.showOctree);
   const selectedPlanetName = useAppStore((s) => s.selectedPlanet?.name);
 
@@ -40,6 +41,16 @@ function Scene() {
       <CameraController />
     </>
   );
+}
+
+function Scene() {
+  const viewingConstellation = useAppStore((s) => s.viewingConstellation);
+
+  if (viewingConstellation) {
+    return <ConstellationDetail abbr={viewingConstellation} />;
+  }
+
+  return <MainScene />;
 }
 
 export function SolarSystem() {

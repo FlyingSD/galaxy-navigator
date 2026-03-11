@@ -1,12 +1,13 @@
 import { OctreeNode } from './Octree';
+import { constelations } from 'three-starmap/src/data/ConstellationLines.js';
 import hygData from '../data/hyg_stars.json';
 
-// Scale: 1 parsec = 0.7 units → max 500pc = 350 units = HALF_SIZE
-const PARSEC_SCALE = 5;
+// Logarithmic scale: preserves direction, compresses distance
+// log10(1 pc + 1) * 800 = 241 units (nearest star)
+// log10(500 pc + 1) * 800 = 2160 units (farthest naked-eye star)
+// Solar system at 0-52 units is well separated
+const LOG_SCALE = 800;
 const HALF_SIZE = 2500;
-
-// Stars closer than this get pushed outward (well beyond solar system orbits ~52 units)
-const MIN_STAR_DIST = 250;
 
 export interface StarPosition {
   x: number;
@@ -18,6 +19,7 @@ export interface StarPosition {
   hr: number;
   name?: string;
   constellation?: string;
+  isConstellationStar: boolean;
 }
 
 interface HygEntry {
@@ -31,11 +33,22 @@ interface HygEntry {
   c?: string;
 }
 
-// Convert magnitude to point size (brighter = bigger, but not enormous)
-function magToSize(mag: number): number {
-  if (mag < 1.5) return 8 - mag * 1.5; // bright: ~6-10
-  if (mag < 3.5) return 4 - mag * 0.5; // medium: 2.2-3.2
-  return Math.max(0.4, 1.8 - mag * 0.2); // dim: 0.4-0.5
+// Collect all HR numbers used in constellation lines
+const constellationHRs = new Set<number>();
+for (const data of Object.values(constelations)) {
+  for (const hr of data.stars) {
+    constellationHRs.add(hr);
+  }
+}
+
+// Convert magnitude to point size (brighter = bigger)
+function magToSize(mag: number, isConstellation: boolean): number {
+  // Constellation stars get a boost to stand out
+  const boost = isConstellation ? 3 : 0;
+
+  if (mag < 1.5) return 10 - mag * 2 + boost; // bright: 7-10 (+3)
+  if (mag < 3.5) return 5 - mag * 0.6 + boost; // medium: 2.9-4.1 (+3)
+  return Math.max(0.5, 2.0 - mag * 0.2) + boost; // dim: 0.5-0.7 (+3)
 }
 
 const entries = hygData as HygEntry[];
@@ -43,18 +56,24 @@ const stars: StarPosition[] = [];
 const octree = new OctreeNode(0, 0, 0, HALF_SIZE, 0);
 
 for (const entry of entries) {
-  let x = entry.x * PARSEC_SCALE;
-  let y = entry.y * PARSEC_SCALE;
-  let z = entry.z * PARSEC_SCALE;
+  // HYG x,y,z are in parsecs
+  const rx = entry.x;
+  const ry = entry.y;
+  const rz = entry.z;
 
-  // Push nearby stars outward — preserves direction, clears solar system zone
-  const rawDist = Math.sqrt(x * x + y * y + z * z);
-  if (rawDist > 0.01 && rawDist < MIN_STAR_DIST) {
-    const scale = MIN_STAR_DIST / rawDist;
-    x *= scale;
-    y *= scale;
-    z *= scale;
-  }
+  const realDist = Math.sqrt(rx * rx + ry * ry + rz * rz);
+  if (realDist < 0.001) continue; // skip origin/Sun
+
+  // Log-compress distance, preserve direction
+  const logDist = Math.log10(realDist + 1) * LOG_SCALE;
+  const scale = logDist / realDist;
+
+  const x = rx * scale;
+  const y = ry * scale;
+  const z = rz * scale;
+
+  const hr = entry.hr ?? 0;
+  const isConstellation = constellationHRs.has(hr);
 
   const star: StarPosition = {
     x,
@@ -62,10 +81,11 @@ for (const entry of entries) {
     z,
     bv: entry.ci,
     mag: entry.m,
-    size: magToSize(entry.m),
-    hr: entry.hr ?? 0,
+    size: magToSize(entry.m, isConstellation),
+    hr,
     name: entry.n,
     constellation: entry.c,
+    isConstellationStar: isConstellation,
   };
   stars.push(star);
   octree.insert(star, 5, 6);
@@ -73,4 +93,4 @@ for (const entry of entries) {
 
 const STAR_COUNT = stars.length;
 
-export { stars, octree, STAR_COUNT };
+export { stars, octree, STAR_COUNT, LOG_SCALE };

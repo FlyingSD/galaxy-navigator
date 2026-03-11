@@ -7,6 +7,7 @@ import { flyToTarget } from '../core/flyTo';
 import { useAppStore } from '../stores/useAppStore';
 
 const _pos = new THREE.Vector3();
+const _lookAt = new THREE.Vector3();
 
 type Tab = 'constellations' | 'stars' | 'planets';
 
@@ -16,11 +17,14 @@ export function POIPanel() {
 
   const constellations = useMemo(() => computeConstellationCenters(), []);
 
-  const handleConstellationClick = useCallback((center: [number, number, number]) => {
-    _pos.set(center[0], center[1], center[2]);
+  const handleConstellationClick = useCallback((center: [number, number, number], abbr: string) => {
+    _pos.set(center[0] * 0.25, center[1] * 0.25, center[2] * 0.25);
+    _lookAt.set(center[0], center[1], center[2]);
     flyToTarget({
       position: _pos.clone(),
+      lookAt: _lookAt.clone(),
       label: '',
+      constellationAbbr: abbr,
     });
     setOpen(false);
   }, []);
@@ -85,7 +89,7 @@ export function POIPanel() {
                 {constellations.map((c) => (
                   <button
                     key={c.abbr}
-                    onClick={() => handleConstellationClick(c.center)}
+                    onClick={() => handleConstellationClick(c.center, c.abbr)}
                     className="text-left px-2 py-1.5 text-xs text-white/70 hover:text-white hover:bg-white/10 rounded transition-colors cursor-pointer"
                   >
                     {c.nameBg}

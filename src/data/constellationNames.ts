@@ -43,10 +43,10 @@ const CONSTELLATION_NAMES_BG: Record<string, string> = {
 /** Set of constellation abbreviations we render (for filtering lines) */
 export const VISIBLE_CONSTELLATIONS = new Set(Object.keys(CONSTELLATION_NAMES_BG));
 
-// Fixed radius for constellation sky sphere (matches ConstellationLines)
-const LINE_RADIUS = 500;
+// Sphere radius for label centers (matches ConstellationLines)
+const LINE_RADIUS = 800;
 
-// Build HR → position projected onto sphere (preserves 2D sky pattern)
+// Build HR → position projected onto sphere (labels sit on the constellation sphere)
 const hrToPos = new Map<number, { x: number; y: number; z: number }>();
 for (const star of stars) {
   if (star.hr > 0) {

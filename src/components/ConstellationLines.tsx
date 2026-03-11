@@ -4,10 +4,10 @@ import { constelations } from 'three-starmap/src/data/ConstellationLines.js';
 import { stars } from '../core/starPositions';
 import { VISIBLE_CONSTELLATIONS } from '../data/constellationNames';
 
-// Fixed radius for constellation lines — preserves 2D sky pattern
-const LINE_RADIUS = 500;
+// Sphere radius for 2D sky projection
+const LINE_RADIUS = 800;
 
-// Build HR → normalized direction (unit vector * LINE_RADIUS)
+// Build HR → direction projected onto sphere (preserves 2D sky pattern)
 const hrToLinePos = new Map<number, [number, number, number]>();
 for (const star of stars) {
   if (star.hr > 0) {
@@ -19,7 +19,7 @@ for (const star of stars) {
   }
 }
 
-/** Constellation line segments projected onto a sphere — correct 2D sky pattern */
+/** Constellation lines — subtle overlay, always visible from solar system */
 export function ConstellationLines() {
   const geometry = useMemo(() => {
     const vertices: number[] = [];
@@ -29,7 +29,6 @@ export function ConstellationLines() {
       if (!VISIBLE_CONSTELLATIONS.has(abbr) && !VISIBLE_CONSTELLATIONS.has(base)) continue;
 
       const { stars: hrs } = constellation;
-      // Chain format: consecutive stars are connected
       for (let i = 0; i < hrs.length - 1; i++) {
         const a = hrToLinePos.get(hrs[i]);
         const b = hrToLinePos.get(hrs[i + 1]);
@@ -49,8 +48,8 @@ export function ConstellationLines() {
       new THREE.LineBasicMaterial({
         color: 0x4466aa,
         transparent: true,
-        opacity: 0.3,
-        depthTest: true,
+        opacity: 0.25,
+        depthTest: false,
         depthWrite: false,
       }),
     [],
@@ -63,5 +62,5 @@ export function ConstellationLines() {
     };
   }, [geometry, material]);
 
-  return <lineSegments geometry={geometry} material={material} />;
+  return <lineSegments geometry={geometry} material={material} renderOrder={-1} />;
 }
