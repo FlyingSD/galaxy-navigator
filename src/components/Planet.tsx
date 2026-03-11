@@ -4,11 +4,24 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { MOON_DATA, type PlanetData } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
-import { useManagedTexture } from '../hooks/useTexture';
+// import { useManagedTexture } from '../hooks/useTexture';
 import { useDisposeAll } from '../hooks/useDispose';
 
 // Module-level scratch vector for getWorldPosition — avoids allocation in useFrame
 const _worldPos = new THREE.Vector3();
+
+const PLANET_COLORS: Record<string, number> = {
+  mercury: 0x8c8c8c,
+  venus: 0xe8cda0,
+  earth: 0x2e6b9e,
+  mars: 0xc1440e,
+  jupiter: 0xc88b3a,
+  saturn: 0xdab778,
+  uranus: 0x72b5c4,
+  neptune: 0x3955a0,
+};
+
+const MOON_COLOR = 0xaaaaaa;
 
 interface PlanetProps {
   data: PlanetData;
@@ -16,32 +29,22 @@ interface PlanetProps {
 
 export function Planet({ data }: PlanetProps) {
   const isSelected = useAppStore((s) => s.selectedPlanet?.name === data.name);
-  const zoomLevel = useAppStore((s) => s.zoomLevel);
-  const segments = isSelected && zoomLevel >= 4 ? 32 : 16;
+
+  const segments = 16;
+
   const groupRef = useRef<THREE.Group>(null!);
   const meshRef = useRef<THREE.Mesh>(null!);
   const moonRef = useRef<THREE.Mesh>(null!);
   const hoveredRef = useRef(false);
 
-  const useHighRes = isSelected && zoomLevel >= 3;
-  const texPath = useHighRes ? data.textures.high : data.textures.low;
-  const texture = useManagedTexture(texPath);
-  const moonTexPath =
-    data.name === 'Earth' ? (useHighRes ? MOON_DATA.textures.high : MOON_DATA.textures.low) : '';
-  const moonTexture = useManagedTexture(moonTexPath);
-  const ringTexPath = data.ring
-    ? useHighRes
-      ? data.ring.textures.high
-      : data.ring.textures.low
-    : '';
-  const ringTexture = useManagedTexture(ringTexPath);
+  const color = PLANET_COLORS[data.name.toLowerCase()] ?? 0xcccccc;
 
   // Memoized geometries and materials
   const planetGeo = useMemo(
     () => new THREE.SphereGeometry(data.radius, segments, segments),
     [data.radius, segments],
   );
-  const planetMat = useMemo(() => new THREE.MeshLambertMaterial({ map: texture }), [texture]);
+  const planetMat = useMemo(() => new THREE.MeshLambertMaterial({ color }), [color]);
 
   const ringGeo = useMemo(
     () =>
@@ -52,15 +55,15 @@ export function Planet({ data }: PlanetProps) {
   );
   const ringMat = useMemo(
     () =>
-      data.ring && ringTexture
+      data.ring
         ? new THREE.MeshLambertMaterial({
-            map: ringTexture,
+            color: PLANET_COLORS[data.name.toLowerCase()] ?? 0xcccccc,
             side: THREE.DoubleSide,
             transparent: true,
-            opacity: 0.8,
+            opacity: 0.6,
           })
         : null,
-    [data.ring, ringTexture],
+    [data.ring, data.name],
   );
 
   const moonGeo = useMemo(
@@ -68,11 +71,8 @@ export function Planet({ data }: PlanetProps) {
     [data.name],
   );
   const moonMat = useMemo(
-    () =>
-      data.name === 'Earth' && moonTexture
-        ? new THREE.MeshLambertMaterial({ map: moonTexture })
-        : null,
-    [data.name, moonTexture],
+    () => (data.name === 'Earth' ? new THREE.MeshLambertMaterial({ color: MOON_COLOR }) : null),
+    [data.name],
   );
 
   // Dispose all GPU resources on unmount

@@ -1,8 +1,13 @@
-import { useMemo, useEffect } from 'react';
+import { useMemo, useEffect, useCallback, useRef } from 'react';
 import * as THREE from 'three';
+import { flyToTarget } from '../core/flyTo';
+
+const _sunPos = new THREE.Vector3(0, 5, 20);
 
 /** Bright glowing point at the origin — marks the Sun's position at galaxy zoom levels. */
 export function SunBeacon() {
+  const pointsRef = useRef<THREE.Points>(null);
+
   const geometry = useMemo(() => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
@@ -31,5 +36,35 @@ export function SunBeacon() {
     };
   }, [geometry, material]);
 
-  return <points geometry={geometry} material={material} />;
+  const handleClick = useCallback(() => {
+    flyToTarget({
+      position: _sunPos.clone(),
+      label: 'Слънце',
+    });
+  }, []);
+
+  const handlePointerOver = useCallback(() => {
+    document.body.style.cursor = 'pointer';
+    if (pointsRef.current) {
+      (pointsRef.current.material as THREE.PointsMaterial).size = 9;
+    }
+  }, []);
+
+  const handlePointerOut = useCallback(() => {
+    document.body.style.cursor = 'auto';
+    if (pointsRef.current) {
+      (pointsRef.current.material as THREE.PointsMaterial).size = 6;
+    }
+  }, []);
+
+  return (
+    <points
+      ref={pointsRef}
+      geometry={geometry}
+      material={material}
+      onClick={handleClick}
+      onPointerOver={handlePointerOver}
+      onPointerOut={handlePointerOut}
+    />
+  );
 }

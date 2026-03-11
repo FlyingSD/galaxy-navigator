@@ -2,18 +2,13 @@ import { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { SUN_DATA } from '../data/planets';
-import { useAppStore } from '../stores/useAppStore';
-import { useManagedTexture } from '../hooks/useTexture';
 import { useDisposeAll } from '../hooks/useDispose';
 
 export function Sun() {
   const meshRef = useRef<THREE.Mesh>(null!);
-  const zoomLevel = useAppStore((s) => s.zoomLevel);
-  const texPath = zoomLevel >= 3 ? SUN_DATA.textures.high : SUN_DATA.textures.low;
-  const texture = useManagedTexture(texPath);
 
-  const geometry = useMemo(() => new THREE.SphereGeometry(SUN_DATA.radius, 24, 24), []);
-  const material = useMemo(() => new THREE.MeshBasicMaterial({ map: texture }), [texture]);
+  const geometry = useMemo(() => new THREE.SphereGeometry(SUN_DATA.radius, 32, 32), []);
+  const material = useMemo(() => new THREE.MeshBasicMaterial({ color: 0xfdb813 }), []);
 
   useDisposeAll([geometry, material]);
 
@@ -25,7 +20,7 @@ export function Sun() {
 
   return (
     <group>
-      {/* Sun glow */}
+      {/* Sun lighting for planets */}
       <pointLight color="#FDB813" intensity={200} distance={200} decay={1} />
       <pointLight color="#ff8800" intensity={50} distance={100} decay={2} />
 

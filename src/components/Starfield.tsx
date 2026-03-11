@@ -1,32 +1,39 @@
 import { useMemo, useEffect } from 'react';
 import * as THREE from 'three';
-import { visibleStars } from 'three-starmap/src/data/visibleStarsFormatted.js';
-import { bvToRgb } from '../lib/starColors';
+import { stars, STAR_COUNT } from '../core/starPositions';
 import { galaxyUniforms } from '../core/galaxyRefs';
 import vertexShader from '../shaders/star.vert.glsl';
 import fragmentShader from '../shaders/star.frag.glsl';
 
-// Earth's axial tilt: 23.5° around Z axis
-const EARTH_TILT = new THREE.Quaternion().setFromAxisAngle(
-  new THREE.Vector3(0, 0, 1),
-  (23.5 * Math.PI) / 180,
-);
+function bvToRgb(bv: number): [number, number, number] {
+  const t = 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62));
+  let r: number, g: number, b: number;
+  if (t >= 6600) {
+    r = 1;
+    g = Math.max(0, Math.min(1, 0.39 * Math.log(t / 100 - 60) - 0.634));
+    b = 1;
+  } else {
+    r = Math.max(0, Math.min(1, 1.29 * Math.log(t / 100) - 4.17));
+    g = Math.max(0, Math.min(1, 0.39 * Math.log(t / 100) - 0.634));
+    b = Math.max(0, Math.min(1, (t - 1000) / 5000));
+  }
+  return [Math.max(0.4, r), Math.max(0.4, g), Math.max(0.5, b)];
+}
 
 export function Starfield() {
   const geometry = useMemo(() => {
-    const count = visibleStars.length;
-    const positions = new Float32Array(count * 3);
-    const sizes = new Float32Array(count);
-    const colors = new Float32Array(count * 3);
+    const positions = new Float32Array(STAR_COUNT * 3);
+    const sizes = new Float32Array(STAR_COUNT);
+    const colors = new Float32Array(STAR_COUNT * 3);
 
-    for (let i = 0; i < count; i++) {
-      const star = visibleStars[i];
+    for (let i = 0; i < STAR_COUNT; i++) {
+      const star = stars[i];
       positions[i * 3] = star.x;
       positions[i * 3 + 1] = star.y;
       positions[i * 3 + 2] = star.z;
-      sizes[i] = star.mag;
+      sizes[i] = star.size;
 
-      const [r, g, b] = bvToRgb(star.ci);
+      const [r, g, b] = bvToRgb(star.bv);
       colors[i * 3] = r;
       colors[i * 3 + 1] = g;
       colors[i * 3 + 2] = b;
@@ -43,8 +50,6 @@ export function Starfield() {
     () =>
       new THREE.ShaderMaterial({
         uniforms: {
-          starMin: { value: 3.0 },
-          starMax: { value: 16.0 },
           u_opacity: galaxyUniforms.starOpacity,
         },
         vertexShader,
@@ -57,7 +62,6 @@ export function Starfield() {
     [],
   );
 
-  // Dispose on unmount
   useEffect(() => {
     return () => {
       geometry.dispose();
@@ -65,5 +69,5 @@ export function Starfield() {
     };
   }, [geometry, material]);
 
-  return <points geometry={geometry} material={material} quaternion={EARTH_TILT} />;
+  return <points geometry={geometry} material={material} />;
 }

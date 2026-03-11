@@ -35,6 +35,7 @@
     "react-dom": "^19.2.0",
     "tailwindcss": "^4.2.1",
     "three": "^0.183.2",
+    "three-mesh-bvh": "^0.9.9",
     "three-starmap": "^0.0.5",
     "vite-plugin-glsl": "^1.5.5",
     "zustand": "^5.0.11"

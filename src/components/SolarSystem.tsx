@@ -5,42 +5,38 @@ import { Planet } from './Planet';
 import { OrbitRing } from './OrbitRing';
 import { CameraController } from './CameraController';
 import { Starfield } from './Starfield';
-import { ConstellationLines } from './ConstellationLines';
 import { MilkyWayBackground } from './MilkyWayBackground';
-import { StarLabels } from './StarLabels';
 import { SunBeacon } from './SunBeacon';
+import { ConstellationLines } from './ConstellationLines';
+import { StarLabels } from './StarLabels';
+import { ConstellationLabels } from './ConstellationLabels';
+import { OctreeVisualization } from './OctreeVisualization';
 import { PLANETS } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
 import { textureManager } from '../lib/TextureManager';
 
 function Scene() {
-  const zoomLevel = useAppStore((s) => s.zoomLevel);
+  const showOctree = useAppStore((s) => s.showOctree);
   const selectedPlanetName = useAppStore((s) => s.selectedPlanet?.name);
 
   return (
     <>
       <MilkyWayBackground />
-      <group scale={3}>
-        <Starfield />
-        {zoomLevel <= 1 && <ConstellationLines zoomLevel={zoomLevel} />}
-        <StarLabels visible={zoomLevel <= 1} />
-      </group>
-      {zoomLevel <= 1 && <SunBeacon />}
+      <Starfield />
       <ambientLight intensity={0.4} />
-      {zoomLevel >= 2 && <Sun />}
-
-      {zoomLevel >= 2 &&
-        PLANETS.map((planet) => (
-          <OrbitRing key={`orbit-${planet.name}`} distance={planet.distance} />
-        ))}
-
+      <Sun />
+      {PLANETS.map((planet) => (
+        <OrbitRing key={`orbit-${planet.name}`} distance={planet.distance} />
+      ))}
       {PLANETS.map((planet) => {
-        const show =
-          zoomLevel >= 2 &&
-          (zoomLevel <= 3 || !selectedPlanetName || selectedPlanetName === planet.name);
+        const show = !selectedPlanetName || selectedPlanetName === planet.name;
         return show ? <Planet key={planet.name} data={planet} /> : null;
       })}
-
+      <SunBeacon />
+      <ConstellationLines />
+      <StarLabels />
+      <ConstellationLabels />
+      <OctreeVisualization visible={showOctree} />
       <CameraController />
     </>
   );
@@ -67,7 +63,7 @@ export function SolarSystem() {
 
   return (
     <Canvas
-      camera={{ position: [0, 100, 300], fov: 50, near: 1, far: 3000 }}
+      camera={{ position: [0, 30, 80], fov: 60, near: 0.01, far: 10000 }}
       style={{ width: '100%', height: '100%' }}
       dpr={[0.5, 1]}
       gl={{

@@ -30,7 +30,8 @@ describe('useAppStore', () => {
     useAppStore.setState({
       selectedPlanet: null,
       cameraTarget: null,
-      zoomLevel: 2,
+      flyTarget: null,
+      showOctree: true,
       webglLost: false,
     });
   });
@@ -39,7 +40,7 @@ describe('useAppStore', () => {
     const state = useAppStore.getState();
     expect(state.selectedPlanet).toBeNull();
     expect(state.cameraTarget).toBeNull();
-    expect(state.zoomLevel).toBe(2);
+    expect(state.flyTarget).toBeNull();
     expect(state.webglLost).toBe(false);
   });
 
@@ -67,15 +68,18 @@ describe('useAppStore', () => {
     expect(useAppStore.getState().cameraTarget).toBeNull();
   });
 
-  it('zoomLevel transitions (numeric)', () => {
-    useAppStore.getState().setZoomLevel(3);
-    expect(useAppStore.getState().zoomLevel).toBe(3);
+  it('flyTarget defaults to null and setFlyTarget works', () => {
+    expect(useAppStore.getState().flyTarget).toBeNull();
 
-    useAppStore.getState().setZoomLevel(4);
-    expect(useAppStore.getState().zoomLevel).toBe(4);
+    const target = {
+      position: new THREE.Vector3(10, 20, 30),
+      label: 'Alpha Centauri',
+    };
+    useAppStore.getState().setFlyTarget(target);
+    expect(useAppStore.getState().flyTarget).toEqual(target);
 
-    useAppStore.getState().setZoomLevel(2);
-    expect(useAppStore.getState().zoomLevel).toBe(2);
+    useAppStore.getState().setFlyTarget(null);
+    expect(useAppStore.getState().flyTarget).toBeNull();
   });
 
   it('webglLost flag', () => {
@@ -84,5 +88,13 @@ describe('useAppStore', () => {
 
     useAppStore.getState().setWebGLLost(false);
     expect(useAppStore.getState().webglLost).toBe(false);
+  });
+
+  it('toggleOctree', () => {
+    expect(useAppStore.getState().showOctree).toBe(true);
+    useAppStore.getState().toggleOctree();
+    expect(useAppStore.getState().showOctree).toBe(false);
+    useAppStore.getState().toggleOctree();
+    expect(useAppStore.getState().showOctree).toBe(true);
   });
 });

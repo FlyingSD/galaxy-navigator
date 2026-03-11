@@ -1,101 +1,67 @@
-import { useMemo, useEffect, useRef } from 'react';
+import { useMemo, useEffect } from 'react';
 import * as THREE from 'three';
-import { visibleStars } from 'three-starmap/src/data/visibleStarsFormatted.js';
 import { constelations } from 'three-starmap/src/data/ConstellationLines.js';
+import { stars } from '../core/starPositions';
+import { VISIBLE_CONSTELLATIONS } from '../data/constellationNames';
 
-// Earth's axial tilt: 23.5° around Z axis (same as Starfield)
-const EARTH_TILT = new THREE.Quaternion().setFromAxisAngle(
-  new THREE.Vector3(0, 0, 1),
-  (23.5 * Math.PI) / 180,
-);
+// Fixed radius for constellation lines — preserves 2D sky pattern
+const LINE_RADIUS = 500;
 
-interface ConstellationLinesProps {
-  zoomLevel: number;
-}
-
-/** Build constellation line geometry at a given radius scale */
-function buildConstLineGeo(
-  hrMap: Map<number, [number, number, number]>,
-  scale: number,
-): THREE.BufferGeometry {
-  const vertices: number[] = [];
-
-  for (const constellation of Object.values(constelations)) {
-    const { stars } = constellation;
-    for (let i = 0; i < stars.length - 1; i += 2) {
-      const a = hrMap.get(stars[i]);
-      const b = hrMap.get(stars[i + 1]);
-      if (a && b) {
-        vertices.push(
-          a[0] * scale,
-          a[1] * scale,
-          a[2] * scale,
-          b[0] * scale,
-          b[1] * scale,
-          b[2] * scale,
-        );
-      }
+// Build HR → normalized direction (unit vector * LINE_RADIUS)
+const hrToLinePos = new Map<number, [number, number, number]>();
+for (const star of stars) {
+  if (star.hr > 0) {
+    const len = Math.sqrt(star.x * star.x + star.y * star.y + star.z * star.z);
+    if (len > 0.01) {
+      const scale = LINE_RADIUS / len;
+      hrToLinePos.set(star.hr, [star.x * scale, star.y * scale, star.z * scale]);
     }
   }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(vertices), 3));
-  return geo;
 }
 
-export function ConstellationLines({ zoomLevel }: ConstellationLinesProps) {
-  const lineRef = useRef<THREE.LineSegments>(null);
+/** Constellation line segments projected onto a sphere — correct 2D sky pattern */
+export function ConstellationLines() {
+  const geometry = useMemo(() => {
+    const vertices: number[] = [];
 
-  // Build HR → position lookup once
-  const hrMap = useMemo(() => {
-    const map = new Map<number, [number, number, number]>();
-    for (const star of visibleStars) {
-      map.set(star.hr, [star.x, star.y, star.z]);
+    for (const [abbr, constellation] of Object.entries(constelations)) {
+      const base = abbr.replace(/[12]$/, '');
+      if (!VISIBLE_CONSTELLATIONS.has(abbr) && !VISIBLE_CONSTELLATIONS.has(base)) continue;
+
+      const { stars: hrs } = constellation;
+      // Chain format: consecutive stars are connected
+      for (let i = 0; i < hrs.length - 1; i++) {
+        const a = hrToLinePos.get(hrs[i]);
+        const b = hrToLinePos.get(hrs[i + 1]);
+        if (a && b) {
+          vertices.push(a[0], a[1], a[2], b[0], b[1], b[2]);
+        }
+      }
     }
-    return map;
-  }, []);
 
-  // Two geometries: projected (r=200, L0) and spatial (r=150, L1)
-  const { projectedGeo, spatialGeo } = useMemo(() => {
-    return {
-      projectedGeo: buildConstLineGeo(hrMap, 1.0),
-      spatialGeo: buildConstLineGeo(hrMap, 0.75),
-    };
-  }, [hrMap]);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    return geo;
+  }, []);
 
   const material = useMemo(
     () =>
       new THREE.LineBasicMaterial({
-        color: 0xd1d9e6,
-        opacity: 0.15,
+        color: 0x4466aa,
         transparent: true,
-        depthTest: false,
+        opacity: 0.3,
+        depthTest: true,
         depthWrite: false,
       }),
     [],
   );
 
-  // Swap geometry based on zoom level
-  useEffect(() => {
-    if (!lineRef.current) return;
-    lineRef.current.geometry = zoomLevel === 0 ? projectedGeo : spatialGeo;
-  }, [zoomLevel, projectedGeo, spatialGeo]);
-
-  // Dispose on unmount
   useEffect(() => {
     return () => {
-      projectedGeo.dispose();
-      spatialGeo.dispose();
+      geometry.dispose();
       material.dispose();
     };
-  }, [projectedGeo, spatialGeo, material]);
+  }, [geometry, material]);
 
-  return (
-    <lineSegments
-      ref={lineRef}
-      geometry={projectedGeo}
-      material={material}
-      quaternion={EARTH_TILT}
-    />
-  );
+  return <lineSegments geometry={geometry} material={material} />;
 }
