@@ -41,55 +41,60 @@ function visualOrbitRadius(auRadius: number): number {
 }
 
 /**
- * Pre-compute all visual sizes for a group of planets orbiting the same star.
- * Guarantees:
- *  1. Star mesh < 50% of innermost orbit
- *  2. No planet mesh overlaps with adjacent orbit rings
- *  3. No planet mesh overlaps with the star
- *  4. All planets remain visible (min radius 0.3) and clickable (hit area is 3x)
+ * Pre-compute visual orbit radii AND planet sizes for a group of planets.
+ * Enforces minimum spacing so planets are always visible and non-overlapping.
  */
 interface SystemLayout {
   starSize: number;
   glowSize: number;
-  planetSizes: Map<string, number>; // planet name → visual radius
+  planetSizes: Map<string, number>;
+  orbitRadii: Map<string, number>;
 }
 
+const MIN_ORBIT_GAP = 4; // minimum visual units between adjacent orbits
+const MIN_PLANET_R = 0.8; // minimum planet visual radius
+const STAR_ZONE = 6; // minimum distance from center to first orbit
+
 function computeSystemLayout(starSolarRadii: number, planets: Exoplanet[]): SystemLayout {
-  // Sort planets by orbit radius
   const sorted = [...planets]
     .filter((p) => p.orbitRadius > 0)
     .sort((a, b) => a.orbitRadius - b.orbitRadius);
 
-  // Compute visual orbit radii
-  const orbitRadii = sorted.map((p) => visualOrbitRadius(p.orbitRadius));
-
-  // Compute gaps between adjacent orbits
-  const gaps: number[] = [];
-  for (let i = 0; i < orbitRadii.length; i++) {
-    const innerEdge = i === 0 ? 0 : orbitRadii[i - 1];
-    gaps.push(orbitRadii[i] - innerEdge);
+  // Step 1: Compute orbit radii with enforced minimum spacing
+  const orbitRadii = new Map<string, number>();
+  let prevOrbit = 0;
+  for (const planet of sorted) {
+    const raw = visualOrbitRadius(planet.orbitRadius);
+    const minAllowed = Math.max(prevOrbit + MIN_ORBIT_GAP, STAR_ZONE);
+    const adjusted = Math.max(raw, minAllowed);
+    orbitRadii.set(planet.name, adjusted);
+    prevOrbit = adjusted;
   }
 
-  // Find minimum gap — planet sizes must fit within this
-  const minGap = gaps.length > 0 ? Math.min(...gaps) : 30;
+  // Step 2: Find actual minimum gap (guaranteed >= MIN_ORBIT_GAP)
+  const adjustedRadii = sorted.map((p) => orbitRadii.get(p.name)!);
+  let minGap = MIN_ORBIT_GAP;
+  for (let i = 0; i < adjustedRadii.length; i++) {
+    const innerEdge = i === 0 ? 0 : adjustedRadii[i - 1];
+    const gap = adjustedRadii[i] - innerEdge;
+    if (gap < minGap) minGap = gap;
+  }
 
-  // Max planet radius: 35% of smallest gap (leaves room for orbit line + clearance)
-  const maxPlanetR = Math.max(0.3, minGap * 0.35);
-
-  // Compute per-planet sizes (based on Earth radii, capped by maxPlanetR)
+  // Step 3: Planet sizes — capped at 35% of smallest gap
+  const maxPlanetR = Math.max(MIN_PLANET_R, minGap * 0.35);
   const planetSizes = new Map<string, number>();
   for (const planet of planets) {
-    const base = Math.max(0.3, planet.radius * 0.7);
+    const base = Math.max(MIN_PLANET_R, planet.radius * 0.7);
     planetSizes.set(planet.name, Math.min(base, maxPlanetR));
   }
 
-  // Star size: log scale, capped at 50% of innermost orbit
+  // Step 4: Star size — log scale, capped at 50% of innermost orbit
   const starBase = Math.max(1.5, Math.log10(starSolarRadii + 1) * 5 + 1.5);
-  const innermost = orbitRadii.length > 0 ? orbitRadii[0] : 30;
+  const innermost = adjustedRadii.length > 0 ? adjustedRadii[0] : 30;
   const starSize = Math.min(starBase, innermost * 0.5);
   const glowSize = starSize * 8;
 
-  return { starSize, glowSize, planetSizes };
+  return { starSize, glowSize, planetSizes, orbitRadii };
 }
 
 function starColor(bv: number): THREE.Color {
@@ -196,12 +201,22 @@ export function StarDetail({ systemId }: { systemId: string }) {
     };
   }, [glowTexture]);
 
-  // Camera starts tight — orbit radius ~17 units, close enough to "look around"
+  // Camera position: far enough to see all orbits
+  // Outermost orbit can be ~60 units, so camera at ~80 gives comfortable FOV coverage
+  const maxOrbit = useMemo(() => {
+    let max = 30;
+    hostLayout.orbitRadii.forEach((r) => {
+      if (r > max) max = r;
+    });
+    return max;
+  }, [hostLayout]);
+
   useEffect(() => {
     if (cameraControlsRef) {
-      void cameraControlsRef.setLookAt(0, 6, 16, 0, 0, 0, false);
+      const dist = maxOrbit * 1.4 + 10;
+      void cameraControlsRef.setLookAt(0, dist * 0.3, dist, 0, 0, 0, false);
     }
-  }, [systemId]);
+  }, [systemId, maxOrbit]);
 
   // ESC = exit star system (only fires when CameraController didn't consume it)
   // CameraController uses stopImmediatePropagation when it handles ESC for planet deselect etc.
@@ -227,8 +242,8 @@ export function StarDetail({ systemId }: { systemId: string }) {
     <>
       {/* SpaceBackdrop is in Scene dispatcher (SolarSystem.tsx) — always mounted, never recreated */}
 
-      {/* Ambient light (low — planets lit primarily by host star) */}
-      <ambientLight intensity={0.08} />
+      {/* Ambient light — enough so dark-side planets remain visible */}
+      <ambientLight intensity={0.25} />
 
       {/* === HOST STAR at origin (like our Sun) === */}
       <HostStarMesh star={hostStar} glowTexture={glowTexture} layout={hostLayout} />
@@ -240,6 +255,9 @@ export function StarDetail({ systemId }: { systemId: string }) {
           planet={planet}
           hostPosition={[0, 0, 0]}
           visualSize={hostLayout.planetSizes.get(planet.name) ?? 0.8}
+          visualOrbit={
+            hostLayout.orbitRadii.get(planet.name) ?? visualOrbitRadius(planet.orbitRadius)
+          }
         />
       ))}
 
@@ -265,6 +283,9 @@ export function StarDetail({ systemId }: { systemId: string }) {
             planet={planet}
             hostPosition={comp.position}
             visualSize={comp.layout.planetSizes.get(planet.name) ?? 0.8}
+            visualOrbit={
+              comp.layout.orbitRadii.get(planet.name) ?? visualOrbitRadius(planet.orbitRadius)
+            }
           />
         );
       })}
@@ -500,42 +521,44 @@ function ExoplanetMesh({
   planet,
   hostPosition,
   visualSize,
+  visualOrbit,
 }: {
   planet: Exoplanet;
   hostPosition: [number, number, number];
   visualSize: number;
+  visualOrbit: number;
 }) {
   const groupRef = useRef<THREE.Group>(null!);
   const meshRef = useRef<THREE.Mesh>(null!);
   const hoveredRef = useRef(false);
 
   const size = visualSize;
-  const orbitRadius = visualOrbitRadius(planet.orbitRadius);
+  const orbitRadius = visualOrbit;
   const color = getPlanetColor(planet);
 
   // Amplified orbital inclination for visual effect.
-  // Real transit inclinations are ~89-90° (nearly edge-on) → offset from 90 is tiny.
-  // We amplify the differences between planets so you see 3D structure,
-  // while preserving which planet tilts more than another.
-  // Amplification: real offset * 30, then add a base ±5° spread per planet index.
+  // Transit systems have all inclinations ~89-90° (nearly identical, all same sign).
+  // We add per-planet deterministic spread so orbits fan out in different directions,
+  // making all planets visible from the default camera angle.
   const inclination = useMemo(() => {
-    if (planet.inclination !== null) {
-      const realOffset = planet.inclination - 90; // typically -0.3 to +0.3 degrees
-      const amplified = realOffset * 30; // now -9 to +9 degrees
-      return (amplified * Math.PI) / 180;
-    }
-    // Fallback: deterministic spread based on planet name
+    // Deterministic per-planet angle spread: uses name hash for consistent ±15° base tilt
     let hash = 0;
     for (let i = 0; i < planet.name.length; i++) {
       hash = (hash * 31 + planet.name.charCodeAt(i)) | 0;
     }
-    // ±8 degrees
-    return (((hash % 160) - 80) / 80) * 0.14;
+    const spreadDeg = (((Math.abs(hash) % 300) - 150) / 150) * 15; // ±15°
+
+    if (planet.inclination != null) {
+      const realOffset = planet.inclination - 90; // typically -0.3 to +0.3°
+      const amplified = realOffset * 20; // amplify real differences
+      return ((amplified + spreadDeg) * Math.PI) / 180;
+    }
+    return (spreadDeg * Math.PI) / 180;
   }, [planet.name, planet.inclination]);
 
   // Use real longitude of pericenter as initial angle, else deterministic spread
   const initialAngle = useMemo(() => {
-    if (planet.longPericenter !== null) {
+    if (planet.longPericenter != null) {
       return (planet.longPericenter * Math.PI) / 180;
     }
     let hash = 0;
@@ -566,17 +589,15 @@ function ExoplanetMesh({
     const t = clock.getElapsedTime();
     const meanAnomaly = initialAngle + t * orbitSpeed * 1.5;
 
-    // Elliptical orbit: approximate eccentric anomaly (1 Newton-Raphson iteration)
+    // Elliptical orbit via eccentric anomaly (1 Newton-Raphson step)
     let E = meanAnomaly;
-    E = meanAnomaly + eccentricity * Math.sin(E); // good enough for e < 0.9
+    E = meanAnomaly + eccentricity * Math.sin(E);
 
-    // True anomaly → position on ellipse
     const cosE = Math.cos(E);
     const sinE = Math.sin(E);
     const x = orbitRadius * (cosE - eccentricity);
     const z = orbitRadius * Math.sqrt(1 - eccentricity * eccentricity) * sinE;
 
-    // Apply orbital inclination (rotate around X axis)
     groupRef.current.position.x = hostPosition[0] + x;
     groupRef.current.position.z = hostPosition[2] + z * Math.cos(inclination);
     groupRef.current.position.y = z * Math.sin(inclination);
@@ -585,9 +606,8 @@ function ExoplanetMesh({
       meshRef.current.rotation.y += 0.008;
     }
 
-    // When this planet is selected, write world position every frame so camera follows
+    // When selected, camera follows
     if (_selectedExoplanet === planet.name) {
-      // Check if cameraTarget was cleared (ESC pressed) → deselect
       const store = useAppStore.getState();
       if (!store.cameraTarget) {
         _selectedExoplanet = null;
@@ -617,22 +637,11 @@ function ExoplanetMesh({
   const handlePointerOver = useCallback((_e: ThreeEvent<PointerEvent>) => {
     hoveredRef.current = true;
     document.body.style.cursor = 'pointer';
-    // Apply emissive to the visible mesh
-    if (meshRef.current) {
-      const mat = meshRef.current.material as THREE.MeshLambertMaterial;
-      mat.emissive.set('#334');
-      mat.emissiveIntensity = 0.3;
-    }
   }, []);
 
   const handlePointerOut = useCallback((_e: ThreeEvent<PointerEvent>) => {
     hoveredRef.current = false;
     document.body.style.cursor = 'default';
-    if (meshRef.current) {
-      const mat = meshRef.current.material as THREE.MeshLambertMaterial;
-      mat.emissive.set('#000');
-      mat.emissiveIntensity = 0;
-    }
   }, []);
 
   return (
@@ -657,10 +666,10 @@ function ExoplanetMesh({
           <meshBasicMaterial visible={false} />
         </mesh>
 
-        {/* Visible planet */}
+        {/* Visible planet — BasicMaterial: always visible regardless of lighting angle */}
         <mesh ref={meshRef} rotation={[inclination, 0, 0]}>
           <sphereGeometry args={[size, 24, 24]} />
-          <meshLambertMaterial color={color} />
+          <meshBasicMaterial color={color} />
         </mesh>
 
         {/* Always-visible label */}

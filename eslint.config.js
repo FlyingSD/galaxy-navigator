@@ -48,7 +48,7 @@ export default defineConfig([
       'no-duplicate-imports': 'error',
       'no-self-compare': 'error',
       'no-template-curly-in-string': 'warn',
-      eqeqeq: ['error', 'always'],
+      eqeqeq: ['error', 'always', { null: 'ignore' }],
       'prefer-const': 'error',
       'no-var': 'error',
       'object-shorthand': 'error',
