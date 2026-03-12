@@ -4,26 +4,21 @@ import { Sun } from './Sun';
 import { Planet } from './Planet';
 import { OrbitRing } from './OrbitRing';
 import { CameraController } from './CameraController';
-import { Starfield } from './Starfield';
-import { MilkyWayBackground } from './MilkyWayBackground';
-import { SunBeacon } from './SunBeacon';
-import { ConstellationLines } from './ConstellationLines';
-import { StarLabels } from './StarLabels';
-import { ConstellationLabels } from './ConstellationLabels';
+import { SpaceBackdrop } from './SpaceBackdrop';
 import { ConstellationDetail } from './ConstellationDetail';
+import { StarDetail } from './StarDetail';
 import { OctreeVisualization } from './OctreeVisualization';
 import { PLANETS } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
 import { textureManager } from '../lib/TextureManager';
 
-function MainScene() {
+/** Solar system content — Sun, planets, orbit rings */
+function MainSceneContent() {
   const showOctree = useAppStore((s) => s.showOctree);
   const selectedPlanetName = useAppStore((s) => s.selectedPlanet?.name);
 
   return (
     <>
-      <MilkyWayBackground />
-      <Starfield />
       <ambientLight intensity={0.4} />
       <Sun />
       {PLANETS.map((planet) => (
@@ -33,24 +28,34 @@ function MainScene() {
         const show = !selectedPlanetName || selectedPlanetName === planet.name;
         return show ? <Planet key={planet.name} data={planet} /> : null;
       })}
-      <SunBeacon />
-      <ConstellationLines />
-      <StarLabels />
-      <ConstellationLabels />
       <OctreeVisualization visible={showOctree} />
       <CameraController />
     </>
   );
 }
 
+/**
+ * Scene dispatcher.
+ * SpaceBackdrop is ALWAYS mounted (never disposed/recreated on scene switch).
+ * Only the scene-specific content swaps in/out.
+ * ConstellationDetail has its own background (2D projection) so it's fully self-contained.
+ */
 function Scene() {
   const viewingConstellation = useAppStore((s) => s.viewingConstellation);
+  const viewingStar = useAppStore((s) => s.viewingStar);
 
+  // ConstellationDetail is fully self-contained (own 2D star projection + background)
   if (viewingConstellation) {
     return <ConstellationDetail abbr={viewingConstellation} />;
   }
 
-  return <MainScene />;
+  // SpaceBackdrop stays mounted for both MainScene and StarDetail — no VRAM spike
+  return (
+    <>
+      <SpaceBackdrop showSunBeacon={!!viewingStar} />
+      {viewingStar ? <StarDetail systemId={viewingStar} /> : <MainSceneContent />}
+    </>
+  );
 }
 
 export function SolarSystem() {

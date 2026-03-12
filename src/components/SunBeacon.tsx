@@ -1,6 +1,7 @@
 import { useMemo, useEffect, useCallback, useRef } from 'react';
 import * as THREE from 'three';
 import { flyToTarget } from '../core/flyTo';
+import { useAppStore } from '../stores/useAppStore';
 
 const _sunPos = new THREE.Vector3(0, 5, 20);
 
@@ -37,6 +38,26 @@ export function SunBeacon() {
   }, [geometry, material]);
 
   const handleClick = useCallback(() => {
+    const store = useAppStore.getState();
+
+    // If we're in a sub-scene (star system or constellation) → exit back to main
+    if (store.viewingStar || store.viewingConstellation) {
+      store.setSceneFading(true);
+      setTimeout(() => {
+        const s = useAppStore.getState();
+        if (s.viewingStar) s.setViewingStar(null);
+        if (s.viewingConstellation) s.setViewingConstellation(null);
+        s.setSceneFading(false);
+        // Then fly to Sun position in main scene
+        flyToTarget({
+          position: _sunPos.clone(),
+          label: 'Слънце',
+        });
+      }, 500);
+      return;
+    }
+
+    // Already in main scene → just fly to Sun
     flyToTarget({
       position: _sunPos.clone(),
       label: 'Слънце',

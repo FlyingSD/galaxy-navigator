@@ -1,0 +1,194 @@
+// Loads NASA exoplanet data from static JSON and merges with hand-curated star systems.
+// The JSON is fetched lazily on first access and cached.
+
+import { STAR_SYSTEMS, HR_TO_SYSTEM, type StarSystem } from './starSystems';
+
+/** Compact format from NASA TAP (public/data/exoplanets.json) */
+export interface NasaPlanet {
+  name: string;
+  mass: number | null;
+  radius: number | null;
+  orbitRadius: number | null;
+  orbitPeriod: number | null;
+  eqTemp: number | null;
+  habitable: boolean;
+  inclination: number | null; // degrees
+  eccentricity: number | null; // 0-1
+  longPericenter: number | null; // degrees
+  discoveryYear: number | null;
+  facility: string | null;
+}
+
+export interface NasaSystem {
+  id: string;
+  name: string;
+  distance: number | null;
+  distanceLy: number | null;
+  star: {
+    name: string;
+    type: string | null;
+    temperature: number | null;
+    mass: number | null;
+    radius: number | null;
+    bv: number | null;
+  };
+  planets: NasaPlanet[];
+}
+
+/** Unified system type used by the app */
+export interface UnifiedSystem {
+  id: string;
+  name: string;
+  nameBg: string | null;
+  distance: number | null;
+  distanceLy: number | null;
+  stars: StarSystem['stars'];
+  planets: StarSystem['planets'];
+  description: string | null;
+  planetCount: number;
+  hasHabitable: boolean;
+  source: 'curated' | 'nasa' | 'merged';
+}
+
+let _cache: UnifiedSystem[] | null = null;
+let _loading: Promise<UnifiedSystem[]> | null = null;
+
+/** Load and merge all star systems. Cached after first call. */
+export async function loadAllSystems(): Promise<UnifiedSystem[]> {
+  if (_cache) return _cache;
+  if (_loading) return _loading;
+
+  _loading = doLoad();
+  _cache = await _loading;
+  _loading = null;
+  return _cache;
+}
+
+/** Synchronous access — returns null if not loaded yet */
+export function getAllSystemsCached(): UnifiedSystem[] | null {
+  return _cache;
+}
+
+async function doLoad(): Promise<UnifiedSystem[]> {
+  // Fetch NASA data
+  const res = await fetch('/data/exoplanets.json');
+  const nasaSystems = (await res.json()) as NasaSystem[];
+
+  // Build curated systems set (keyed by id)
+  const curatedIds = new Set(Object.keys(STAR_SYSTEMS));
+
+  // Convert curated systems to unified format
+  const unified: Map<string, UnifiedSystem> = new Map();
+
+  for (const sys of Object.values(STAR_SYSTEMS)) {
+    unified.set(sys.id, {
+      id: sys.id,
+      name: sys.name,
+      nameBg: sys.nameBg,
+      distance: sys.distance,
+      distanceLy: sys.distanceLy,
+      stars: sys.stars,
+      planets: sys.planets,
+      description: sys.description,
+      planetCount: sys.planets.length,
+      hasHabitable: sys.planets.some((p) => p.habitable),
+      source: 'curated',
+    });
+  }
+
+  // Convert NASA systems, merging with curated where they overlap
+  for (const nasa of nasaSystems) {
+    // Check if this NASA system matches a curated one
+    const curatedId = findCuratedMatch(nasa.name, curatedIds);
+
+    if (curatedId) {
+      // Merge: keep curated data but add any missing NASA planets
+      const existing = unified.get(curatedId)!;
+      existing.source = 'merged';
+      // Curated data is richer, keep it
+      continue;
+    }
+
+    // Pure NASA system → convert to unified format
+    const bv = nasa.star.bv ?? 0.65; // default solar-ish
+    unified.set(nasa.id, {
+      id: nasa.id,
+      name: nasa.name,
+      nameBg: null,
+      distance: nasa.distance,
+      distanceLy: nasa.distanceLy,
+      stars: [
+        {
+          name: nasa.star.name,
+          nameBg: nasa.star.name,
+          type: nasa.star.type ?? 'Unknown',
+          temperature: nasa.star.temperature ?? 5500,
+          mass: nasa.star.mass ?? 1.0,
+          radius: nasa.star.radius ?? 1.0,
+          bv,
+        },
+      ],
+      planets: nasa.planets.map((p) => ({
+        name: p.name,
+        nameBg: p.name,
+        mass: p.mass ?? 1.0,
+        radius: p.radius ?? 1.0,
+        orbitRadius: p.orbitRadius ?? 0.1,
+        orbitPeriod: p.orbitPeriod ?? 10,
+        habitable: p.habitable,
+        confirmed: true,
+        hostStar: nasa.star.name,
+        inclination: p.inclination ?? undefined,
+        eccentricity: p.eccentricity ?? undefined,
+        longPericenter: p.longPericenter ?? undefined,
+      })),
+      description: null,
+      planetCount: nasa.planets.length,
+      hasHabitable: nasa.planets.some((p) => p.habitable),
+      source: 'nasa',
+    });
+  }
+
+  // Sort: curated first, then by planet count, then distance
+  const result = [...unified.values()].sort((a, b) => {
+    // Curated/merged first
+    const aScore = a.source === 'curated' || a.source === 'merged' ? 0 : 1;
+    const bScore = b.source === 'curated' || b.source === 'merged' ? 0 : 1;
+    if (aScore !== bScore) return aScore - bScore;
+    // Then by planet count
+    const diff = b.planetCount - a.planetCount;
+    if (diff !== 0) return diff;
+    // Then by distance
+    if (a.distance === null) return 1;
+    if (b.distance === null) return -1;
+    return a.distance - b.distance;
+  });
+
+  return result;
+}
+
+/** Try to match NASA hostname to a curated system id */
+function findCuratedMatch(nasaName: string, curatedIds: Set<string>): string | null {
+  const slug = nasaName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+  if (curatedIds.has(slug)) return slug;
+
+  // Try common name mappings
+  const aliases: Record<string, string> = {
+    'alf-cen-b': 'alpha-centauri',
+    'alpha-cen-b': 'alpha-centauri',
+    'proxima-cen': 'alpha-centauri',
+    'proxima-cen-b': 'alpha-centauri',
+    'bet-gem': 'pollux',
+    'alf-tau': 'aldebaran',
+    fomalhaut: 'fomalhaut',
+  };
+
+  return aliases[slug] ?? null;
+}
+
+// Re-export for convenience
+export { HR_TO_SYSTEM };

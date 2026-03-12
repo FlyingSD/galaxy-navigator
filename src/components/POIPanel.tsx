@@ -1,21 +1,98 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { computeConstellationCenters } from '../data/constellationNames';
 import { BRIGHT_STARS } from '../data/brightStars';
 import { PLANETS } from '../data/planets';
+import { HR_TO_SYSTEM } from '../data/starSystems';
+import { loadAllSystems, getAllSystemsCached, type UnifiedSystem } from '../data/exoplanetLoader';
 import { flyToTarget } from '../core/flyTo';
 import { useAppStore } from '../stores/useAppStore';
 
 const _pos = new THREE.Vector3();
 const _lookAt = new THREE.Vector3();
 
-type Tab = 'constellations' | 'stars' | 'planets';
+type Tab = 'constellations' | 'stars' | 'systems' | 'planets';
+type SystemFilter = 'all' | 'habitable' | 'multi' | 'nearby';
+
+const MAX_VISIBLE = 50; // max items shown in list (performance)
 
 export function POIPanel() {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>('constellations');
+  const [search, setSearch] = useState('');
+  const [systemFilter, setSystemFilter] = useState<SystemFilter>('all');
+  const [systems, setSystems] = useState<UnifiedSystem[]>([]);
+  const loadingRef = useRef(false);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const constellations = useMemo(() => computeConstellationCenters(), []);
+
+  // Load exoplanet data when systems tab is first opened
+  useEffect(() => {
+    if (tab !== 'systems' || systems.length > 0 || loadingRef.current) return;
+
+    const cached = getAllSystemsCached();
+    if (cached) {
+      queueMicrotask(() => setSystems(cached));
+      return;
+    }
+
+    loadingRef.current = true;
+    void loadAllSystems().then((data) => {
+      setSystems(data);
+      loadingRef.current = false;
+    });
+  }, [tab, systems.length]);
+
+  // Focus search on tab change
+  useEffect(() => {
+    if (open && searchRef.current) {
+      searchRef.current.focus();
+    }
+  }, [open, tab]);
+
+  // Filter systems by search + category
+  const filteredSystems = useMemo(() => {
+    let result = systems;
+
+    // Apply category filter
+    switch (systemFilter) {
+      case 'habitable':
+        result = result.filter((s) => s.hasHabitable);
+        break;
+      case 'multi':
+        result = result.filter((s) => s.planetCount >= 3);
+        break;
+      case 'nearby':
+        result = result.filter((s) => s.distance !== null && s.distance < 30);
+        break;
+    }
+
+    // Apply text search
+    if (search.length >= 2) {
+      const q = search.toLowerCase();
+      result = result.filter(
+        (s) => s.name.toLowerCase().includes(q) || s.nameBg?.toLowerCase().includes(q),
+      );
+    }
+
+    return result.slice(0, MAX_VISIBLE);
+  }, [systems, search, systemFilter]);
+
+  // Filter other tabs by search
+  const filteredConstellations = useMemo(() => {
+    if (search.length < 2) return constellations;
+    const q = search.toLowerCase();
+    return constellations.filter((c) => c.nameBg.toLowerCase().includes(q));
+  }, [constellations, search]);
+
+  const filteredStars = useMemo(() => {
+    if (search.length < 2) return BRIGHT_STARS;
+    const q = search.toLowerCase();
+    return BRIGHT_STARS.filter(
+      (s) => s.nameBg.toLowerCase().includes(q) || s.name.toLowerCase().includes(q),
+    );
+  }, [search]);
 
   const handleConstellationClick = useCallback((center: [number, number, number], abbr: string) => {
     _pos.set(center[0] * 0.25, center[1] * 0.25, center[2] * 0.25);
@@ -27,15 +104,48 @@ export function POIPanel() {
       constellationAbbr: abbr,
     });
     setOpen(false);
+    setSearch('');
   }, []);
 
-  const handleStarClick = useCallback((position: [number, number, number]) => {
+  const handleStarClick = useCallback((position: [number, number, number], hr: number) => {
+    const systemId = HR_TO_SYSTEM[hr];
+
     _pos.set(position[0], position[1], position[2]);
+    const starPos = _pos.clone();
+    const offset = starPos.clone().normalize().multiplyScalar(-40);
+
     flyToTarget({
-      position: _pos.clone(),
+      position: starPos.clone().add(offset),
+      lookAt: starPos,
       label: '',
     });
+
+    if (systemId) {
+      const distance = new THREE.Vector3(...position).length();
+      const flightTime = Math.max(1.0, Math.min(8.0, Math.log10(distance + 1) * 2.5));
+      setTimeout(() => {
+        useAppStore.getState().setSceneFading(true);
+        setTimeout(() => {
+          useAppStore.getState().setViewingStar(systemId);
+          useAppStore.getState().setSceneFading(false);
+        }, 500);
+      }, flightTime * 1000);
+    }
+
     setOpen(false);
+    setSearch('');
+  }, []);
+
+  const handleSystemClick = useCallback((system: UnifiedSystem) => {
+    // Direct fade into star system detail (no fly-to needed — it's a scene swap)
+    useAppStore.getState().setSceneFading(true);
+    setTimeout(() => {
+      useAppStore.getState().setViewingStar(system.id);
+      useAppStore.getState().setSceneFading(false);
+    }, 500);
+
+    setOpen(false);
+    setSearch('');
   }, []);
 
   const handlePlanetClick = useCallback((planetName: string) => {
@@ -44,16 +154,17 @@ export function POIPanel() {
       useAppStore.getState().selectPlanet(planet);
     }
     setOpen(false);
+    setSearch('');
   }, []);
 
   const handleSunClick = useCallback(() => {
-    // Fly to origin (Sun position)
     _pos.set(0, 5, 20);
     flyToTarget({
       position: _pos.clone(),
       label: 'Слънце',
     });
     setOpen(false);
+    setSearch('');
   }, []);
 
   return (
@@ -68,7 +179,19 @@ export function POIPanel() {
 
       {/* Panel */}
       {open && (
-        <div className="absolute bottom-12 right-0 w-72 max-h-96 bg-black/85 backdrop-blur-xl border border-white/15 rounded-xl overflow-hidden animate-slide-in">
+        <div className="absolute bottom-12 right-0 w-80 max-h-[32rem] bg-black/85 backdrop-blur-xl border border-white/15 rounded-xl overflow-hidden animate-slide-in">
+          {/* Search bar */}
+          <div className="p-2 border-b border-white/10">
+            <input
+              ref={searchRef}
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Търси..."
+              className="w-full px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-xs text-white/90 placeholder:text-white/30 outline-none focus:border-blue-400/50"
+            />
+          </div>
+
           {/* Tabs */}
           <div className="flex border-b border-white/10">
             <TabButton active={tab === 'constellations'} onClick={() => setTab('constellations')}>
@@ -77,16 +200,19 @@ export function POIPanel() {
             <TabButton active={tab === 'stars'} onClick={() => setTab('stars')}>
               Звезди
             </TabButton>
+            <TabButton active={tab === 'systems'} onClick={() => setTab('systems')}>
+              Системи
+            </TabButton>
             <TabButton active={tab === 'planets'} onClick={() => setTab('planets')}>
               Планети
             </TabButton>
           </div>
 
           {/* Content */}
-          <div className="overflow-y-auto max-h-72 p-2">
+          <div className="overflow-y-auto max-h-80 p-2">
             {tab === 'constellations' && (
               <div className="grid grid-cols-2 gap-1">
-                {constellations.map((c) => (
+                {filteredConstellations.map((c) => (
                   <button
                     key={c.abbr}
                     onClick={() => handleConstellationClick(c.center, c.abbr)}
@@ -100,10 +226,10 @@ export function POIPanel() {
 
             {tab === 'stars' && (
               <div className="space-y-0.5">
-                {BRIGHT_STARS.map((star) => (
+                {filteredStars.map((star) => (
                   <button
                     key={star.name}
-                    onClick={() => handleStarClick(star.position)}
+                    onClick={() => handleStarClick(star.position, star.hr)}
                     className="w-full text-left px-2 py-1.5 text-xs text-white/70 hover:text-white hover:bg-white/10 rounded transition-colors cursor-pointer flex justify-between"
                   >
                     <span>{star.nameBg}</span>
@@ -111,6 +237,52 @@ export function POIPanel() {
                   </button>
                 ))}
               </div>
+            )}
+
+            {tab === 'systems' && (
+              <>
+                {/* Filter chips */}
+                <div className="flex gap-1 mb-2 flex-wrap">
+                  <FilterChip
+                    active={systemFilter === 'all'}
+                    onClick={() => setSystemFilter('all')}
+                  >
+                    Всички
+                  </FilterChip>
+                  <FilterChip
+                    active={systemFilter === 'habitable'}
+                    onClick={() => setSystemFilter('habitable')}
+                  >
+                    Обитаеми
+                  </FilterChip>
+                  <FilterChip
+                    active={systemFilter === 'multi'}
+                    onClick={() => setSystemFilter('multi')}
+                  >
+                    3+ планети
+                  </FilterChip>
+                  <FilterChip
+                    active={systemFilter === 'nearby'}
+                    onClick={() => setSystemFilter('nearby')}
+                  >
+                    Близки (&lt;100 св.г.)
+                  </FilterChip>
+                </div>
+
+                {systems.length === 0 && (
+                  <div className="text-center text-white/40 text-xs py-4">
+                    Зареждане на {'>'}6000 системи от NASA...
+                  </div>
+                )}
+
+                {systems.length > 0 && (
+                  <SystemsList
+                    systems={filteredSystems}
+                    total={systems.length}
+                    onSelect={handleSystemClick}
+                  />
+                )}
+              </>
             )}
 
             {tab === 'planets' && (
@@ -139,6 +311,109 @@ export function POIPanel() {
   );
 }
 
+function SystemsList({
+  systems,
+  total,
+  onSelect,
+}: {
+  systems: UnifiedSystem[];
+  total: number;
+  onSelect: (sys: UnifiedSystem) => void;
+}) {
+  // Split into groups
+  const withPlanets = systems.filter((s) => s.planetCount > 0);
+  const starsOnly = systems.filter((s) => s.planetCount === 0);
+
+  return (
+    <>
+      <div className="text-white/30 text-[10px] px-2 mb-1">
+        {systems.length === MAX_VISIBLE
+          ? `Първите ${MAX_VISIBLE} от ${total}`
+          : `${systems.length} резултата`}
+      </div>
+
+      {/* Systems WITH planets */}
+      {withPlanets.length > 0 && (
+        <>
+          <div className="px-2 pt-1 pb-0.5 text-[10px] font-medium text-emerald-400/70 uppercase tracking-wider">
+            С екзопланети ({withPlanets.length})
+          </div>
+          <div className="space-y-0.5 mb-2">
+            {withPlanets.map((sys) => (
+              <SystemRow key={sys.id} system={sys} onSelect={onSelect} />
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* Stars only — no planets */}
+      {starsOnly.length > 0 && (
+        <>
+          <div className="px-2 pt-1 pb-0.5 text-[10px] font-medium text-amber-400/60 uppercase tracking-wider">
+            Звезди без планети ({starsOnly.length})
+          </div>
+          <div className="space-y-0.5">
+            {starsOnly.map((sys) => (
+              <SystemRow key={sys.id} system={sys} onSelect={onSelect} />
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function SystemRow({
+  system: sys,
+  onSelect,
+}: {
+  system: UnifiedSystem;
+  onSelect: (sys: UnifiedSystem) => void;
+}) {
+  const hasPlanets = sys.planetCount > 0;
+
+  return (
+    <button
+      onClick={() => onSelect(sys)}
+      className="w-full text-left px-2 py-1.5 text-xs hover:bg-white/10 rounded transition-colors cursor-pointer group"
+    >
+      <div className="flex justify-between items-center">
+        <span
+          className={
+            sys.source === 'curated' || sys.source === 'merged'
+              ? 'text-blue-300/90'
+              : hasPlanets
+                ? 'text-white/80 group-hover:text-white'
+                : 'text-white/50 group-hover:text-white/70'
+          }
+        >
+          {sys.nameBg ?? sys.name}
+        </span>
+        <span className="flex items-center gap-1">
+          {hasPlanets && (
+            <span className="text-emerald-400/60 text-[10px]">
+              {sys.planetCount} {sys.planetCount === 1 ? 'планета' : 'планети'}
+            </span>
+          )}
+          {sys.hasHabitable && (
+            <span className="text-blue-400/70 text-[10px]" title="Има обитаеми кандидати">
+              *
+            </span>
+          )}
+          {!hasPlanets && sys.stars.length > 1 && (
+            <span className="text-amber-400/40 text-[10px]">{sys.stars.length} звезди</span>
+          )}
+        </span>
+      </div>
+      <div className="text-white/25 text-[10px] mt-0.5">
+        {sys.distanceLy !== null ? `${sys.distanceLy.toFixed(1)} св.г.` : ''}
+        {sys.stars[0]?.type ? ` · ${sys.stars[0].type}` : ''}
+        {hasPlanets && sys.planets.some((p) => p.habitable) && ' · обитаема зона'}
+      </div>
+    </button>
+  );
+}
+
 function TabButton({
   active,
   onClick,
@@ -151,10 +426,33 @@ function TabButton({
   return (
     <button
       onClick={onClick}
-      className={`flex-1 px-3 py-2 text-xs transition-colors cursor-pointer ${
+      className={`flex-1 px-2 py-2 text-[11px] transition-colors cursor-pointer ${
         active
           ? 'text-white bg-white/10 border-b-2 border-blue-400'
           : 'text-white/50 hover:text-white/70'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function FilterChip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`px-2 py-0.5 text-[10px] rounded-full border transition-colors cursor-pointer ${
+        active
+          ? 'bg-blue-500/30 border-blue-400/50 text-blue-200'
+          : 'bg-white/5 border-white/10 text-white/40 hover:text-white/60'
       }`}
     >
       {children}

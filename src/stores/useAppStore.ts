@@ -14,6 +14,7 @@ interface AppState {
   flyTarget: FlyTarget | null;
   focusedConstellation: string | null; // arrived at, showing "Explore" button
   viewingConstellation: string | null; // in detail view
+  viewingStar: string | null; // in star system detail view
   returnToConstellation: string | null; // restore camera here after exiting detail
   sceneFading: boolean;
   showOctree: boolean;
@@ -26,6 +27,7 @@ interface AppState {
   setFlyTarget: (target: FlyTarget | null) => void;
   setFocusedConstellation: (abbr: string | null) => void;
   setViewingConstellation: (abbr: string | null) => void;
+  setViewingStar: (systemId: string | null) => void;
   setReturnToConstellation: (abbr: string | null) => void;
   setSceneFading: (fading: boolean) => void;
   setWebGLLost: (lost: boolean) => void;
@@ -40,6 +42,7 @@ export const useAppStore = create<AppState>((set) => ({
   flyTarget: null,
   focusedConstellation: null,
   viewingConstellation: null,
+  viewingStar: null,
   returnToConstellation: null,
   sceneFading: false,
   showOctree: false,
@@ -73,6 +76,10 @@ export const useAppStore = create<AppState>((set) => ({
 
   setViewingConstellation: (abbr) => {
     set({ viewingConstellation: abbr, focusedConstellation: null });
+  },
+
+  setViewingStar: (systemId) => {
+    set({ viewingStar: systemId });
   },
 
   setReturnToConstellation: (abbr) => {

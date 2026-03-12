@@ -17,8 +17,12 @@ export function StarLabels() {
 
   const handleClick = useCallback((position: [number, number, number]) => {
     _pos.set(position[0], position[1], position[2]);
+    // Stop 40 units in front of the star, looking at it
+    const starPos = _pos.clone();
+    const offset = starPos.clone().normalize().multiplyScalar(-40);
     flyToTarget({
-      position: _pos.clone(),
+      position: starPos.clone().add(offset),
+      lookAt: starPos,
       label: '',
     });
   }, []);

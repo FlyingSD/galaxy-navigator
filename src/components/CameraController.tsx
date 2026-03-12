@@ -30,6 +30,11 @@ const _flightStart = new THREE.Vector3();
 const _flightEnd = new THREE.Vector3();
 const _flightCurrent = new THREE.Vector3();
 
+// Scratch vectors for look-at interpolation during flight
+const _lookStart = new THREE.Vector3();
+const _lookEnd = new THREE.Vector3();
+const _lookCurrent = new THREE.Vector3();
+
 // Viewing mode look-at target (persists between frames)
 const _viewLookAt = new THREE.Vector3();
 
@@ -45,6 +50,7 @@ export function CameraController() {
   const flightDuration = useRef(2.0);
   const flightStartPos = useRef(new THREE.Vector3());
   const flightEndPos = useRef(new THREE.Vector3());
+  const flightStartLookAt = useRef(new THREE.Vector3());
   const flightLookAt = useRef<THREE.Vector3 | null>(null);
 
   // Track pointer drag state
@@ -94,9 +100,9 @@ export function CameraController() {
     if (store.returnToConstellation) {
       const center = constellationCentersMap.get(store.returnToConstellation);
       if (center) {
-        const px = center[0] * 0.25;
-        const py = center[1] * 0.25;
-        const pz = center[2] * 0.25;
+        const px = center[0] * 0.55;
+        const py = center[1] * 0.55;
+        const pz = center[2] * 0.55;
         void controls.setLookAt(px, py, pz, center[0], center[1], center[2], false);
       }
       cameraState.current = 'idle';
@@ -163,17 +169,43 @@ export function CameraController() {
     };
 
     // --- Keyboard: ESC ---
+    // If CameraController has something active to clear, it handles ESC
+    // and stops propagation so parent scene handlers don't fire.
+    // If already idle → propagation continues → parent can exit scene.
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         const store = useAppStore.getState();
-        if (store.selectedPlanet) store.selectPlanet(null);
-        if (store.flyTarget) store.setFlyTarget(null);
-        if (store.focusedConstellation) store.setFocusedConstellation(null);
+        let handled = false;
 
-        if (cameraState.current === 'viewing') {
-          exitViewingMode();
+        if (store.selectedPlanet) {
+          store.selectPlanet(null);
+          handled = true;
         }
+        if (store.cameraTarget) {
+          store.clearCameraTarget();
+          handled = true;
+        }
+        if (store.flyTarget) {
+          store.setFlyTarget(null);
+          handled = true;
+        }
+        if (store.focusedConstellation) {
+          store.setFocusedConstellation(null);
+          handled = true;
+        }
+
+        if (cameraState.current === 'viewing' || cameraState.current === 'flying') {
+          exitViewingMode();
+          handled = true;
+        }
+
         cameraState.current = 'idle';
+
+        // Stop propagation only if we handled something —
+        // allows parent scene ESC handlers to fire when camera is idle
+        if (handled) {
+          e.stopImmediatePropagation();
+        }
       }
     };
 
@@ -211,9 +243,12 @@ export function CameraController() {
       flightEndPos.current.copy(flyTarget.position);
       flightLookAt.current = flyTarget.lookAt ?? null;
 
+      // Save current look-at so we can interpolate smoothly (no snap)
+      controls.getTarget(flightStartLookAt.current);
+
       const distance = flightStartPos.current.distanceTo(flightEndPos.current);
-      const raw = Math.log10(distance + 1) * 1.5;
-      flightDuration.current = Math.max(0.8, Math.min(4.0, raw));
+      const raw = Math.log10(distance + 1) * 2.5;
+      flightDuration.current = Math.max(1.0, Math.min(8.0, raw));
 
       cameraState.current = 'flying';
     }
@@ -223,27 +258,33 @@ export function CameraController() {
       const t = Math.min(flightProgress.current, 1);
       const eased = sCurve(t);
 
+      // Interpolate camera position
       _flightStart.copy(flightStartPos.current);
       _flightEnd.copy(flightEndPos.current);
       _flightCurrent.lerpVectors(_flightStart, _flightEnd, eased);
 
-      const look = flyTarget.lookAt ?? flyTarget.position;
+      // Interpolate look-at: smoothly turn from where we were looking → destination
+      const finalLook = flyTarget.lookAt ?? flyTarget.position;
+      _lookStart.copy(flightStartLookAt.current);
+      _lookEnd.copy(finalLook);
+      _lookCurrent.lerpVectors(_lookStart, _lookEnd, eased);
+
       void controls.setLookAt(
         _flightCurrent.x,
         _flightCurrent.y,
         _flightCurrent.z,
-        look.x,
-        look.y,
-        look.z,
+        _lookCurrent.x,
+        _lookCurrent.y,
+        _lookCurrent.z,
         false,
       );
 
       if (t >= 1) {
-        if (flyTarget.lookAt) {
+        if (flyTarget.constellationAbbr && flyTarget.lookAt) {
+          // Constellation landing → viewing mode (zoom only, no orbit)
           _viewLookAt.copy(flyTarget.lookAt);
           cameraState.current = 'viewing';
 
-          // Zoom only — no orbit (preserves constellation alignment)
           controls.mouseButtons.wheel = ACTION_DOLLY;
           controls.mouseButtons.left = ACTION_NONE;
           controls.mouseButtons.right = ACTION_NONE;
@@ -253,12 +294,10 @@ export function CameraController() {
           controls.maxDistance = 400;
           void controls.setTarget(_viewLookAt.x, _viewLookAt.y, _viewLookAt.z, false);
 
-          // Show "Explore" button if this is a constellation
-          if (flyTarget.constellationAbbr) {
-            useAppStore.getState().setFocusedConstellation(flyTarget.constellationAbbr);
-          }
+          useAppStore.getState().setFocusedConstellation(flyTarget.constellationAbbr);
           setFlyTarget(null);
         } else {
+          // Star/other landing → idle (free flight resumes)
           cameraState.current = 'idle';
           setFlyTarget(null);
         }

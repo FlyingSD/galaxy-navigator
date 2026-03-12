@@ -46,9 +46,9 @@ export function ConstellationLines() {
   const material = useMemo(
     () =>
       new THREE.LineBasicMaterial({
-        color: 0x4466aa,
+        color: 0x5588cc,
         transparent: true,
-        opacity: 0.25,
+        opacity: 0.45,
         depthTest: false,
         depthWrite: false,
       }),

@@ -11,8 +11,8 @@ export function ConstellationLabels() {
   const centers = useMemo(() => computeConstellationCenters(), []);
 
   const handleClick = useCallback((center: ConstellationCenter) => {
-    // Fly toward constellation, stop at 25% with lookAt at center
-    _pos.set(center.center[0] * 0.25, center.center[1] * 0.25, center.center[2] * 0.25);
+    // Fly toward constellation, stop at 55% — far enough to see the full figure
+    _pos.set(center.center[0] * 0.55, center.center[1] * 0.55, center.center[2] * 0.55);
     _lookAt.set(center.center[0], center.center[1], center.center[2]);
     flyToTarget({
       position: _pos.clone(),
