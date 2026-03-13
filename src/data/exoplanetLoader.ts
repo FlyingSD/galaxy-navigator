@@ -22,6 +22,8 @@ export interface NasaPlanet {
 export interface NasaSystem {
   id: string;
   name: string;
+  ra: number | null; // degrees (J2000)
+  dec: number | null; // degrees (J2000)
   distance: number | null;
   distanceLy: number | null;
   star: {
@@ -40,6 +42,8 @@ export interface UnifiedSystem {
   id: string;
   name: string;
   nameBg: string | null;
+  ra: number | null;
+  dec: number | null;
   distance: number | null;
   distanceLy: number | null;
   stars: StarSystem['stars'];
@@ -85,6 +89,8 @@ async function doLoad(): Promise<UnifiedSystem[]> {
       id: sys.id,
       name: sys.name,
       nameBg: sys.nameBg,
+      ra: null, // curated systems get RA/Dec from NASA merge
+      dec: null,
       distance: sys.distance,
       distanceLy: sys.distanceLy,
       stars: sys.stars,
@@ -102,10 +108,11 @@ async function doLoad(): Promise<UnifiedSystem[]> {
     const curatedId = findCuratedMatch(nasa.name, curatedIds);
 
     if (curatedId) {
-      // Merge: keep curated data but add any missing NASA planets
+      // Merge: keep curated data but add RA/Dec from NASA
       const existing = unified.get(curatedId)!;
       existing.source = 'merged';
-      // Curated data is richer, keep it
+      existing.ra = nasa.ra;
+      existing.dec = nasa.dec;
       continue;
     }
 
@@ -115,6 +122,8 @@ async function doLoad(): Promise<UnifiedSystem[]> {
       id: nasa.id,
       name: nasa.name,
       nameBg: null,
+      ra: nasa.ra,
+      dec: nasa.dec,
       distance: nasa.distance,
       distanceLy: nasa.distanceLy,
       stars: [
@@ -138,9 +147,9 @@ async function doLoad(): Promise<UnifiedSystem[]> {
         habitable: p.habitable,
         confirmed: true,
         hostStar: nasa.star.name,
-        inclination: p.inclination ?? null,
-        eccentricity: p.eccentricity ?? null,
-        longPericenter: p.longPericenter ?? null,
+        inclination: p.inclination ?? undefined,
+        eccentricity: p.eccentricity ?? undefined,
+        longPericenter: p.longPericenter ?? undefined,
         eqTemp: p.eqTemp ?? undefined,
       })),
       description: null,

@@ -21,7 +21,7 @@ function createStarLUT(): THREE.DataTexture {
   }
 
   function sampleGrid(ix: number, iy: number): number {
-    return grid[((iy & (size - 1)) * size + (ix & (size - 1)))];
+    return grid[(iy & (size - 1)) * size + (ix & (size - 1))];
   }
 
   function valueNoise(fx: number, fy: number): number {
@@ -43,10 +43,10 @@ function createStarLUT(): THREE.DataTexture {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       let v = 0;
-      v += valueNoise(x * 0.03, y * 0.03) * 0.4;  // large blobs
-      v += valueNoise(x * 0.08, y * 0.08) * 0.3;  // medium detail
-      v += valueNoise(x * 0.2, y * 0.2) * 0.2;    // fine detail
-      v += valueNoise(x * 0.5, y * 0.5) * 0.1;    // micro detail
+      v += valueNoise(x * 0.03, y * 0.03) * 0.4; // large blobs
+      v += valueNoise(x * 0.08, y * 0.08) * 0.3; // medium detail
+      v += valueNoise(x * 0.2, y * 0.2) * 0.2; // fine detail
+      v += valueNoise(x * 0.5, y * 0.5) * 0.1; // micro detail
 
       // Boost contrast — push values toward 0 and 1
       v = v * 1.5 - 0.25;
@@ -97,7 +97,8 @@ export function Sun() {
   useDisposeAll([geometry, material]);
 
   useFrame((_, dt) => {
-    material.uniforms.time.value += dt;
+    const mat = meshRef.current?.material as THREE.ShaderMaterial | undefined;
+    if (mat) mat.uniforms.time.value += dt;
   });
 
   return (

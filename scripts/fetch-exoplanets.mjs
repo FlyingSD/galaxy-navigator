@@ -13,7 +13,7 @@ SELECT
   pl_eqt, pl_bmasse, pl_bmassprov,
   pl_orbincl, pl_orbeccen, pl_orblper,
   st_teff, st_mass, st_rad, st_spectype, st_met,
-  sy_dist, sy_bmag, sy_vmag,
+  ra, dec, sy_dist, sy_bmag, sy_vmag,
   disc_year, disc_facility
 FROM pscomppars
 WHERE pl_controv_flag = 0
@@ -51,6 +51,8 @@ for (const row of rows) {
     systemsMap.set(hostname, {
       id: slugify(hostname),
       name: hostname,
+      ra: row.ra ?? null, // degrees (J2000)
+      dec: row.dec ?? null, // degrees (J2000)
       distance: row.sy_dist ?? null, // parsecs
       distanceLy: row.sy_dist != null ? Math.round(row.sy_dist * 3.26156 * 100) / 100 : null,
       star: {
@@ -104,6 +106,7 @@ systems.sort((a, b) => {
 // Stats
 const totalPlanets = systems.reduce((s, sys) => s + sys.planets.length, 0);
 const withDistance = systems.filter((s) => s.distance != null).length;
+const withCoords = systems.filter((s) => s.ra != null && s.dec != null).length;
 const multiPlanet = systems.filter((s) => s.planets.length >= 2).length;
 const habitablePlanets = systems.reduce(
   (s, sys) => s + sys.planets.filter((p) => p.habitable).length,
@@ -113,6 +116,7 @@ const habitablePlanets = systems.reduce(
 console.log(`\nGenerated ${systems.length} star systems with ${totalPlanets} planets`);
 console.log(`  Multi-planet systems: ${multiPlanet}`);
 console.log(`  Systems with distance: ${withDistance}`);
+console.log(`  Systems with RA/Dec: ${withCoords}`);
 console.log(`  Potentially habitable planets: ${habitablePlanets}`);
 
 // Write output

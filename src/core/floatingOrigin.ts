@@ -20,3 +20,38 @@ export const cameraQuat = new THREE.Quaternion();
 // Initialize looking toward origin from starting position
 const _initDir = new THREE.Vector3(0, -30, -80).normalize();
 cameraQuat.setFromUnitVectors(new THREE.Vector3(0, 0, -1), _initDir);
+
+// --- Galaxy save/restore for return trips ---
+const galaxySavedOffset = new THREE.Vector3();
+const galaxySavedQuat = new THREE.Quaternion();
+let hasGalaxySave = false;
+
+/** Save current camera as the galaxy return point. */
+export function saveGalaxyCamera(): void {
+  galaxySavedOffset.copy(worldOffset);
+  galaxySavedQuat.copy(cameraQuat);
+  hasGalaxySave = true;
+}
+
+/** Restore saved galaxy camera. Consumes the save (one-shot). */
+export function restoreGalaxyCamera(): void {
+  if (hasGalaxySave) {
+    worldOffset.copy(galaxySavedOffset);
+    cameraQuat.copy(galaxySavedQuat);
+    hasGalaxySave = false; // consumed
+  }
+}
+
+/** Check if a galaxy save already exists (to avoid overwriting at mid-flight). */
+export function isGalaxyCameraSaved(): boolean {
+  return hasGalaxySave;
+}
+
+// --- Flight direction at swap moment ---
+export const lastFlightDirection = new THREE.Vector3(0, 0, -1);
+
+// --- Drag detection: prevents Billboard onClick during camera drag ---
+// CameraController resets on pointerdown, accumulates on pointermove.
+// Click handlers check `dragState.distance > DRAG_THRESHOLD` to ignore drag-clicks.
+export const dragState = { distance: 0 };
+export const DRAG_THRESHOLD = 4;

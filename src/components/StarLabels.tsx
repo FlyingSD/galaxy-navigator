@@ -1,10 +1,11 @@
 import { useCallback } from 'react';
 import { Text, Billboard } from '@react-three/drei';
 import { BRIGHT_STARS } from '../data/brightStars';
-import { flyToTarget } from '../core/flyTo';
+import { dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
 
 export function StarLabels() {
   const handleClick = useCallback((position: [number, number, number]) => {
+    if (dragState.distance > DRAG_THRESHOLD) return;
     // Fly-to not yet adapted for floating origin — TODO
     void position;
   }, []);

@@ -10,9 +10,22 @@ import { SpaceBackdrop } from './SpaceBackdrop';
 import { ConstellationDetail } from './ConstellationDetail';
 import { StarDetail } from './StarDetail';
 import { OctreeVisualization } from './OctreeVisualization';
+import { WarpParticles } from './WarpParticles';
 import { PLANETS } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
 import { textureManager } from '../lib/TextureManager';
+import { signalReady } from '../core/canvasSnapshot';
+
+/** Shared GL config for both canvases */
+const GL_CONFIG = {
+  powerPreference: 'high-performance' as const,
+  antialias: false,
+  stencil: false,
+  depth: true,
+  toneMapping: 4, // ACESFilmicToneMapping
+  toneMappingExposure: 1.0,
+  preserveDrawingBuffer: true, // required for snapshot on canvas swap
+};
 
 /** Solar system content — Sun, planets, orbit rings */
 function MainSceneContent() {
@@ -39,46 +52,48 @@ function MainSceneContent() {
 }
 
 /**
- * Scene dispatcher.
+ * Galaxy scene dispatcher.
  * SpaceBackdrop is ALWAYS mounted (never disposed/recreated on scene switch).
- * Only the scene-specific content swaps in/out.
  * ConstellationDetail has its own background (2D projection) so it's fully self-contained.
  */
-function Scene() {
+function GalaxyScene() {
   const viewingConstellation = useAppStore((s) => s.viewingConstellation);
-  const viewingStar = useAppStore((s) => s.viewingStar);
 
-  // ConstellationDetail is fully self-contained (own 2D star projection + background)
   if (viewingConstellation) {
     return <ConstellationDetail abbr={viewingConstellation} />;
   }
 
-  // SpaceBackdrop stays mounted for both MainScene and StarDetail — no VRAM spike
   return (
     <>
-      <SpaceBackdrop showSunBeacon={!!viewingStar} />
-      {viewingStar ? <StarDetail systemId={viewingStar} /> : <MainSceneContent />}
+      <SpaceBackdrop showSunBeacon={false} />
+      <MainSceneContent />
+      <WarpParticles />
     </>
   );
 }
 
-export function SolarSystem() {
+/** Galaxy Canvas — main scene with solar system, constellations, stars */
+function GalaxyCanvas() {
   const handleCreated = useCallback((state: RootState) => {
     textureManager.initKTX2(state.gl);
 
     const canvas = state.gl.domElement;
-
     const onLost = (e: Event) => {
       e.preventDefault();
       useAppStore.getState().setWebGLLost(true);
     };
-
     const onRestored = () => {
       useAppStore.getState().setWebGLLost(false);
     };
-
     canvas.addEventListener('webglcontextlost', onLost);
     canvas.addEventListener('webglcontextrestored', onRestored);
+
+    // Signal transition overlay — only if a transition is active
+    if (useAppStore.getState().transitionSnapshot) {
+      signalReady(() => {
+        useAppStore.getState().setTransitionReady();
+      });
+    }
   }, []);
 
   return (
@@ -86,27 +101,72 @@ export function SolarSystem() {
       camera={{ position: [0, 0, 0], fov: 60, near: 0.01, far: 10000 }}
       style={{ width: '100%', height: '100%' }}
       dpr={[0.5, 1]}
-      gl={{
-        powerPreference: 'high-performance',
-        antialias: false,
-        stencil: false,
-        depth: true,
-        toneMapping: 4, // ACESFilmicToneMapping
-        toneMappingExposure: 1.0,
-      }}
+      gl={GL_CONFIG}
       onCreated={handleCreated}
     >
       <Suspense fallback={null}>
-        <Scene />
+        <GalaxyScene />
       </Suspense>
       <EffectComposer>
-        <Bloom
-          intensity={1.5}
-          luminanceThreshold={0.6}
-          luminanceSmoothing={0.3}
-          mipmapBlur
-        />
+        <Bloom intensity={1.5} luminanceThreshold={0.6} luminanceSmoothing={0.3} mipmapBlur />
       </EffectComposer>
     </Canvas>
   );
+}
+
+/** Star Detail Canvas — individual star system with cosmic backdrop */
+function StarDetailCanvas({ systemId }: { systemId: string }) {
+  const handleCreated = useCallback((state: RootState) => {
+    textureManager.initKTX2(state.gl);
+
+    const canvas = state.gl.domElement;
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      useAppStore.getState().setWebGLLost(true);
+    };
+    const onRestored = () => {
+      useAppStore.getState().setWebGLLost(false);
+    };
+    canvas.addEventListener('webglcontextlost', onLost);
+    canvas.addEventListener('webglcontextrestored', onRestored);
+
+    // Signal transition overlay that this canvas is ready
+    if (useAppStore.getState().transitionSnapshot) {
+      signalReady(() => {
+        useAppStore.getState().setTransitionReady();
+      });
+    }
+  }, []);
+
+  return (
+    <Canvas
+      camera={{ position: [0, 0, 0], fov: 60, near: 0.01, far: 10000 }}
+      style={{ width: '100%', height: '100%' }}
+      dpr={[0.5, 1]}
+      gl={GL_CONFIG}
+      onCreated={handleCreated}
+    >
+      <Suspense fallback={null}>
+        <CameraController />
+        <SpaceBackdrop showSunBeacon showStarLabels showConstellationLabels={false} />
+        <WorldGroup>
+          <StarDetail systemId={systemId} />
+        </WorldGroup>
+        <WarpParticles />
+      </Suspense>
+      <EffectComposer>
+        <Bloom intensity={1.5} luminanceThreshold={0.6} luminanceSmoothing={0.3} mipmapBlur />
+      </EffectComposer>
+    </Canvas>
+  );
+}
+
+/** Scene switcher — mounts the appropriate canvas based on activeScene */
+export function SolarSystem() {
+  const scene = useAppStore((s) => s.activeScene);
+
+  if (scene.type === 'star-detail') {
+    return <StarDetailCanvas key={scene.systemId} systemId={scene.systemId} />;
+  }
+  return <GalaxyCanvas />;
 }

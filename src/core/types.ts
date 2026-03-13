@@ -7,7 +7,10 @@ export interface FlyTarget {
   lookAt?: THREE.Vector3; // where camera looks (defaults to position)
   label: string;
   constellationAbbr?: string; // triggers detail view on arrival
+  systemId?: string; // triggers mid-flight canvas swap to star system
 }
+
+export type CanvasScene = { type: 'galaxy' } | { type: 'star-detail'; systemId: string };
 
 export interface POI {
   id: string;
@@ -16,4 +19,5 @@ export interface POI {
   label: string;
   labelBg: string;
   magnitude?: number;
+  gridLevel?: number;
 }

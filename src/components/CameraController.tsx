@@ -2,14 +2,19 @@ import { useRef, useEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useAppStore } from '../stores/useAppStore';
-import { worldOffset, cameraQuat } from '../core/floatingOrigin';
+import {
+  worldOffset,
+  cameraQuat,
+  lastFlightDirection,
+  saveGalaxyCamera,
+  isGalaxyCameraSaved,
+  dragState,
+} from '../core/floatingOrigin';
 import { sCurve } from '../core/sCurve';
 import type { CameraState } from '../core/types';
 
 // Scratch vectors — zero allocations in useFrame
 const _forward = new THREE.Vector3();
-const _right = new THREE.Vector3();
-const _up = new THREE.Vector3();
 const _euler = new THREE.Euler();
 const _flightStart = new THREE.Vector3();
 const _flightEnd = new THREE.Vector3();
@@ -61,6 +66,7 @@ export function CameraController() {
         isPointerDown.current = true;
         lastPointerX.current = e.clientX;
         lastPointerY.current = e.clientY;
+        dragState.distance = 0; // reset drag tracking
       }
     };
 
@@ -71,6 +77,9 @@ export function CameraController() {
       const dy = e.clientY - lastPointerY.current;
       lastPointerX.current = e.clientX;
       lastPointerY.current = e.clientY;
+
+      // Accumulate drag distance (used by Billboard click handlers)
+      dragState.distance += Math.abs(dx) + Math.abs(dy);
 
       // Rotate camera quaternion — yaw around world Y, pitch around local X
       _euler.set(-dy * ROTATE_SPEED, -dx * ROTATE_SPEED, 0, 'YXZ');
@@ -162,6 +171,14 @@ export function CameraController() {
 
     // --- Fly-to animation ---
     if (flyTarget && cameraState.current !== 'flying') {
+      // Pre-save galaxy camera BEFORE flight starts (for correct return position)
+      if (flyTarget.systemId && !isGalaxyCameraSaved()) {
+        const { activeScene } = useAppStore.getState();
+        if (activeScene.type === 'galaxy') {
+          saveGalaxyCamera();
+        }
+      }
+
       // Start flight
       flightProgress.current = 0;
       flightStartPos.current.copy(worldOffset);
@@ -204,6 +221,15 @@ export function CameraController() {
         _lookStart.copy(flightStartQuat.current);
         _lookEnd.copy(flightEndQuat.current);
         cameraQuat.slerpQuaternions(_lookStart, _lookEnd, eased);
+      }
+
+      // Mid-flight canvas swap: at 70% progress, trigger canvas change
+      if (t >= 0.7 && flyTarget.systemId && cameraState.current === 'flying') {
+        // Save flight direction for new canvas camera positioning
+        lastFlightDirection.copy(flyTarget.position).sub(flightStartPos.current).normalize();
+        useAppStore.getState().swapToStarSystem(flyTarget.systemId);
+        cameraState.current = 'idle';
+        return; // this Canvas is about to unmount
       }
 
       if (t >= 1) {

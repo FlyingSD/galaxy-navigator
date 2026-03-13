@@ -6,6 +6,7 @@ import { MOON_DATA, type PlanetData } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
 import { useManagedTexture } from '../hooks/useTexture';
 import { useDisposeAll } from '../hooks/useDispose';
+import { dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
 
 // Module-level scratch vector for getWorldPosition — avoids allocation in useFrame
 const _worldPos = new THREE.Vector3();
@@ -88,46 +89,38 @@ export function Planet({ data }: PlanetProps) {
 
   const ringGeo = useMemo(
     () =>
-      data.ring
-        ? new THREE.RingGeometry(data.ring.innerRadius, data.ring.outerRadius, 64)
-        : null,
+      data.ring ? new THREE.RingGeometry(data.ring.innerRadius, data.ring.outerRadius, 64) : null,
     [data.ring],
   );
-  const ringMat = useMemo(
-    () => {
-      if (!data.ring) return null;
-      if (ringTexture) {
-        return new THREE.MeshLambertMaterial({
-          map: ringTexture,
-          side: THREE.DoubleSide,
-          transparent: true,
-          opacity: 0.85,
-        });
-      }
+  const ringMat = useMemo(() => {
+    if (!data.ring) return null;
+    if (ringTexture) {
       return new THREE.MeshLambertMaterial({
-        color: PLANET_COLORS[data.name.toLowerCase()] ?? 0xcccccc,
+        map: ringTexture,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.6,
+        opacity: 0.85,
       });
-    },
-    [data.ring, data.name, ringTexture],
-  );
+    }
+    return new THREE.MeshLambertMaterial({
+      color: PLANET_COLORS[data.name.toLowerCase()] ?? 0xcccccc,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.6,
+    });
+  }, [data.ring, data.name, ringTexture]);
 
   const moonGeo = useMemo(
     () => (isEarth ? new THREE.SphereGeometry(MOON_DATA.radius, 16, 16) : null),
     [isEarth],
   );
-  const moonMat = useMemo(
-    () => {
-      if (!isEarth) return null;
-      if (moonTexture) {
-        return new THREE.MeshStandardMaterial({ map: moonTexture, roughness: 0.9 });
-      }
-      return new THREE.MeshLambertMaterial({ color: MOON_COLOR });
-    },
-    [isEarth, moonTexture],
-  );
+  const moonMat = useMemo(() => {
+    if (!isEarth) return null;
+    if (moonTexture) {
+      return new THREE.MeshStandardMaterial({ map: moonTexture, roughness: 0.9 });
+    }
+    return new THREE.MeshLambertMaterial({ color: MOON_COLOR });
+  }, [isEarth, moonTexture]);
 
   useDisposeAll([planetGeo, planetMat, ringGeo, ringMat, moonGeo, moonMat]);
 
@@ -157,6 +150,7 @@ export function Planet({ data }: PlanetProps) {
 
   const handleClick = useCallback(
     (e: ThreeEvent<MouseEvent>) => {
+      if (dragState.distance > DRAG_THRESHOLD) return;
       e.stopPropagation();
       useAppStore.getState().selectPlanet(data);
     },
@@ -201,12 +195,7 @@ export function Planet({ data }: PlanetProps) {
       {isEarth && cloudTexture && (
         <mesh rotation={[data.tilt, 0.4, 0]}>
           <sphereGeometry args={[data.radius * 1.01, segments, segments]} />
-          <meshStandardMaterial
-            map={cloudTexture}
-            transparent
-            opacity={0.35}
-            depthWrite={false}
-          />
+          <meshStandardMaterial map={cloudTexture} transparent opacity={0.35} depthWrite={false} />
         </mesh>
       )}
 

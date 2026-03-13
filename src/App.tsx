@@ -44,6 +44,9 @@ function App() {
   const focusedConstellation = useAppStore((s) => s.focusedConstellation);
   const viewingConstellation = useAppStore((s) => s.viewingConstellation);
   const sceneFading = useAppStore((s) => s.sceneFading);
+  const transitionSnapshot = useAppStore((s) => s.transitionSnapshot);
+  const transitionReady = useAppStore((s) => s.transitionReady);
+  const activeScene = useAppStore((s) => s.activeScene);
 
   // Clear sceneFading after scene swap settles
   useEffect(() => {
@@ -53,6 +56,15 @@ function App() {
     }, 600);
     return () => clearTimeout(timer);
   }, [viewingConstellation, sceneFading]);
+
+  // Safety timeout: clear transition overlay if onTransitionEnd doesn't fire
+  useEffect(() => {
+    if (!transitionSnapshot || !transitionReady) return;
+    const timer = setTimeout(() => {
+      useAppStore.getState().clearTransition();
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [transitionSnapshot, transitionReady]);
 
   // "Explore" button → warp into constellation detail
   const handleExplore = useCallback(() => {
@@ -93,6 +105,21 @@ function App() {
         </WebGLErrorBoundary>
       </div>
 
+      {/* Canvas swap transition overlay */}
+      {transitionSnapshot && (
+        <img
+          src={transitionSnapshot}
+          className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+          style={{
+            opacity: transitionReady ? 0 : 1,
+            transition: transitionReady ? 'opacity 300ms ease-in-out' : 'none',
+            zIndex: 5,
+          }}
+          onTransitionEnd={() => useAppStore.getState().clearTransition()}
+          alt=""
+        />
+      )}
+
       {/* Title */}
       <div className="absolute top-4 left-4 z-10 pointer-events-none">
         {viewingConstellation ? (
@@ -100,6 +127,13 @@ function App() {
             <h1 className="text-base font-bold tracking-wide">{viewingName}</h1>
             <p className="text-[11px] text-white/40 mt-0.5">
               Дръпни за въртене · Скролвай за приближаване · ESC за връщане
+            </p>
+          </>
+        ) : activeScene.type === 'star-detail' ? (
+          <>
+            <h1 className="text-base font-bold tracking-wide">Звездна система</h1>
+            <p className="text-[11px] text-white/40 mt-0.5">
+              Скролвай за движение · Дръпни за въртене · ESC за връщане
             </p>
           </>
         ) : (
@@ -134,6 +168,18 @@ function App() {
             className="px-4 py-2 bg-white/10 hover:bg-white/20 backdrop-blur border border-white/20 rounded-lg text-sm text-white/80 transition-colors cursor-pointer"
           >
             ← Към Млечния път
+          </button>
+        </div>
+      )}
+
+      {/* Back to galaxy — in star detail view */}
+      {activeScene.type === 'star-detail' && !viewingConstellation && (
+        <div className="absolute bottom-6 left-6 z-10">
+          <button
+            onClick={() => useAppStore.getState().swapToGalaxy()}
+            className="px-4 py-2 bg-white/10 hover:bg-white/20 backdrop-blur border border-white/20 rounded-lg text-sm text-white/80 transition-colors cursor-pointer"
+          >
+            ← Слънчева система
           </button>
         </div>
       )}

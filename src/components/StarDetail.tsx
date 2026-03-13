@@ -8,7 +8,7 @@ import { getAllSystemsCached, type UnifiedSystem } from '../data/exoplanetLoader
 import { bvToRgb } from '../lib/starColors';
 import { getPlanetVisualProfile, type PlanetVisualProfile } from '../lib/planetClassifier';
 import { CameraController } from './CameraController';
-import { worldOffset, cameraQuat } from '../core/floatingOrigin';
+import { worldOffset, cameraQuat, lastFlightDirection } from '../core/floatingOrigin';
 
 // GLSL shaders (CosmosJourneyer, AGPLv3, adapted for Three.js)
 import gasPlanetVert from '../shaders/gasPlanet.vert.glsl';
@@ -26,7 +26,6 @@ let _selectedExoplanet: string | null = null;
 // Companion stars visible at these distances from the planet host
 const CLOSE_COMPANION_DIST = 80; // A/B pairs
 const FAR_COMPANION_DIST = 200; // Proxima etc.
-
 
 // Orbit visual distance: log scale so inner planets are spaced out
 function visualOrbitRadius(auRadius: number): number {
@@ -173,7 +172,7 @@ export function StarDetail({ systemId }: { systemId: string }) {
     return system.stars
       .filter((s) => s.name !== hostStar.name)
       .map((star, i) => {
-        const isFar = star.orbitRadius !== null && star.orbitRadius >= 100;
+        const isFar = star.orbitRadius != null && star.orbitRadius >= 100;
         const dist = isFar ? FAR_COMPANION_DIST : CLOSE_COMPANION_DIST;
         const angle = ((i + 1) / system.stars.length) * Math.PI * 2;
         // Pre-compute layout for this companion's planets
@@ -206,27 +205,40 @@ export function StarDetail({ systemId }: { systemId: string }) {
 
   useEffect(() => {
     const dist = maxOrbit * 1.4 + 10;
-    // Position camera to view the star system via floating origin
-    worldOffset.set(0, dist * 0.3, dist);
+
+    // Position camera to view the star system
+    // For mid-flight arrivals, use lastFlightDirection; otherwise default angle
+    const dir = lastFlightDirection.clone();
+    const hasMeaningfulDir = dir.lengthSq() > 0.01 && Math.abs(dir.x) + Math.abs(dir.z) > 0.01;
+
+    if (hasMeaningfulDir) {
+      // Place camera along inverse of flight direction, with slight Y elevation
+      worldOffset.copy(dir).negate().multiplyScalar(dist);
+      worldOffset.y += dist * 0.25;
+    } else {
+      // Default view angle (direct swap from systems tab, or initial)
+      worldOffset.set(0, dist * 0.3, dist);
+    }
+
     // Look toward origin (where the star system is)
-    const dir = worldOffset.clone().negate().normalize();
-    const lookMat = new THREE.Matrix4().lookAt(new THREE.Vector3(), dir, new THREE.Vector3(0, 1, 0));
+    const lookDir = worldOffset.clone().negate().normalize();
+    const lookMat = new THREE.Matrix4().lookAt(
+      new THREE.Vector3(),
+      lookDir,
+      new THREE.Vector3(0, 1, 0),
+    );
     cameraQuat.setFromRotationMatrix(lookMat);
   }, [systemId, maxOrbit]);
 
-  // ESC = exit star system (only fires when CameraController didn't consume it)
-  // CameraController uses stopImmediatePropagation when it handles ESC for planet deselect etc.
+  // ESC = exit star system → swap back to galaxy canvas
+  // Only if nothing else to deselect (planet, cameraTarget, flyTarget)
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-
-      // If an exoplanet is selected, CameraController handles deselect first
-      // This handler only fires after CameraController propagates (camera is idle)
-      useAppStore.getState().setSceneFading(true);
-      setTimeout(() => {
-        useAppStore.getState().setViewingStar(null);
-        useAppStore.getState().setSceneFading(false);
-      }, 500);
+      const store = useAppStore.getState();
+      // Let CameraController handle deselection first
+      if (store.cameraTarget || store.selectedPlanet || store.flyTarget) return;
+      store.swapToGalaxy();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
@@ -544,8 +556,13 @@ function GasPlanetSphere({
     [palette, seed],
   );
 
+  const uniformsRef = useRef(uniforms);
+  useEffect(() => {
+    uniformsRef.current = uniforms;
+  }, [uniforms]);
+
   useFrame(({ clock }) => {
-    uniforms.u_time.value = clock.getElapsedTime();
+    uniformsRef.current.u_time.value = clock.getElapsedTime();
   });
 
   return (
@@ -570,8 +587,11 @@ const ROCKY_TYPE_MAP: Record<string, number> = {
 };
 
 // Default color palettes per rocky planet type
-const ROCKY_PALETTES: Record<string, { c1: [number, number, number]; c2: [number, number, number]; polar: [number, number, number] }> = {
-  rocky: { c1: [0.35, 0.30, 0.25], c2: [0.55, 0.50, 0.45], polar: [0.7, 0.7, 0.7] },
+const ROCKY_PALETTES: Record<
+  string,
+  { c1: [number, number, number]; c2: [number, number, number]; polar: [number, number, number] }
+> = {
+  rocky: { c1: [0.35, 0.3, 0.25], c2: [0.55, 0.5, 0.45], polar: [0.7, 0.7, 0.7] },
   earthlike: { c1: [0.15, 0.35, 0.12], c2: [0.45, 0.55, 0.25], polar: [0.9, 0.95, 1.0] },
   lava: { c1: [0.12, 0.08, 0.06], c2: [0.8, 0.2, 0.05], polar: [0.3, 0.15, 0.1] },
   icy: { c1: [0.7, 0.8, 0.9], c2: [0.5, 0.6, 0.8], polar: [0.95, 0.97, 1.0] },
@@ -595,7 +615,11 @@ function RockyPlanetSphere({
 
   // Deterministic seed from tint values
   const seed = useMemo(
-    () => profile.tint[0] * 1000 + profile.tint[1] * 100 + profile.tint[2] * 10 + profile.uvOffset * 500,
+    () =>
+      profile.tint[0] * 1000 +
+      profile.tint[1] * 100 +
+      profile.tint[2] * 10 +
+      profile.uvOffset * 500,
     [profile.tint, profile.uvOffset],
   );
 
@@ -605,8 +629,20 @@ function RockyPlanetSphere({
       u_starColor: { value: new THREE.Vector3(1, 0.95, 0.9) },
       u_seed: { value: seed },
       u_planetType: { value: planetTypeId },
-      u_baseColor1: { value: new THREE.Vector3(palette.c1[0] * profile.tint[0], palette.c1[1] * profile.tint[1], palette.c1[2] * profile.tint[2]) },
-      u_baseColor2: { value: new THREE.Vector3(palette.c2[0] * profile.tint[0], palette.c2[1] * profile.tint[1], palette.c2[2] * profile.tint[2]) },
+      u_baseColor1: {
+        value: new THREE.Vector3(
+          palette.c1[0] * profile.tint[0],
+          palette.c1[1] * profile.tint[1],
+          palette.c1[2] * profile.tint[2],
+        ),
+      },
+      u_baseColor2: {
+        value: new THREE.Vector3(
+          palette.c2[0] * profile.tint[0],
+          palette.c2[1] * profile.tint[1],
+          palette.c2[2] * profile.tint[2],
+        ),
+      },
       u_polarColor: { value: new THREE.Vector3(...palette.polar) },
     }),
     [seed, planetTypeId, palette, profile.tint],
@@ -625,13 +661,7 @@ function RockyPlanetSphere({
 }
 
 // === ATMOSPHERE GLOW — simple rim effect ===
-function AtmosphereGlow({
-  size,
-  color,
-}: {
-  size: number;
-  color: [number, number, number];
-}) {
+function AtmosphereGlow({ size, color }: { size: number; color: [number, number, number] }) {
   const glowColor = useMemo(() => new THREE.Color(color[0], color[1], color[2]), [color]);
   return (
     <mesh>
@@ -817,9 +847,7 @@ function ExoplanetMesh({
         )}
 
         {/* Atmosphere glow for planets with atmosphere */}
-        {profile.hasAtmosphere && (
-          <AtmosphereGlow size={size} color={profile.atmosphereColor} />
-        )}
+        {profile.hasAtmosphere && <AtmosphereGlow size={size} color={profile.atmosphereColor} />}
 
         {/* Always-visible label */}
         <Billboard follow>

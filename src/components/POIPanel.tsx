@@ -11,6 +11,56 @@ import { useAppStore } from '../stores/useAppStore';
 const _pos = new THREE.Vector3();
 const _lookAt = new THREE.Vector3();
 
+// Reverse map: system id → HR number (for finding galaxy 3D position)
+const SYSTEM_TO_HR: Record<string, number> = {};
+for (const [hr, sysId] of Object.entries(HR_TO_SYSTEM)) {
+  SYSTEM_TO_HR[sysId] = Number(hr);
+}
+
+// Lookup: find a BRIGHT_STAR position by HR number
+const HR_TO_POS: Record<number, [number, number, number]> = {};
+for (const star of BRIGHT_STARS) {
+  HR_TO_POS[star.hr] = star.position;
+}
+
+/** Compute a fly-to position for a star system in galaxy space.
+ *  Uses real RA/Dec + distance from NASA data.
+ *  Falls back to BRIGHT_STARS for curated systems without RA/Dec.
+ *  Coordinate conversion matches starPositions.ts (HYG equatorial → Three.js). */
+function systemGalaxyPosition(sys: UnifiedSystem): [number, number, number] | null {
+  if (sys.ra != null && sys.dec != null && sys.distance != null && sys.distance > 0) {
+    // Convert RA (degrees) + Dec (degrees) + distance (parsecs) → equatorial xyz
+    const raRad = (sys.ra * Math.PI) / 180;
+    const decRad = (sys.dec * Math.PI) / 180;
+    const cosDec = Math.cos(decRad);
+
+    // Equatorial xyz (same convention as HYG: x→RA=0h, y→RA=6h, z→NCP)
+    const hx = sys.distance * cosDec * Math.cos(raRad);
+    const hy = sys.distance * cosDec * Math.sin(raRad);
+    const hz = sys.distance * Math.sin(decRad);
+
+    // Log-compress distance, preserve direction (matches starPositions.ts LOG_SCALE=800)
+    const realDist = Math.sqrt(hx * hx + hy * hy + hz * hz);
+    if (realDist < 0.001) return null;
+    const logDist = Math.log10(realDist + 1) * 800;
+    const scale = logDist / realDist;
+
+    // Remap HYG → Three.js (same as starPositions.ts)
+    const x = hy * scale; // HYG y → Three.js x
+    const y = hz * scale; // HYG z → Three.js y
+    const z = hx * scale; // HYG x → Three.js z
+    return [x, y, z];
+  }
+
+  // Fallback: curated systems with HR number → BRIGHT_STARS position
+  const hr = SYSTEM_TO_HR[sys.id];
+  if (hr && HR_TO_POS[hr]) {
+    return HR_TO_POS[hr];
+  }
+
+  return null;
+}
+
 type Tab = 'constellations' | 'stars' | 'systems' | 'planets';
 type SystemFilter = 'all' | 'habitable' | 'multi' | 'nearby';
 
@@ -114,35 +164,40 @@ export function POIPanel() {
     const starPos = _pos.clone();
     const offset = starPos.clone().normalize().multiplyScalar(-40);
 
+    // Fly toward the star — if it has a system, mid-flight swap triggers at 70%
     flyToTarget({
       position: starPos.clone().add(offset),
       lookAt: starPos,
       label: '',
+      systemId: systemId ?? undefined,
     });
-
-    if (systemId) {
-      const distance = new THREE.Vector3(...position).length();
-      const flightTime = Math.max(1.0, Math.min(8.0, Math.log10(distance + 1) * 2.5));
-      setTimeout(() => {
-        useAppStore.getState().setSceneFading(true);
-        setTimeout(() => {
-          useAppStore.getState().setViewingStar(systemId);
-          useAppStore.getState().setSceneFading(false);
-        }, 500);
-      }, flightTime * 1000);
-    }
 
     setOpen(false);
     setSearch('');
   }, []);
 
   const handleSystemClick = useCallback((system: UnifiedSystem) => {
-    // Direct fade into star system detail (no fly-to needed — it's a scene swap)
-    useAppStore.getState().setSceneFading(true);
-    setTimeout(() => {
-      useAppStore.getState().setViewingStar(system.id);
-      useAppStore.getState().setSceneFading(false);
-    }, 500);
+    const galaxyPos = systemGalaxyPosition(system);
+
+    if (galaxyPos) {
+      // Fly toward the system's galaxy position, mid-flight swap at 70%
+      _pos.set(galaxyPos[0], galaxyPos[1], galaxyPos[2]);
+      const starPos = _pos.clone();
+      const offset = starPos.clone().normalize().multiplyScalar(-40);
+
+      flyToTarget({
+        position: starPos.clone().add(offset),
+        lookAt: starPos,
+        label: system.nameBg ?? system.name,
+        systemId: system.id,
+      });
+    } else {
+      // No position available — warp effect + direct swap
+      useAppStore.getState().setSceneFading(true);
+      setTimeout(() => {
+        useAppStore.getState().swapToStarSystem(system.id);
+      }, 500);
+    }
 
     setOpen(false);
     setSearch('');

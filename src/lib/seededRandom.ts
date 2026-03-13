@@ -34,14 +34,24 @@ export function createRng(seed: number): (step: number) => number {
 /**
  * Seeded random in range [min, max).
  */
-export function randRange(min: number, max: number, rng: (step: number) => number, step: number): number {
+export function randRange(
+  min: number,
+  max: number,
+  rng: (step: number) => number,
+  step: number,
+): number {
   return min + rng(step) * (max - min);
 }
 
 /**
  * Seeded random integer in range [min, max).
  */
-export function randRangeInt(min: number, max: number, rng: (step: number) => number, step: number): number {
+export function randRangeInt(
+  min: number,
+  max: number,
+  rng: (step: number) => number,
+  step: number,
+): number {
   return Math.floor(randRange(min, max, rng, step));
 }
 
@@ -62,7 +72,12 @@ export function wheelOfFortune<T>(options: [T, number][], randomValue: number): 
 /**
  * Normal distribution approximation (Box-Muller transform).
  */
-export function normalRandom(mean: number, stddev: number, rng: (step: number) => number, step: number): number {
+export function normalRandom(
+  mean: number,
+  stddev: number,
+  rng: (step: number) => number,
+  step: number,
+): number {
   const u1 = Math.max(1e-10, rng(step));
   const u2 = rng(step + 1);
   return mean + stddev * Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);

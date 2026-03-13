@@ -2,6 +2,7 @@ import { useMemo, useEffect, useCallback, useRef } from 'react';
 import * as THREE from 'three';
 import { flyToTarget } from '../core/flyTo';
 import { useAppStore } from '../stores/useAppStore';
+import { dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
 
 const _sunPos = new THREE.Vector3(0, 5, 20);
 
@@ -38,26 +39,27 @@ export function SunBeacon() {
   }, [geometry, material]);
 
   const handleClick = useCallback(() => {
+    if (dragState.distance > DRAG_THRESHOLD) return;
     const store = useAppStore.getState();
 
-    // If we're in a sub-scene (star system or constellation) → exit back to main
-    if (store.viewingStar || store.viewingConstellation) {
+    // If we're in a star system → swap back to galaxy canvas
+    if (store.activeScene.type === 'star-detail') {
+      store.swapToGalaxy();
+      return;
+    }
+
+    // If in constellation detail → warp back
+    if (store.viewingConstellation) {
       store.setSceneFading(true);
       setTimeout(() => {
         const s = useAppStore.getState();
-        if (s.viewingStar) s.setViewingStar(null);
-        if (s.viewingConstellation) s.setViewingConstellation(null);
+        s.setViewingConstellation(null);
         s.setSceneFading(false);
-        // Then fly to Sun position in main scene
-        flyToTarget({
-          position: _sunPos.clone(),
-          label: 'Слънце',
-        });
       }, 500);
       return;
     }
 
-    // Already in main scene → just fly to Sun
+    // Already in galaxy main scene → fly to Sun
     flyToTarget({
       position: _sunPos.clone(),
       label: 'Слънце',
