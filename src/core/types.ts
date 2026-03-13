@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 
-export type CameraState = 'idle' | 'flying' | 'orbiting' | 'viewing';
+export type CameraState = 'idle' | 'aligning' | 'pausing' | 'flying' | 'orbiting' | 'viewing';
 
 export interface FlyTarget {
   position: THREE.Vector3;
@@ -8,6 +8,7 @@ export interface FlyTarget {
   label: string;
   constellationAbbr?: string; // triggers detail view on arrival
   systemId?: string; // triggers mid-flight canvas swap to star system
+  isApproach?: boolean; // arrival phase: particles decelerate (many→few), skip alignment
 }
 
 export type CanvasScene = { type: 'galaxy' } | { type: 'star-detail'; systemId: string };

@@ -9,6 +9,7 @@ import {
   saveGalaxyCamera,
   isGalaxyCameraSaved,
   dragState,
+  flightState,
 } from '../core/floatingOrigin';
 import { sCurve } from '../core/sCurve';
 import type { CameraState } from '../core/types';
@@ -29,6 +30,9 @@ const ROTATE_SPEED = 0.003;
 // Q/E roll speed (radians per second)
 const ROLL_SPEED = 1.5;
 
+// Alignment phase: camera rotates to face target before moving
+const ALIGN_DURATION = 0.6; // seconds
+
 export function CameraController() {
   const { camera } = useThree();
   const cameraState = useRef<CameraState>('idle');
@@ -48,6 +52,14 @@ export function CameraController() {
   const flightEndPos = useRef(new THREE.Vector3());
   const flightStartQuat = useRef(new THREE.Quaternion());
   const flightEndQuat = useRef(new THREE.Quaternion());
+
+  // Alignment phase refs
+  const alignProgress = useRef(0);
+  const alignStartQuat = useRef(new THREE.Quaternion());
+  const alignEndQuat = useRef(new THREE.Quaternion());
+
+  // Pause phase ref (dramatic beat before warp)
+  const pauseProgress = useRef(0);
 
   // Keep camera at origin and apply quaternion each frame
   useEffect(() => {
@@ -134,8 +146,13 @@ export function CameraController() {
           handled = true;
         }
 
-        if (cameraState.current === 'flying') {
+        if (
+          cameraState.current === 'flying' ||
+          cameraState.current === 'aligning' ||
+          cameraState.current === 'pausing'
+        ) {
           cameraState.current = 'idle';
+          flightState.intensity = 0;
           handled = true;
         }
 
@@ -169,8 +186,14 @@ export function CameraController() {
   useFrame((_state, dt) => {
     const { flyTarget, setFlyTarget, cameraTarget } = useAppStore.getState();
 
-    // --- Fly-to animation ---
-    if (flyTarget && cameraState.current !== 'flying') {
+    // --- Init: prepare flight data when a new flyTarget arrives ---
+    // Approach fly-tos skip alignment+pause (camera already facing the right way)
+    const isInitReady =
+      cameraState.current !== 'flying' &&
+      cameraState.current !== 'aligning' &&
+      cameraState.current !== 'pausing';
+
+    if (flyTarget && isInitReady) {
       // Pre-save galaxy camera BEFORE flight starts (for correct return position)
       if (flyTarget.systemId && !isGalaxyCameraSaved()) {
         const { activeScene } = useAppStore.getState();
@@ -179,19 +202,16 @@ export function CameraController() {
         }
       }
 
-      // Start flight
+      // Prepare flight data
       flightProgress.current = 0;
       flightStartPos.current.copy(worldOffset);
       flightEndPos.current.copy(flyTarget.position);
-
-      // Save current orientation
       flightStartQuat.current.copy(cameraQuat);
 
       // Compute end orientation (look at the target from end position)
       if (flyTarget.lookAt) {
         _lookDir.copy(flyTarget.lookAt).sub(flyTarget.position).normalize();
       } else {
-        // Look toward origin from end position
         _lookDir.copy(flyTarget.position).negate().normalize();
       }
       _tmpMat.lookAt(new THREE.Vector3(), _lookDir, new THREE.Vector3(0, 1, 0));
@@ -201,13 +221,68 @@ export function CameraController() {
       const raw = Math.log10(distance + 1) * 2.5;
       flightDuration.current = Math.max(1.0, Math.min(8.0, raw));
 
-      cameraState.current = 'flying';
+      // Approach flights skip alignment+pause — straight to flying with deceleration
+      if (flyTarget.isApproach) {
+        flightState.intensity = 1; // start at full warp, will ramp down
+        cameraState.current = 'flying';
+      } else {
+        // Normal flight: first align camera toward target
+        _lookDir.copy(flyTarget.position).sub(worldOffset).normalize();
+        _tmpMat.lookAt(new THREE.Vector3(), _lookDir, new THREE.Vector3(0, 1, 0));
+        alignStartQuat.current.copy(cameraQuat);
+        alignEndQuat.current.setFromRotationMatrix(_tmpMat);
+        alignProgress.current = 0;
+        cameraState.current = 'aligning';
+      }
     }
 
+    // --- Phase 1: Alignment — slerp camera to face target, no movement ---
+    if (cameraState.current === 'aligning' && flyTarget) {
+      alignProgress.current += dt / ALIGN_DURATION;
+      const at = Math.min(alignProgress.current, 1);
+      const eased = sCurve(at);
+
+      // Rotate camera toward target direction (no movement)
+      if (!isPointerDown.current) {
+        _lookStart.copy(alignStartQuat.current);
+        _lookEnd.copy(alignEndQuat.current);
+        cameraQuat.slerpQuaternions(_lookStart, _lookEnd, eased);
+      }
+
+      // Alignment done → pause before warp
+      if (at >= 1) {
+        flightStartQuat.current.copy(cameraQuat);
+        pauseProgress.current = 0;
+        cameraState.current = 'pausing';
+      }
+    }
+
+    // --- Phase 2: Pause — dramatic beat before warp jump (0.6s) ---
+    if (cameraState.current === 'pausing' && flyTarget) {
+      pauseProgress.current += dt / ALIGN_DURATION;
+      if (pauseProgress.current >= 1) {
+        cameraState.current = 'flying';
+      }
+    }
+
+    // --- Phase 2: Flying — move toward target ---
     if (cameraState.current === 'flying' && flyTarget) {
       flightProgress.current += dt / flightDuration.current;
       const t = Math.min(flightProgress.current, 1);
       const eased = sCurve(t);
+
+      // Warp particle intensity curve depends on flight type:
+      // Normal (departure): 0→1→0 (ramp up, cruise, ramp down)
+      // Approach (arrival):  1→0   (decelerate from warp)
+      if (flyTarget.isApproach) {
+        flightState.intensity = sCurve(1 - t);
+      } else if (t < 0.3) {
+        flightState.intensity = sCurve(t / 0.3);
+      } else if (t > 0.8) {
+        flightState.intensity = sCurve((1 - t) / 0.2);
+      } else {
+        flightState.intensity = 1;
+      }
 
       // Interpolate world offset (= camera virtual position)
       _flightStart.copy(flightStartPos.current);
@@ -223,13 +298,18 @@ export function CameraController() {
         cameraQuat.slerpQuaternions(_lookStart, _lookEnd, eased);
       }
 
-      // Mid-flight canvas swap: at 70% progress, trigger canvas change
-      if (t >= 0.7 && flyTarget.systemId && cameraState.current === 'flying') {
-        // Save flight direction for new canvas camera positioning
+      // Mid-flight scene swap: at 85% progress, swap scene content
+      // Triggers for galaxy→star AND star→star hops (different systemId)
+      if (
+        t >= 0.85 &&
+        flyTarget.systemId &&
+        useAppStore.getState().viewingStar !== flyTarget.systemId
+      ) {
         lastFlightDirection.copy(flyTarget.position).sub(flightStartPos.current).normalize();
         useAppStore.getState().swapToStarSystem(flyTarget.systemId);
         cameraState.current = 'idle';
-        return; // this Canvas is about to unmount
+        flightState.intensity = 0;
+        return;
       }
 
       if (t >= 1) {
@@ -238,6 +318,7 @@ export function CameraController() {
         }
         setFlyTarget(null);
         cameraState.current = 'idle';
+        flightState.intensity = 0;
       }
     }
 

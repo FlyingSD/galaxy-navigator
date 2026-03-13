@@ -2,8 +2,14 @@ import { create } from 'zustand';
 import * as THREE from 'three';
 import type { PlanetData } from '../data/planets';
 import type { FlyTarget, CanvasScene } from '../core/types';
-import { captureCanvas } from '../core/canvasSnapshot';
-import { saveGalaxyCamera, restoreGalaxyCamera, isGalaxyCameraSaved } from '../core/floatingOrigin';
+import {
+  worldOffset,
+  cameraQuat,
+  saveGalaxyCamera,
+  restoreGalaxyCamera,
+  isGalaxyCameraSaved,
+  lastFlightDirection,
+} from '../core/floatingOrigin';
 
 interface CameraTarget {
   position: THREE.Vector3;
@@ -22,10 +28,8 @@ interface AppState {
   showOctree: boolean;
   webglLost: boolean;
 
-  // Canvas swap system
+  // Scene system
   activeScene: CanvasScene;
-  transitionSnapshot: string | null;
-  transitionReady: boolean;
 
   toggleOctree: () => void;
   selectPlanet: (planet: PlanetData | null) => void;
@@ -39,11 +43,9 @@ interface AppState {
   setSceneFading: (fading: boolean) => void;
   setWebGLLost: (lost: boolean) => void;
 
-  // Canvas swap actions
+  // Scene swap actions
   swapToStarSystem: (systemId: string) => void;
   swapToGalaxy: () => void;
-  setTransitionReady: () => void;
-  clearTransition: () => void;
 }
 
 // Module-level scratch vector — reused in setCameraTarget to avoid allocations
@@ -61,10 +63,7 @@ export const useAppStore = create<AppState>((set) => ({
   showOctree: false,
   webglLost: false,
 
-  // Canvas swap system
   activeScene: { type: 'galaxy' } as CanvasScene,
-  transitionSnapshot: null,
-  transitionReady: false,
 
   selectPlanet: (planet) => {
     set({ selectedPlanet: planet });
@@ -116,48 +115,72 @@ export const useAppStore = create<AppState>((set) => ({
     set({ webglLost: lost });
   },
 
-  // --- Canvas swap actions ---
+  // --- Scene swap actions (single canvas — just swap content) ---
   swapToStarSystem: (systemId) => {
-    const snapshot = captureCanvas();
+    // Save galaxy camera for return (if not already saved by CameraController)
     const state = useAppStore.getState();
-    // Save galaxy camera if coming from galaxy and not already saved
-    // (CameraController pre-saves before fly-to; direct swaps save here)
     if (state.activeScene.type === 'galaxy' && !isGalaxyCameraSaved()) {
       saveGalaxyCamera();
     }
+
+    // Place camera FAR from the system along arrival direction.
+    // Then fly-to a close viewing position → approach animation.
+    const dir = lastFlightDirection.clone();
+    const hasMeaningfulDir = dir.lengthSq() > 0.01;
+
+    const farDist = 400; // start far away
+    const nearDist = 60; // end at comfortable viewing distance
+
+    if (hasMeaningfulDir) {
+      // Camera starts far, along inverse flight direction
+      worldOffset.copy(dir).negate().multiplyScalar(farDist);
+      worldOffset.y += farDist * 0.15;
+    } else {
+      worldOffset.set(0, farDist * 0.2, farDist);
+    }
+
+    // Look toward origin (the star system)
+    const lookDir = worldOffset.clone().negate().normalize();
+    const lookMat = new THREE.Matrix4().lookAt(
+      new THREE.Vector3(),
+      lookDir,
+      new THREE.Vector3(0, 1, 0),
+    );
+    cameraQuat.setFromRotationMatrix(lookMat);
+
+    // Compute near position (same direction, closer)
+    const nearPos = new THREE.Vector3();
+    if (hasMeaningfulDir) {
+      nearPos.copy(dir).negate().multiplyScalar(nearDist);
+      nearPos.y += nearDist * 0.25;
+    } else {
+      nearPos.set(0, nearDist * 0.3, nearDist);
+    }
+
     set({
-      transitionSnapshot: snapshot,
-      transitionReady: false,
       activeScene: { type: 'star-detail', systemId },
-      flyTarget: null,
+      // New fly-to: approach from far → near (the "arrival" phase)
+      flyTarget: {
+        position: nearPos,
+        label: '',
+        isApproach: true,
+      },
       selectedPlanet: null,
       cameraTarget: null,
       focusedConstellation: null,
       viewingStar: systemId,
-      sceneFading: false, // clear warp effect
+      sceneFading: false,
     });
   },
 
   swapToGalaxy: () => {
-    const snapshot = captureCanvas();
     restoreGalaxyCamera();
     set({
-      transitionSnapshot: snapshot,
-      transitionReady: false,
       activeScene: { type: 'galaxy' },
-      flyTarget: null,
       selectedPlanet: null,
       cameraTarget: null,
       viewingStar: null,
-      sceneFading: false, // clear warp effect if active
+      sceneFading: false,
     });
-  },
-
-  setTransitionReady: () => {
-    set({ transitionReady: true });
-  },
-
-  clearTransition: () => {
-    set({ transitionSnapshot: null, transitionReady: false });
   },
 }));

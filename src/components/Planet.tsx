@@ -132,7 +132,8 @@ export function Planet({ data }: PlanetProps) {
       groupRef.current.position.z = Math.sin(t * data.orbitSpeed * 10) * data.distance;
 
       if (isSelected) {
-        groupRef.current.getWorldPosition(_worldPos);
+        // Use local position (not world) — CameraController needs pre-WorldGroup coords
+        _worldPos.copy(groupRef.current.position);
         useAppStore.getState().setCameraTarget(_worldPos, data.radius);
       }
     }

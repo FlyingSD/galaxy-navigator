@@ -50,6 +50,10 @@ export function isGalaxyCameraSaved(): boolean {
 // --- Flight direction at swap moment ---
 export const lastFlightDirection = new THREE.Vector3(0, 0, -1);
 
+// --- Flight intensity for warp particles (0 = idle, 0→1 ramp up, 1→0 ramp down) ---
+// Written by CameraController, read by WarpParticles
+export const flightState = { intensity: 0 };
+
 // --- Drag detection: prevents Billboard onClick during camera drag ---
 // CameraController resets on pointerdown, accumulates on pointermove.
 // Click handlers check `dragState.distance > DRAG_THRESHOLD` to ignore drag-clicks.

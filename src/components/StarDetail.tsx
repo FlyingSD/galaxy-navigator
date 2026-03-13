@@ -7,8 +7,7 @@ import { type StarSystemStar, type Exoplanet } from '../data/starSystems';
 import { getAllSystemsCached, type UnifiedSystem } from '../data/exoplanetLoader';
 import { bvToRgb } from '../lib/starColors';
 import { getPlanetVisualProfile, type PlanetVisualProfile } from '../lib/planetClassifier';
-import { CameraController } from './CameraController';
-import { worldOffset, cameraQuat, lastFlightDirection } from '../core/floatingOrigin';
+import { worldOffset, cameraQuat, dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
 
 // GLSL shaders (CosmosJourneyer, AGPLv3, adapted for Three.js)
 import gasPlanetVert from '../shaders/gasPlanet.vert.glsl';
@@ -203,24 +202,16 @@ export function StarDetail({ systemId }: { systemId: string }) {
     return max;
   }, [hostLayout]);
 
+  // Camera setup — only for DIRECT swaps (no fly-to, e.g. Systems tab click).
+  // Mid-flight arrivals already have the camera positioned by CameraController.
   useEffect(() => {
+    const store = useAppStore.getState();
+    // If flying, camera is already moving — don't override
+    if (store.flyTarget) return;
+
     const dist = maxOrbit * 1.4 + 10;
+    worldOffset.set(0, dist * 0.3, dist);
 
-    // Position camera to view the star system
-    // For mid-flight arrivals, use lastFlightDirection; otherwise default angle
-    const dir = lastFlightDirection.clone();
-    const hasMeaningfulDir = dir.lengthSq() > 0.01 && Math.abs(dir.x) + Math.abs(dir.z) > 0.01;
-
-    if (hasMeaningfulDir) {
-      // Place camera along inverse of flight direction, with slight Y elevation
-      worldOffset.copy(dir).negate().multiplyScalar(dist);
-      worldOffset.y += dist * 0.25;
-    } else {
-      // Default view angle (direct swap from systems tab, or initial)
-      worldOffset.set(0, dist * 0.3, dist);
-    }
-
-    // Look toward origin (where the star system is)
     const lookDir = worldOffset.clone().negate().normalize();
     const lookMat = new THREE.Matrix4().lookAt(
       new THREE.Vector3(),
@@ -352,9 +343,6 @@ export function StarDetail({ systemId }: { systemId: string }) {
           </Text>
         </Billboard>
       )}
-
-      {/* Same CameraController as main scene */}
-      <CameraController />
     </>
   );
 }
@@ -741,16 +729,17 @@ function ExoplanetMesh({
     return Math.min(real * 3 + 0.03, 0.6);
   }, [planet.eccentricity]);
 
-  // Orbit speed: shorter period = faster, capped so camera can follow smoothly
+  // Orbit speed: visible motion — shorter period = faster visual orbit
+  // Period 1d → ~20s orbit, 365d → ~2min, 4000d → ~4.5min
   const orbitSpeed = useMemo(() => {
-    const raw = 1.0 / Math.max(planet.orbitPeriod, 1);
-    return Math.min(raw, 0.003);
+    const periodDays = Math.max(planet.orbitPeriod, 1);
+    return 0.3 / Math.pow(periodDays, 0.3);
   }, [planet.orbitPeriod]);
 
   useFrame(({ clock }) => {
     if (!groupRef.current) return;
     const t = clock.getElapsedTime();
-    const meanAnomaly = initialAngle + t * orbitSpeed * 1.5;
+    const meanAnomaly = initialAngle + t * orbitSpeed;
 
     // Elliptical orbit via eccentric anomaly (1 Newton-Raphson step)
     let E = meanAnomaly;
@@ -769,32 +758,37 @@ function ExoplanetMesh({
       meshRef.current.rotation.y += 0.008;
     }
 
-    // When selected, camera follows
+    // When selected, camera follows — use local position (within WorldGroup)
     if (_selectedExoplanet === planet.name) {
       const store = useAppStore.getState();
       if (!store.cameraTarget) {
         _selectedExoplanet = null;
         return;
       }
-      groupRef.current.getWorldPosition(_worldPos);
-      store.setCameraTarget(_worldPos, size);
+      // position already includes hostPosition offset (set above)
+      _worldPos.copy(groupRef.current.position);
+      // Use orbit-aware radius so camera stays far enough to see orbital context
+      const followRadius = Math.max(size * 3, orbitRadius * 0.2);
+      store.setCameraTarget(_worldPos, followRadius);
     }
   });
 
   // Click → select this planet, camera will follow via setCameraTarget
   const handleClick = useCallback(
     (e: ThreeEvent<MouseEvent>) => {
+      if (dragState.distance > DRAG_THRESHOLD) return;
       e.stopPropagation();
       if (!groupRef.current) return;
 
       // Set selection — useFrame will continuously write setCameraTarget
       _selectedExoplanet = planet.name;
 
-      // Initial camera target so CameraController starts following immediately
-      groupRef.current.getWorldPosition(_worldPos);
-      useAppStore.getState().setCameraTarget(_worldPos, size);
+      // Initial camera target — orbit-aware radius for comfortable viewing distance
+      _worldPos.copy(groupRef.current.position);
+      const followRadius = Math.max(size * 3, orbitRadius * 0.2);
+      useAppStore.getState().setCameraTarget(_worldPos, followRadius);
     },
-    [planet.name, size],
+    [planet.name, size, orbitRadius],
   );
 
   const handlePointerOver = useCallback((_e: ThreeEvent<PointerEvent>) => {

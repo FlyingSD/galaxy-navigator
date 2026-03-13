@@ -44,8 +44,6 @@ function App() {
   const focusedConstellation = useAppStore((s) => s.focusedConstellation);
   const viewingConstellation = useAppStore((s) => s.viewingConstellation);
   const sceneFading = useAppStore((s) => s.sceneFading);
-  const transitionSnapshot = useAppStore((s) => s.transitionSnapshot);
-  const transitionReady = useAppStore((s) => s.transitionReady);
   const activeScene = useAppStore((s) => s.activeScene);
 
   // Clear sceneFading after scene swap settles
@@ -56,15 +54,6 @@ function App() {
     }, 600);
     return () => clearTimeout(timer);
   }, [viewingConstellation, sceneFading]);
-
-  // Safety timeout: clear transition overlay if onTransitionEnd doesn't fire
-  useEffect(() => {
-    if (!transitionSnapshot || !transitionReady) return;
-    const timer = setTimeout(() => {
-      useAppStore.getState().clearTransition();
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [transitionSnapshot, transitionReady]);
 
   // "Explore" button → warp into constellation detail
   const handleExplore = useCallback(() => {
@@ -104,21 +93,6 @@ function App() {
           <SolarSystem />
         </WebGLErrorBoundary>
       </div>
-
-      {/* Canvas swap transition overlay */}
-      {transitionSnapshot && (
-        <img
-          src={transitionSnapshot}
-          className="absolute inset-0 w-full h-full object-cover pointer-events-none"
-          style={{
-            opacity: transitionReady ? 0 : 1,
-            transition: transitionReady ? 'opacity 300ms ease-in-out' : 'none',
-            zIndex: 5,
-          }}
-          onTransitionEnd={() => useAppStore.getState().clearTransition()}
-          alt=""
-        />
-      )}
 
       {/* Title */}
       <div className="absolute top-4 left-4 z-10 pointer-events-none">
