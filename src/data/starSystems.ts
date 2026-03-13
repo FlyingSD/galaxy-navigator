@@ -26,6 +26,7 @@ export interface Exoplanet {
   inclination?: number; // orbital inclination in degrees
   eccentricity?: number; // orbital eccentricity 0-1
   longPericenter?: number; // longitude of pericenter in degrees
+  eqTemp?: number; // equilibrium temperature in Kelvin (from NASA)
 }
 
 export interface StarSystem {

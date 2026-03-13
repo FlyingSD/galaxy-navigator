@@ -1,8 +1,9 @@
 import { useMemo, useCallback } from 'react';
 import { Text, Billboard } from '@react-three/drei';
-import * as THREE from 'three';
 import { computeConstellationCenters, type ConstellationCenter } from '../data/constellationNames';
-import { flyToTarget } from '../core/flyTo';
+import { useAppStore } from '../stores/useAppStore';
+import { worldOffset } from '../core/floatingOrigin';
+import * as THREE from 'three';
 
 const _pos = new THREE.Vector3();
 const _lookAt = new THREE.Vector3();
@@ -11,10 +12,10 @@ export function ConstellationLabels() {
   const centers = useMemo(() => computeConstellationCenters(), []);
 
   const handleClick = useCallback((center: ConstellationCenter) => {
-    // Fly toward constellation, stop at 55% — far enough to see the full figure
+    // Fly toward constellation center — set flyTarget for floating origin
     _pos.set(center.center[0] * 0.55, center.center[1] * 0.55, center.center[2] * 0.55);
     _lookAt.set(center.center[0], center.center[1], center.center[2]);
-    flyToTarget({
+    useAppStore.getState().setFlyTarget({
       position: _pos.clone(),
       lookAt: _lookAt.clone(),
       label: center.nameBg,
@@ -27,7 +28,7 @@ export function ConstellationLabels() {
       {centers.map((c) => (
         <Billboard key={c.abbr} position={c.center} follow={true}>
           <Text
-            fontSize={16}
+            fontSize={80}
             color="#6688bb"
             anchorX="center"
             anchorY="middle"

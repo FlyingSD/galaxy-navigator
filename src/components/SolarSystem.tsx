@@ -1,9 +1,11 @@
 import { Suspense, useCallback } from 'react';
 import { Canvas, type RootState } from '@react-three/fiber';
+import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import { Sun } from './Sun';
 import { Planet } from './Planet';
 import { OrbitRing } from './OrbitRing';
 import { CameraController } from './CameraController';
+import { WorldGroup } from './WorldGroup';
 import { SpaceBackdrop } from './SpaceBackdrop';
 import { ConstellationDetail } from './ConstellationDetail';
 import { StarDetail } from './StarDetail';
@@ -19,17 +21,19 @@ function MainSceneContent() {
 
   return (
     <>
-      <ambientLight intensity={0.4} />
-      <Sun />
-      {PLANETS.map((planet) => (
-        <OrbitRing key={`orbit-${planet.name}`} distance={planet.distance} />
-      ))}
-      {PLANETS.map((planet) => {
-        const show = !selectedPlanetName || selectedPlanetName === planet.name;
-        return show ? <Planet key={planet.name} data={planet} /> : null;
-      })}
-      <OctreeVisualization visible={showOctree} />
       <CameraController />
+      <WorldGroup>
+        <ambientLight intensity={0.4} />
+        <Sun />
+        {PLANETS.map((planet) => (
+          <OrbitRing key={`orbit-${planet.name}`} distance={planet.distance} />
+        ))}
+        {PLANETS.map((planet) => {
+          const show = !selectedPlanetName || selectedPlanetName === planet.name;
+          return show ? <Planet key={planet.name} data={planet} /> : null;
+        })}
+        <OctreeVisualization visible={showOctree} />
+      </WorldGroup>
     </>
   );
 }
@@ -79,7 +83,7 @@ export function SolarSystem() {
 
   return (
     <Canvas
-      camera={{ position: [0, 30, 80], fov: 60, near: 0.01, far: 10000 }}
+      camera={{ position: [0, 0, 0], fov: 60, near: 0.01, far: 10000 }}
       style={{ width: '100%', height: '100%' }}
       dpr={[0.5, 1]}
       gl={{
@@ -87,12 +91,22 @@ export function SolarSystem() {
         antialias: false,
         stencil: false,
         depth: true,
+        toneMapping: 4, // ACESFilmicToneMapping
+        toneMappingExposure: 1.0,
       }}
       onCreated={handleCreated}
     >
       <Suspense fallback={null}>
         <Scene />
       </Suspense>
+      <EffectComposer>
+        <Bloom
+          intensity={1.5}
+          luminanceThreshold={0.6}
+          luminanceSmoothing={0.3}
+          mipmapBlur
+        />
+      </EffectComposer>
     </Canvas>
   );
 }

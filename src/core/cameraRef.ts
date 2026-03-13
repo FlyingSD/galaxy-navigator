@@ -1,8 +1,8 @@
-import type { CameraControls } from '@react-three/drei';
+import type * as THREE from 'three';
 
-/** Global ref to CameraControls — set by CameraController, read by UI for fly-to actions. */
-export let cameraControlsRef: CameraControls | null = null;
+/** Global ref to camera — set by CameraController, read by UI for fly-to actions. */
+export let cameraRef: THREE.Camera | null = null;
 
-export function setCameraControlsRef(controls: CameraControls | null) {
-  cameraControlsRef = controls;
+export function setCameraRef(cam: THREE.Camera | null) {
+  cameraRef = cam;
 }

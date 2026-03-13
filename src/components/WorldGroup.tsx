@@ -1,0 +1,21 @@
+import { useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import { worldOffset } from '../core/floatingOrigin';
+
+/**
+ * World group — applies floating origin offset.
+ * All non-skybox content is wrapped in this group.
+ * Position = -worldOffset (world moves opposite to camera's virtual position).
+ */
+export function WorldGroup({ children }: { children: React.ReactNode }) {
+  const groupRef = useRef<THREE.Group>(null);
+
+  useFrame(() => {
+    if (groupRef.current) {
+      groupRef.current.position.set(-worldOffset.x, -worldOffset.y, -worldOffset.z);
+    }
+  });
+
+  return <group ref={groupRef}>{children}</group>;
+}

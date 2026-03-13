@@ -56,7 +56,9 @@ const stars: StarPosition[] = [];
 const octree = new OctreeNode(0, 0, 0, HALF_SIZE, 0);
 
 for (const entry of entries) {
-  // HYG x,y,z are in parsecs
+  // HYG x,y,z are in parsecs (equatorial: x→RA=0h, y→RA=6h, z→NCP)
+  // Three.js equirectangular convention: z→RA=0h, x→RA=6h, y→NCP
+  // Remap: HYG(x,y,z) → Three.js(y→x, z→y, x→z)
   const rx = entry.x;
   const ry = entry.y;
   const rz = entry.z;
@@ -68,9 +70,9 @@ for (const entry of entries) {
   const logDist = Math.log10(realDist + 1) * LOG_SCALE;
   const scale = logDist / realDist;
 
-  const x = rx * scale;
-  const y = ry * scale;
-  const z = rz * scale;
+  const x = ry * scale; // HYG y (RA=6h) → Three.js x
+  const y = rz * scale; // HYG z (NCP)   → Three.js y
+  const z = rx * scale; // HYG x (RA=0h) → Three.js z
 
   const hr = entry.hr ?? 0;
   const isConstellation = constellationHRs.has(hr);

@@ -4,8 +4,8 @@ import { constelations } from 'three-starmap/src/data/ConstellationLines.js';
 import { stars } from '../core/starPositions';
 import { VISIBLE_CONSTELLATIONS } from '../data/constellationNames';
 
-// Sphere radius for 2D sky projection
-const LINE_RADIUS = 800;
+// Match Starfield skybox radius — camera at origin via floating origin
+const LINE_RADIUS = 4500;
 
 // Build HR → direction projected onto sphere (preserves 2D sky pattern)
 const hrToLinePos = new Map<number, [number, number, number]>();

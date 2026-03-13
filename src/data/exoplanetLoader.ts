@@ -141,6 +141,7 @@ async function doLoad(): Promise<UnifiedSystem[]> {
         inclination: p.inclination ?? null,
         eccentricity: p.eccentricity ?? null,
         longPericenter: p.longPericenter ?? null,
+        eqTemp: p.eqTemp ?? undefined,
       })),
       description: null,
       planetCount: nasa.planets.length,

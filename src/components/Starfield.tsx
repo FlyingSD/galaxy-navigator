@@ -2,22 +2,17 @@ import { useMemo, useEffect } from 'react';
 import * as THREE from 'three';
 import { stars, STAR_COUNT } from '../core/starPositions';
 import { galaxyUniforms } from '../core/galaxyRefs';
+import { getRgbFromTemperature } from '../lib/specrend';
 import vertexShader from '../shaders/star.vert.glsl';
 import fragmentShader from '../shaders/star.frag.glsl';
 
-function bvToRgb(bv: number): [number, number, number] {
-  const t = 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62));
-  let r: number, g: number, b: number;
-  if (t >= 6600) {
-    r = 1;
-    g = Math.max(0, Math.min(1, 0.39 * Math.log(t / 100 - 60) - 0.634));
-    b = 1;
-  } else {
-    r = Math.max(0, Math.min(1, 1.29 * Math.log(t / 100) - 4.17));
-    g = Math.max(0, Math.min(1, 0.39 * Math.log(t / 100) - 0.634));
-    b = Math.max(0, Math.min(1, (t - 1000) / 5000));
-  }
-  return [Math.max(0.4, r), Math.max(0.4, g), Math.max(0.5, b)];
+// Stars projected onto a celestial sphere — acts as skybox
+// Camera is always at (0,0,0) via floating origin, so no need to follow
+const SKY_RADIUS = 4500;
+
+// B-V color index → effective temperature (Ballesteros 2012 formula)
+function bvToTemperature(bv: number): number {
+  return 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62));
 }
 
 export function Starfield() {
@@ -28,12 +23,17 @@ export function Starfield() {
 
     for (let i = 0; i < STAR_COUNT; i++) {
       const star = stars[i];
-      positions[i * 3] = star.x;
-      positions[i * 3 + 1] = star.y;
-      positions[i * 3 + 2] = star.z;
+
+      // Normalize direction and project onto celestial sphere
+      const dist = Math.sqrt(star.x * star.x + star.y * star.y + star.z * star.z);
+      const invDist = dist > 0.001 ? SKY_RADIUS / dist : 0;
+      positions[i * 3] = star.x * invDist;
+      positions[i * 3 + 1] = star.y * invDist;
+      positions[i * 3 + 2] = star.z * invDist;
       sizes[i] = star.size;
 
-      const [r, g, b] = bvToRgb(star.bv);
+      const temp = bvToTemperature(star.bv);
+      const [r, g, b] = getRgbFromTemperature(temp);
       colors[i * 3] = r;
       colors[i * 3 + 1] = g;
       colors[i * 3 + 2] = b;
@@ -56,7 +56,7 @@ export function Starfield() {
         fragmentShader,
         transparent: true,
         blending: THREE.AdditiveBlending,
-        depthTest: true,
+        depthTest: false,
         depthWrite: false,
       }),
     [],
@@ -69,5 +69,5 @@ export function Starfield() {
     };
   }, [geometry, material]);
 
-  return <points geometry={geometry} material={material} />;
+  return <points geometry={geometry} material={material} renderOrder={-1} />;
 }

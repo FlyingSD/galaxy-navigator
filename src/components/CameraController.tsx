@@ -1,178 +1,109 @@
 import { useRef, useEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { CameraControls } from '@react-three/drei';
 import * as THREE from 'three';
-
-// camera-controls ACTION enum values (avoid direct import that causes WebGL issues)
-const ACTION_NONE = 0;
-const ACTION_DOLLY = 8;
-const ACTION_ROTATE = 1; // left-button rotate (used to disable in viewing)
 import { useAppStore } from '../stores/useAppStore';
-import { setCameraControlsRef } from '../core/cameraRef';
+import { worldOffset, cameraQuat } from '../core/floatingOrigin';
 import { sCurve } from '../core/sCurve';
-import { computeConstellationCenters } from '../data/constellationNames';
 import type { CameraState } from '../core/types';
 
-// Pre-compute constellation centers for camera restore
-const constellationCentersMap = new Map<string, [number, number, number]>();
-for (const c of computeConstellationCenters()) {
-  constellationCentersMap.set(c.abbr, c.center);
-}
-
-// Module-level scratch vectors — zero allocations in useFrame
-const _delta = new THREE.Vector3();
+// Scratch vectors — zero allocations in useFrame
 const _forward = new THREE.Vector3();
-const _camPos = new THREE.Vector3();
-const _camTarget = new THREE.Vector3();
-
-// Scratch vectors for flight interpolation
+const _right = new THREE.Vector3();
+const _up = new THREE.Vector3();
+const _euler = new THREE.Euler();
 const _flightStart = new THREE.Vector3();
 const _flightEnd = new THREE.Vector3();
 const _flightCurrent = new THREE.Vector3();
+const _lookStart = new THREE.Quaternion();
+const _lookEnd = new THREE.Quaternion();
+const _lookDir = new THREE.Vector3();
+const _tmpMat = new THREE.Matrix4();
 
-// Scratch vectors for look-at interpolation during flight
-const _lookStart = new THREE.Vector3();
-const _lookEnd = new THREE.Vector3();
-const _lookCurrent = new THREE.Vector3();
-
-// Viewing mode look-at target (persists between frames)
-const _viewLookAt = new THREE.Vector3();
+// Mouse rotation sensitivity
+const ROTATE_SPEED = 0.003;
+// Q/E roll speed (radians per second)
+const ROLL_SPEED = 1.5;
 
 export function CameraController() {
-  const controlsRef = useRef<CameraControls>(null);
-  const cameraState = useRef<CameraState>('idle');
-  const isDragging = useRef(false);
-  const lastTarget = useRef(new THREE.Vector3());
   const { camera } = useThree();
+  const cameraState = useRef<CameraState>('idle');
+
+  // Mouse state
+  const isPointerDown = useRef(false);
+  const lastPointerX = useRef(0);
+  const lastPointerY = useRef(0);
+
+  // Key state for Q/E roll
+  const keysDown = useRef(new Set<string>());
 
   // Flight animation refs
   const flightProgress = useRef(0);
   const flightDuration = useRef(2.0);
   const flightStartPos = useRef(new THREE.Vector3());
   const flightEndPos = useRef(new THREE.Vector3());
-  const flightStartLookAt = useRef(new THREE.Vector3());
-  const flightLookAt = useRef<THREE.Vector3 | null>(null);
+  const flightStartQuat = useRef(new THREE.Quaternion());
+  const flightEndQuat = useRef(new THREE.Quaternion());
 
-  // Track pointer drag state
+  // Keep camera at origin and apply quaternion each frame
+  useEffect(() => {
+    camera.position.set(0, 0, 0);
+    camera.quaternion.copy(cameraQuat);
+  }, [camera]);
+
+  // Input handlers
   useEffect(() => {
     const canvas = document.querySelector('canvas');
     if (!canvas) return;
 
-    const onDown = () => {
-      isDragging.current = true;
-    };
-    const onUp = () => {
-      isDragging.current = false;
-    };
-
-    canvas.addEventListener('pointerdown', onDown);
-    window.addEventListener('pointerup', onUp);
-    return () => {
-      canvas.removeEventListener('pointerdown', onDown);
-      window.removeEventListener('pointerup', onUp);
-    };
-  }, []);
-
-  // Configure controls + wheel + keyboard — ALL in one useEffect
-  useEffect(() => {
-    const controls = controlsRef.current;
-    if (!controls) return () => {};
-    setCameraControlsRef(controls);
-
-    controls.minDistance = 0;
-    controls.maxDistance = Infinity;
-    controls.dollyToCursor = false;
-    controls.infinityDolly = false;
-
-    // Smooth damping
-    controls.smoothTime = 0.25;
-    controls.draggingSmoothTime = 0.08;
-    controls.truckSpeed = 4.0;
-    controls.azimuthRotateSpeed = 1.5;
-    controls.polarRotateSpeed = 1.5;
-
-    // DISABLE default scroll zoom — we override it with fly-through
-    controls.mouseButtons.wheel = ACTION_NONE;
-    controls.touches.three = ACTION_NONE;
-
-    // Restore camera to constellation position after returning from detail — free flight
-    const store = useAppStore.getState();
-    if (store.returnToConstellation) {
-      const center = constellationCentersMap.get(store.returnToConstellation);
-      if (center) {
-        const px = center[0] * 0.55;
-        const py = center[1] * 0.55;
-        const pz = center[2] * 0.55;
-        void controls.setLookAt(px, py, pz, center[0], center[1], center[2], false);
+    // --- Mouse drag: rotate camera ---
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button === 0) {
+        isPointerDown.current = true;
+        lastPointerX.current = e.clientX;
+        lastPointerY.current = e.clientY;
       }
-      cameraState.current = 'idle';
-      store.setReturnToConstellation(null);
-      store.setFocusedConstellation(null);
-    }
-
-    const canvas = document.querySelector('canvas');
-    if (!canvas) return () => setCameraControlsRef(null);
-
-    // Switch to viewing mode controls — zoom only, no orbit
-    const _enterViewingMode = (lookAt: THREE.Vector3) => {
-      controls.mouseButtons.wheel = ACTION_DOLLY; // scroll = zoom
-      controls.mouseButtons.left = ACTION_NONE; // disable orbit drag
-      controls.mouseButtons.right = ACTION_NONE; // disable pan
-      controls.touches.one = ACTION_NONE; // disable touch orbit
-      controls.touches.two = ACTION_DOLLY; // pinch = zoom
-      controls.minDistance = 50;
-      controls.maxDistance = 400;
-      void controls.setTarget(lookAt.x, lookAt.y, lookAt.z, false);
     };
 
-    // Switch back to free flight controls
-    const exitViewingMode = () => {
-      controls.mouseButtons.wheel = ACTION_NONE; // our custom fly-through
-      controls.mouseButtons.left = ACTION_ROTATE; // restore orbit
-      controls.mouseButtons.right = 2; // restore pan (TRUCK=2)
-      controls.touches.one = ACTION_ROTATE; // restore touch orbit
-      controls.touches.two = ACTION_DOLLY;
-      controls.minDistance = 0;
-      controls.maxDistance = Infinity;
+    const onPointerMove = (e: PointerEvent) => {
+      if (!isPointerDown.current) return;
+
+      const dx = e.clientX - lastPointerX.current;
+      const dy = e.clientY - lastPointerY.current;
+      lastPointerX.current = e.clientX;
+      lastPointerY.current = e.clientY;
+
+      // Rotate camera quaternion — yaw around world Y, pitch around local X
+      _euler.set(-dy * ROTATE_SPEED, -dx * ROTATE_SPEED, 0, 'YXZ');
+      const dq = new THREE.Quaternion().setFromEuler(_euler);
+      cameraQuat.multiply(dq);
+      cameraQuat.normalize();
     };
 
-    // --- Wheel: fly forward/backward (only in idle mode) ---
-    const handleWheel = (e: WheelEvent) => {
-      // In viewing mode, let CameraControls handle dolly natively
-      if (cameraState.current === 'viewing') return;
+    const onPointerUp = () => {
+      isPointerDown.current = false;
+    };
 
+    // --- Scroll: fly forward/backward ---
+    const onWheel = (e: WheelEvent) => {
       e.preventDefault();
 
-      camera.getWorldDirection(_forward);
-      controls.getPosition(_camPos);
-      controls.getTarget(_camTarget);
+      // Get forward direction from camera quaternion
+      _forward.set(0, 0, -1).applyQuaternion(cameraQuat);
 
-      // Normalize deltaY (Windows = ±100+, Mac = ±1-3) then scale
-      const raw = Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 150);
-      // Adaptive speed: slow near planets, fast in deep space
-      const distFromOrigin = _camPos.length();
+      // Adaptive speed: faster when far from origin
+      const distFromOrigin = worldOffset.length();
       const speedScale = Math.max(1, distFromOrigin * 0.02);
+      const raw = Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 150);
       const speed = raw * -0.15 * speedScale;
-      _camPos.addScaledVector(_forward, speed);
-      _camTarget.addScaledVector(_forward, speed);
 
-      // Use false (no transition) to avoid bounce from mid-transition reads
-      void controls.setLookAt(
-        _camPos.x,
-        _camPos.y,
-        _camPos.z,
-        _camTarget.x,
-        _camTarget.y,
-        _camTarget.z,
-        false,
-      );
+      // Move world offset (camera moves forward = worldOffset increases along forward)
+      worldOffset.addScaledVector(_forward, speed);
     };
 
-    // --- Keyboard: ESC ---
-    // If CameraController has something active to clear, it handles ESC
-    // and stops propagation so parent scene handlers don't fire.
-    // If already idle → propagation continues → parent can exit scene.
-    const handleKeyDown = (e: KeyboardEvent) => {
+    // --- Keyboard (use e.code for layout-independent physical keys) ---
+    const onKeyDown = (e: KeyboardEvent) => {
+      keysDown.current.add(e.code);
+
       if (e.key === 'Escape') {
         const store = useAppStore.getState();
         let handled = false;
@@ -194,57 +125,60 @@ export function CameraController() {
           handled = true;
         }
 
-        if (cameraState.current === 'viewing' || cameraState.current === 'flying') {
-          exitViewingMode();
+        if (cameraState.current === 'flying') {
+          cameraState.current = 'idle';
           handled = true;
         }
 
-        cameraState.current = 'idle';
-
-        // Stop propagation only if we handled something —
-        // allows parent scene ESC handlers to fire when camera is idle
         if (handled) {
           e.stopImmediatePropagation();
         }
       }
     };
 
-    canvas.addEventListener('wheel', handleWheel, { passive: false });
-    window.addEventListener('keydown', handleKeyDown);
+    const onKeyUp = (e: KeyboardEvent) => {
+      keysDown.current.delete(e.code);
+    };
+
+    canvas.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
 
     return () => {
-      canvas.removeEventListener('wheel', handleWheel);
-      window.removeEventListener('keydown', handleKeyDown);
-      setCameraControlsRef(null);
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('wheel', onWheel);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
     };
-  }, [camera]);
+  }, []);
 
-  useFrame((state, dt) => {
-    const controls = controlsRef.current;
-    if (!controls) return;
+  useFrame((_state, dt) => {
+    const { flyTarget, setFlyTarget, cameraTarget } = useAppStore.getState();
 
-    const { cameraTarget, flyTarget, setFlyTarget } = useAppStore.getState();
-
-    // --- S-curve flight animation ---
-    if (flyTarget && (cameraState.current === 'idle' || cameraState.current === 'viewing')) {
-      // Exit viewing mode if starting a new flight
-      if (cameraState.current === 'viewing') {
-        controls.mouseButtons.wheel = ACTION_NONE;
-        controls.mouseButtons.left = ACTION_ROTATE;
-        controls.mouseButtons.right = 2; // TRUCK
-        controls.touches.one = ACTION_ROTATE;
-        controls.minDistance = 0;
-        controls.maxDistance = Infinity;
-      }
-
-      const cam = state.camera;
+    // --- Fly-to animation ---
+    if (flyTarget && cameraState.current !== 'flying') {
+      // Start flight
       flightProgress.current = 0;
-      flightStartPos.current.copy(cam.position);
+      flightStartPos.current.copy(worldOffset);
       flightEndPos.current.copy(flyTarget.position);
-      flightLookAt.current = flyTarget.lookAt ?? null;
 
-      // Save current look-at so we can interpolate smoothly (no snap)
-      controls.getTarget(flightStartLookAt.current);
+      // Save current orientation
+      flightStartQuat.current.copy(cameraQuat);
+
+      // Compute end orientation (look at the target from end position)
+      if (flyTarget.lookAt) {
+        _lookDir.copy(flyTarget.lookAt).sub(flyTarget.position).normalize();
+      } else {
+        // Look toward origin from end position
+        _lookDir.copy(flyTarget.position).negate().normalize();
+      }
+      _tmpMat.lookAt(new THREE.Vector3(), _lookDir, new THREE.Vector3(0, 1, 0));
+      flightEndQuat.current.setFromRotationMatrix(_tmpMat);
 
       const distance = flightStartPos.current.distanceTo(flightEndPos.current);
       const raw = Math.log10(distance + 1) * 2.5;
@@ -258,101 +192,56 @@ export function CameraController() {
       const t = Math.min(flightProgress.current, 1);
       const eased = sCurve(t);
 
-      // Interpolate camera position
+      // Interpolate world offset (= camera virtual position)
       _flightStart.copy(flightStartPos.current);
       _flightEnd.copy(flightEndPos.current);
       _flightCurrent.lerpVectors(_flightStart, _flightEnd, eased);
+      worldOffset.copy(_flightCurrent);
 
-      // Interpolate look-at: smoothly turn from where we were looking → destination
-      const finalLook = flyTarget.lookAt ?? flyTarget.position;
-      _lookStart.copy(flightStartLookAt.current);
-      _lookEnd.copy(finalLook);
-      _lookCurrent.lerpVectors(_lookStart, _lookEnd, eased);
-
-      void controls.setLookAt(
-        _flightCurrent.x,
-        _flightCurrent.y,
-        _flightCurrent.z,
-        _lookCurrent.x,
-        _lookCurrent.y,
-        _lookCurrent.z,
-        false,
-      );
+      // Interpolate camera rotation (slerp) — only if NOT dragging
+      // User can look around freely during flight (like a passenger)
+      if (!isPointerDown.current) {
+        _lookStart.copy(flightStartQuat.current);
+        _lookEnd.copy(flightEndQuat.current);
+        cameraQuat.slerpQuaternions(_lookStart, _lookEnd, eased);
+      }
 
       if (t >= 1) {
-        if (flyTarget.constellationAbbr && flyTarget.lookAt) {
-          // Constellation landing → viewing mode (zoom only, no orbit)
-          _viewLookAt.copy(flyTarget.lookAt);
-          cameraState.current = 'viewing';
-
-          controls.mouseButtons.wheel = ACTION_DOLLY;
-          controls.mouseButtons.left = ACTION_NONE;
-          controls.mouseButtons.right = ACTION_NONE;
-          controls.touches.one = ACTION_NONE;
-          controls.touches.two = ACTION_DOLLY;
-          controls.minDistance = 50;
-          controls.maxDistance = 400;
-          void controls.setTarget(_viewLookAt.x, _viewLookAt.y, _viewLookAt.z, false);
-
+        if (flyTarget.constellationAbbr) {
           useAppStore.getState().setFocusedConstellation(flyTarget.constellationAbbr);
-          setFlyTarget(null);
-        } else {
-          // Star/other landing → idle (free flight resumes)
-          cameraState.current = 'idle';
-          setFlyTarget(null);
         }
+        setFlyTarget(null);
+        cameraState.current = 'idle';
       }
     }
 
-    // --- Viewing mode: nothing to do, CameraControls handles orbit+dolly ---
-
-    // --- Planet-following logic ---
-    if (cameraTarget) {
+    // --- Planet follow (orbit camera around planet) ---
+    if (cameraTarget && cameraState.current === 'idle') {
       const tp = cameraTarget.position;
-
-      if (cameraState.current === 'orbiting' && lastTarget.current.distanceTo(tp) > 3) {
-        cameraState.current = 'flying';
-      }
-
-      if (cameraState.current === 'idle' || cameraState.current === 'viewing') {
-        // Exit viewing mode for planet selection
-        if (cameraState.current === 'viewing') {
-          controls.mouseButtons.wheel = ACTION_NONE;
-          controls.mouseButtons.left = ACTION_ROTATE;
-          controls.mouseButtons.right = 2; // TRUCK
-          controls.touches.one = ACTION_ROTATE;
-          controls.minDistance = 0;
-          controls.maxDistance = Infinity;
-        }
-        cameraState.current = 'flying';
-      }
-
-      if (cameraState.current === 'flying' && !flyTarget) {
-        const offset = cameraTarget.radius * 4 + 2;
-        const px = tp.x + offset * 0.5;
-        const py = tp.y + offset * 0.4;
-        const pz = tp.z + offset * 0.7;
-
-        void controls.setLookAt(px, py, pz, tp.x, tp.y, tp.z, true);
-        cameraState.current = 'orbiting';
-      } else if (cameraState.current === 'orbiting') {
-        if (!isDragging.current) {
-          _delta.subVectors(tp, lastTarget.current);
-          if (_delta.lengthSq() > 0.0001) {
-            const cam = state.camera;
-            void controls.setTarget(tp.x, tp.y, tp.z, false);
-            const p = cam.position;
-            void controls.setPosition(p.x + _delta.x, p.y + _delta.y, p.z + _delta.z, false);
-          }
-        }
-      }
-
-      lastTarget.current.copy(tp);
-    } else if (cameraState.current === 'orbiting') {
-      // Planet deselected while orbiting — just go idle, stay where you are
-      cameraState.current = 'idle';
+      const offset = cameraTarget.radius * 4 + 2;
+      // Position camera near the planet
+      worldOffset.set(tp.x + offset * 0.5, tp.y + offset * 0.4, tp.z + offset * 0.7);
+      // Look at planet
+      _lookDir.copy(tp).sub(worldOffset).normalize();
+      _tmpMat.lookAt(new THREE.Vector3(), _lookDir, new THREE.Vector3(0, 1, 0));
+      cameraQuat.setFromRotationMatrix(_tmpMat);
     }
+
+    // --- Q/E roll ---
+    const keys = keysDown.current;
+    if (keys.has('KeyQ') || keys.has('KeyE')) {
+      const rollDir = keys.has('KeyQ') ? 1 : -1;
+      _forward.set(0, 0, -1).applyQuaternion(cameraQuat);
+      const rollQuat = new THREE.Quaternion().setFromAxisAngle(_forward, rollDir * ROLL_SPEED * dt);
+      cameraQuat.premultiply(rollQuat);
+      cameraQuat.normalize();
+    }
+
+    // --- Apply floating origin: camera always at (0,0,0) ---
+    camera.position.set(0, 0, 0);
+    camera.quaternion.copy(cameraQuat);
   });
 
-  return <CameraControls ref={controlsRef} camera={camera} makeDefault />;
+  // No rendered element — pure logic
+  return null;
 }

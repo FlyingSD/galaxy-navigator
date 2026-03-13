@@ -33,14 +33,21 @@ const BRIGHT_NAMES_BG: Record<number, string> = {
   3982: 'Регул',
 };
 
-// Build from real HYG data — positions match exactly what's rendered in Starfield
+// Skybox radius — matches Starfield and ConstellationLines
+const SKY_RADIUS = 4500;
+
+// Build from real HYG data — projected onto celestial sphere
 export const BRIGHT_STARS: BrightStar[] = stars
   .filter((s) => s.hr > 0 && BRIGHT_NAMES_BG[s.hr])
-  .map((s) => ({
-    name: s.name ?? `HR${s.hr}`,
-    nameBg: BRIGHT_NAMES_BG[s.hr],
-    position: [s.x, s.y, s.z] as [number, number, number],
-    magnitude: s.mag,
-    hr: s.hr,
-  }))
+  .map((s) => {
+    const dist = Math.sqrt(s.x * s.x + s.y * s.y + s.z * s.z);
+    const scale = dist > 0.001 ? SKY_RADIUS / dist : 0;
+    return {
+      name: s.name ?? `HR${s.hr}`,
+      nameBg: BRIGHT_NAMES_BG[s.hr],
+      position: [s.x * scale, s.y * scale, s.z * scale] as [number, number, number],
+      magnitude: s.mag,
+      hr: s.hr,
+    };
+  })
   .sort((a, b) => a.magnitude - b.magnitude);

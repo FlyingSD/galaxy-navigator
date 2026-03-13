@@ -44,7 +44,7 @@ const CONSTELLATION_NAMES_BG: Record<string, string> = {
 export const VISIBLE_CONSTELLATIONS = new Set(Object.keys(CONSTELLATION_NAMES_BG));
 
 // Sphere radius for label centers (matches ConstellationLines)
-const LINE_RADIUS = 800;
+const LINE_RADIUS = 4500;
 
 // Build HR → position projected onto sphere (labels sit on the constellation sphere)
 const hrToPos = new Map<number, { x: number; y: number; z: number }>();

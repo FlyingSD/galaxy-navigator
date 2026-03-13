@@ -6,8 +6,15 @@ import { useAppStore } from '../stores/useAppStore';
 import { type StarSystemStar, type Exoplanet } from '../data/starSystems';
 import { getAllSystemsCached, type UnifiedSystem } from '../data/exoplanetLoader';
 import { bvToRgb } from '../lib/starColors';
+import { getPlanetVisualProfile, type PlanetVisualProfile } from '../lib/planetClassifier';
 import { CameraController } from './CameraController';
-import { cameraControlsRef } from '../core/cameraRef';
+import { worldOffset, cameraQuat } from '../core/floatingOrigin';
+
+// GLSL shaders (CosmosJourneyer, AGPLv3, adapted for Three.js)
+import gasPlanetVert from '../shaders/gasPlanet.vert.glsl';
+import gasPlanetFrag from '../shaders/gasPlanet.frag.glsl';
+import rockyPlanetVert from '../shaders/rockyPlanet.vert.glsl';
+import rockyPlanetFrag from '../shaders/rockyPlanet.frag.glsl';
 
 // Module-level scratch vector — reused in useFrame for world position
 const _worldPos = new THREE.Vector3();
@@ -20,20 +27,6 @@ let _selectedExoplanet: string | null = null;
 const CLOSE_COMPANION_DIST = 80; // A/B pairs
 const FAR_COMPANION_DIST = 200; // Proxima etc.
 
-// Exoplanet colors by type
-const PLANET_COLORS: Record<string, number> = {
-  habitable: 0x2e6b9e, // Earth-like blue-green
-  gasGiant: 0xc88b3a, // Jupiter-like orange
-  rocky: 0x8c8c8c, // Mercury-like gray
-  iceGiant: 0x72b5c4, // Neptune-like blue
-};
-
-function getPlanetColor(planet: Exoplanet): number {
-  if (planet.habitable) return PLANET_COLORS.habitable;
-  if (planet.mass > 10) return PLANET_COLORS.iceGiant;
-  if (planet.mass > 5) return PLANET_COLORS.gasGiant;
-  return PLANET_COLORS.rocky;
-}
 
 // Orbit visual distance: log scale so inner planets are spaced out
 function visualOrbitRadius(auRadius: number): number {
@@ -212,10 +205,13 @@ export function StarDetail({ systemId }: { systemId: string }) {
   }, [hostLayout]);
 
   useEffect(() => {
-    if (cameraControlsRef) {
-      const dist = maxOrbit * 1.4 + 10;
-      void cameraControlsRef.setLookAt(0, dist * 0.3, dist, 0, 0, 0, false);
-    }
+    const dist = maxOrbit * 1.4 + 10;
+    // Position camera to view the star system via floating origin
+    worldOffset.set(0, dist * 0.3, dist);
+    // Look toward origin (where the star system is)
+    const dir = worldOffset.clone().negate().normalize();
+    const lookMat = new THREE.Matrix4().lookAt(new THREE.Vector3(), dir, new THREE.Vector3(0, 1, 0));
+    cameraQuat.setFromRotationMatrix(lookMat);
   }, [systemId, maxOrbit]);
 
   // ESC = exit star system (only fires when CameraController didn't consume it)
@@ -516,6 +512,141 @@ function CompanionStarMesh({
   );
 }
 
+// === GAS PLANET SPHERE — procedural cloud bands via ShaderMaterial ===
+function GasPlanetSphere({
+  size,
+  profile,
+  meshRef,
+  inclination,
+}: {
+  size: number;
+  profile: PlanetVisualProfile;
+  meshRef: React.RefObject<THREE.Mesh>;
+  inclination: number;
+}) {
+  const palette = profile.gasPalette!;
+  const seed = useMemo(() => {
+    // Deterministic seed from palette colors
+    return palette.color1[0] * 1000 + palette.color2[1] * 100 + palette.color3[2] * 10;
+  }, [palette]);
+
+  const uniforms = useMemo(
+    () => ({
+      u_starPosition: { value: new THREE.Vector3(0, 0, 0) },
+      u_starColor: { value: new THREE.Vector3(1, 0.95, 0.9) },
+      u_color1: { value: new THREE.Vector3(...palette.color1) },
+      u_color2: { value: new THREE.Vector3(...palette.color2) },
+      u_color3: { value: new THREE.Vector3(...palette.color3) },
+      u_colorSharpness: { value: palette.sharpness },
+      u_time: { value: 0 },
+      u_seed: { value: seed },
+    }),
+    [palette, seed],
+  );
+
+  useFrame(({ clock }) => {
+    uniforms.u_time.value = clock.getElapsedTime();
+  });
+
+  return (
+    <mesh ref={meshRef} rotation={[inclination, 0, 0]}>
+      <sphereGeometry args={[size, 32, 32]} />
+      <shaderMaterial
+        vertexShader={gasPlanetVert}
+        fragmentShader={gasPlanetFrag}
+        uniforms={uniforms}
+      />
+    </mesh>
+  );
+}
+
+// Planet type enum matching GLSL uniform
+const ROCKY_TYPE_MAP: Record<string, number> = {
+  rocky: 0,
+  earthlike: 1,
+  lava: 2,
+  icy: 3,
+  desert: 4,
+};
+
+// Default color palettes per rocky planet type
+const ROCKY_PALETTES: Record<string, { c1: [number, number, number]; c2: [number, number, number]; polar: [number, number, number] }> = {
+  rocky: { c1: [0.35, 0.30, 0.25], c2: [0.55, 0.50, 0.45], polar: [0.7, 0.7, 0.7] },
+  earthlike: { c1: [0.15, 0.35, 0.12], c2: [0.45, 0.55, 0.25], polar: [0.9, 0.95, 1.0] },
+  lava: { c1: [0.12, 0.08, 0.06], c2: [0.8, 0.2, 0.05], polar: [0.3, 0.15, 0.1] },
+  icy: { c1: [0.7, 0.8, 0.9], c2: [0.5, 0.6, 0.8], polar: [0.95, 0.97, 1.0] },
+  desert: { c1: [0.7, 0.55, 0.3], c2: [0.85, 0.65, 0.35], polar: [0.6, 0.5, 0.35] },
+};
+
+// === ROCKY PLANET SPHERE — procedural noise-based surface ===
+function RockyPlanetSphere({
+  size,
+  profile,
+  meshRef,
+  inclination,
+}: {
+  size: number;
+  profile: PlanetVisualProfile;
+  meshRef: React.RefObject<THREE.Mesh>;
+  inclination: number;
+}) {
+  const palette = ROCKY_PALETTES[profile.type] ?? ROCKY_PALETTES.rocky;
+  const planetTypeId = ROCKY_TYPE_MAP[profile.type] ?? 0;
+
+  // Deterministic seed from tint values
+  const seed = useMemo(
+    () => profile.tint[0] * 1000 + profile.tint[1] * 100 + profile.tint[2] * 10 + profile.uvOffset * 500,
+    [profile.tint, profile.uvOffset],
+  );
+
+  const uniforms = useMemo(
+    () => ({
+      u_starPosition: { value: new THREE.Vector3(0, 0, 0) },
+      u_starColor: { value: new THREE.Vector3(1, 0.95, 0.9) },
+      u_seed: { value: seed },
+      u_planetType: { value: planetTypeId },
+      u_baseColor1: { value: new THREE.Vector3(palette.c1[0] * profile.tint[0], palette.c1[1] * profile.tint[1], palette.c1[2] * profile.tint[2]) },
+      u_baseColor2: { value: new THREE.Vector3(palette.c2[0] * profile.tint[0], palette.c2[1] * profile.tint[1], palette.c2[2] * profile.tint[2]) },
+      u_polarColor: { value: new THREE.Vector3(...palette.polar) },
+    }),
+    [seed, planetTypeId, palette, profile.tint],
+  );
+
+  return (
+    <mesh ref={meshRef} rotation={[inclination, 0, 0]}>
+      <sphereGeometry args={[size, 32, 32]} />
+      <shaderMaterial
+        vertexShader={rockyPlanetVert}
+        fragmentShader={rockyPlanetFrag}
+        uniforms={uniforms}
+      />
+    </mesh>
+  );
+}
+
+// === ATMOSPHERE GLOW — simple rim effect ===
+function AtmosphereGlow({
+  size,
+  color,
+}: {
+  size: number;
+  color: [number, number, number];
+}) {
+  const glowColor = useMemo(() => new THREE.Color(color[0], color[1], color[2]), [color]);
+  return (
+    <mesh>
+      <sphereGeometry args={[size * 1.08, 24, 24]} />
+      <meshBasicMaterial
+        color={glowColor}
+        transparent
+        opacity={0.12}
+        side={THREE.BackSide}
+        depthWrite={false}
+      />
+    </mesh>
+  );
+}
+
 // === EXOPLANET — orbiting, lit, interactive (like Planet.tsx) ===
 function ExoplanetMesh({
   planet,
@@ -534,7 +665,9 @@ function ExoplanetMesh({
 
   const size = visualSize;
   const orbitRadius = visualOrbit;
-  const color = getPlanetColor(planet);
+
+  // Visual profile: determines texture/shader/tint per planet
+  const profile = useMemo(() => getPlanetVisualProfile(planet), [planet]);
 
   // Amplified orbital inclination for visual effect.
   // Transit systems have all inclinations ~89-90° (nearly identical, all same sign).
@@ -666,11 +799,27 @@ function ExoplanetMesh({
           <meshBasicMaterial visible={false} />
         </mesh>
 
-        {/* Visible planet — BasicMaterial: always visible regardless of lighting angle */}
-        <mesh ref={meshRef} rotation={[inclination, 0, 0]}>
-          <sphereGeometry args={[size, 24, 24]} />
-          <meshBasicMaterial color={color} />
-        </mesh>
+        {/* Visible planet — textured or procedural based on visual profile */}
+        {profile.gasPalette ? (
+          <GasPlanetSphere
+            size={size}
+            profile={profile}
+            meshRef={meshRef}
+            inclination={inclination}
+          />
+        ) : (
+          <RockyPlanetSphere
+            size={size}
+            profile={profile}
+            meshRef={meshRef}
+            inclination={inclination}
+          />
+        )}
+
+        {/* Atmosphere glow for planets with atmosphere */}
+        {profile.hasAtmosphere && (
+          <AtmosphereGlow size={size} color={profile.atmosphereColor} />
+        )}
 
         {/* Always-visible label */}
         <Billboard follow>

@@ -1,28 +1,28 @@
-import { useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useEffect } from 'react';
+import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { useDispose } from '../hooks/useDispose';
+import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
 
-const _cameraPos = new THREE.Vector3();
+const loader = new EXRLoader();
 
 export function MilkyWayBackground() {
-  const meshRef = useRef<THREE.Mesh>(null);
+  const scene = useThree((s) => s.scene);
 
-  const geometry = useMemo(() => new THREE.BoxGeometry(5500, 5500, 5500), []);
-  const material = useMemo(
-    () => new THREE.MeshBasicMaterial({ color: 0x050510, side: THREE.BackSide }),
-    [],
-  );
+  useEffect(() => {
+    loader.load('/textures/cosmos/milkyway_2020_4k.exr', (texture) => {
+      texture.mapping = THREE.EquirectangularReflectionMapping;
+      texture.minFilter = THREE.LinearFilter;
+      texture.generateMipmaps = false;
+      scene.background = texture;
+    });
 
-  useDispose(geometry);
-  useDispose(material);
+    return () => {
+      if (scene.background && scene.background instanceof THREE.Texture) {
+        scene.background.dispose();
+      }
+      scene.background = null;
+    };
+  }, [scene]);
 
-  useFrame(({ camera }) => {
-    if (meshRef.current) {
-      _cameraPos.copy(camera.position);
-      meshRef.current.position.copy(_cameraPos);
-    }
-  });
-
-  return <mesh ref={meshRef} geometry={geometry} material={material} renderOrder={-2} />;
+  return null;
 }
