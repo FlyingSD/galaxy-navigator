@@ -329,6 +329,10 @@ export function CameraController() {
             debugLog(`swap → star-detail ${flyTarget.systemId}`);
             store.swapToStarSystem(flyTarget.systemId);
             cameraState.current = 'idle';
+            // Sync camera NOW — swapToStarSystem changed worldOffset/cameraQuat
+            // Without this, camera renders 1 frame with old orientation + new world position
+            camera.position.set(0, 0, 0);
+            camera.quaternion.copy(cameraQuat);
             return;
           }
         }
