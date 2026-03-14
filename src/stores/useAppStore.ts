@@ -30,6 +30,8 @@ interface AppState {
 
   // Scene system
   activeScene: CanvasScene;
+  pendingScene: CanvasScene | null; // pre-mounted off-screen for shader compilation
+  pendingSceneReady: boolean; // compileAsync finished
 
   toggleOctree: () => void;
   selectPlanet: (planet: PlanetData | null) => void;
@@ -43,7 +45,9 @@ interface AppState {
   setSceneFading: (fading: boolean) => void;
   setWebGLLost: (lost: boolean) => void;
 
-  // Scene swap actions
+  // Scene swap: two-phase (pre-mount → compile → commit)
+  setPendingScene: (scene: CanvasScene | null) => void;
+  setPendingSceneReady: () => void;
   swapToStarSystem: (systemId: string) => void;
   swapToGalaxy: () => void;
 }
@@ -64,6 +68,8 @@ export const useAppStore = create<AppState>((set) => ({
   webglLost: false,
 
   activeScene: { type: 'galaxy' } as CanvasScene,
+  pendingScene: null,
+  pendingSceneReady: false,
 
   selectPlanet: (planet) => {
     set({ selectedPlanet: planet });
@@ -115,7 +121,16 @@ export const useAppStore = create<AppState>((set) => ({
     set({ webglLost: lost });
   },
 
-  // --- Scene swap actions (single canvas — just swap content) ---
+  // --- Pre-mount phase: mount scene off-screen for shader compilation ---
+  setPendingScene: (scene) => {
+    set({ pendingScene: scene, pendingSceneReady: false });
+  },
+
+  setPendingSceneReady: () => {
+    set({ pendingSceneReady: true });
+  },
+
+  // --- Commit phase: activate the pre-compiled scene ---
   swapToStarSystem: (systemId) => {
     // Save galaxy camera for return (if not already saved by CameraController)
     const state = useAppStore.getState();
@@ -132,7 +147,6 @@ export const useAppStore = create<AppState>((set) => ({
     const nearDist = 60; // end at comfortable viewing distance
 
     if (hasMeaningfulDir) {
-      // Camera starts far, along inverse flight direction
       worldOffset.copy(dir).negate().multiplyScalar(farDist);
       worldOffset.y += farDist * 0.15;
     } else {
@@ -159,7 +173,8 @@ export const useAppStore = create<AppState>((set) => ({
 
     set({
       activeScene: { type: 'star-detail', systemId },
-      // New fly-to: approach from far → near (the "arrival" phase)
+      pendingScene: null,
+      pendingSceneReady: false,
       flyTarget: {
         position: nearPos,
         label: '',
@@ -177,6 +192,8 @@ export const useAppStore = create<AppState>((set) => ({
     restoreGalaxyCamera();
     set({
       activeScene: { type: 'galaxy' },
+      pendingScene: null,
+      pendingSceneReady: false,
       selectedPlanet: null,
       cameraTarget: null,
       viewingStar: null,
