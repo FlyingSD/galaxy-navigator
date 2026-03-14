@@ -1,123 +1,246 @@
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { cameraQuat, flightState } from '../core/floatingOrigin';
+import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
+import { flightState, flightQuat } from '../core/floatingOrigin';
+import { stars, STAR_COUNT } from '../core/starPositions';
+import { bvToRgb } from '../lib/starColors';
 
-const PARTICLE_COUNT = 800;
-const CYLINDER_RADIUS = 25;
-const CYLINDER_LENGTH = 200;
+// Fewer lines → visible gaps, you can see through the tunnel
+const HYG_COUNT = Math.min(STAR_COUNT, 1500);
+const FILLER_COUNT = 800;
+const TOTAL = HYG_COUNT + FILLER_COUNT;
 
-// Pre-compute initial random positions (module-level, no allocations in render)
-const _initPositions = new Float32Array(PARTICLE_COUNT * 3);
-const _velocities = new Float32Array(PARTICLE_COUNT);
-for (let i = 0; i < PARTICLE_COUNT; i++) {
-  const angle = Math.random() * Math.PI * 2;
-  const r = Math.sqrt(Math.random()) * CYLINDER_RADIUS;
-  _initPositions[i * 3] = Math.cos(angle) * r;
-  _initPositions[i * 3 + 1] = Math.sin(angle) * r;
-  _initPositions[i * 3 + 2] = -(Math.random() * CYLINDER_LENGTH);
-  _velocities[i] = 0.5 + Math.random() * 1.5;
+const CYLINDER_RADIUS = 60; // wider → bigger hole in center
+const MIN_RADIUS = 8; // inner gap → visible tunnel hole
+const CYLINDER_AHEAD = 500; // how far ahead particles spawn
+const CYLINDER_BEHIND = 300; // how far behind (visible when looking back)
+const CYLINDER_TOTAL = CYLINDER_AHEAD + CYLINDER_BEHIND;
+
+// Slower ramp: gentle start, full tunnel only after ~12s
+const BASE_SPEED = 20;
+const MAX_SPEED = 1000;
+
+// --- Pre-compute per-particle data (module level, zero allocs in render) ---
+const _speeds = new Float32Array(TOTAL);
+const _angles = new Float32Array(TOTAL);
+const _radii = new Float32Array(TOTAL);
+const _zPositions = new Float32Array(TOTAL);
+const _zPrev = new Float32Array(TOTAL); // previous Z for line start
+const _starColors = new Float32Array(TOTAL * 3);
+const _starSizes = new Float32Array(TOTAL); // magnitude-based brightness
+const _isHyg = new Uint8Array(TOTAL);
+
+// Sample HYG stars: evenly spaced from catalog
+const step = Math.max(1, Math.floor(STAR_COUNT / HYG_COUNT));
+for (let i = 0; i < HYG_COUNT; i++) {
+  const star = stars[Math.min(i * step, STAR_COUNT - 1)];
+
+  _angles[i] = Math.random() * Math.PI * 2;
+  _radii[i] = MIN_RADIUS + Math.sqrt(Math.random()) * (CYLINDER_RADIUS - MIN_RADIUS);
+  _zPositions[i] = -CYLINDER_AHEAD + Math.random() * CYLINDER_TOTAL;
+  _zPrev[i] = _zPositions[i];
+  _speeds[i] = 0.3 + Math.random() * 1.7;
+  _isHyg[i] = 1;
+
+  const [r, g, b] = bvToRgb(star.bv);
+  _starColors[i * 3] = r;
+  _starColors[i * 3 + 1] = g;
+  _starColors[i * 3 + 2] = b;
+
+  _starSizes[i] = Math.max(0.3, 1.2 - star.mag * 0.1);
 }
 
-// Module-level geometry + material (shared across mounts, disposed manually)
-const _positions = new Float32Array(PARTICLE_COUNT * 3);
-_positions.set(_initPositions);
+// Filler particles: dimmer, random B-V colors
+for (let i = HYG_COUNT; i < TOTAL; i++) {
+  _angles[i] = Math.random() * Math.PI * 2;
+  _radii[i] = MIN_RADIUS + Math.sqrt(Math.random()) * (CYLINDER_RADIUS - MIN_RADIUS);
+  _zPositions[i] = -CYLINDER_AHEAD + Math.random() * CYLINDER_TOTAL;
+  _zPrev[i] = _zPositions[i];
+  _speeds[i] = 0.3 + Math.random() * 1.7;
+  _isHyg[i] = 0;
 
-const _geometry = new THREE.BufferGeometry();
-_geometry.setAttribute('position', new THREE.BufferAttribute(_positions, 3));
+  const rnd = Math.random();
+  let bv: number;
+  if (rnd < 0.1) bv = -0.1 + Math.random() * 0.4;
+  else if (rnd < 0.3) bv = 0.3 + Math.random() * 0.4;
+  else if (rnd < 0.6) bv = 0.7 + Math.random() * 0.4;
+  else bv = 1.1 + Math.random() * 0.5;
 
-const _material = new THREE.PointsMaterial({
-  color: 0xaabbff,
-  size: 1.5,
+  const [r, g, b] = bvToRgb(bv);
+  _starColors[i * 3] = r;
+  _starColors[i * 3 + 1] = g;
+  _starColors[i * 3 + 2] = b;
+
+  _starSizes[i] = 0.15 + Math.random() * 0.4;
+}
+
+// --- Geometry: LineSegments (2 vertices per line = prev→current) ---
+// Interleaved layout: [startX, startY, startZ, endX, endY, endZ, ...]
+const _initPositions = new Float32Array(TOTAL * 6);
+const _initColors = new Float32Array(TOTAL * 6);
+
+const _geo = new LineSegmentsGeometry();
+_geo.setPositions(_initPositions);
+_geo.setColors(_initColors);
+
+// Direct access to internal interleaved buffers (avoid new allocs per frame)
+const _posBuffer = (_geo.getAttribute('instanceStart') as THREE.InterleavedBufferAttribute).data;
+const _posArr = _posBuffer.array as Float32Array;
+
+const _colBuffer = (_geo.getAttribute('instanceColorStart') as THREE.InterleavedBufferAttribute)
+  .data;
+const _colArr = _colBuffer.array as Float32Array;
+
+// Material: fat lines with additive blending and per-vertex colors
+const _mat = new LineMaterial({
+  vertexColors: true,
   transparent: true,
-  opacity: 0,
-  depthWrite: false,
+  linewidth: 2,
   blending: THREE.AdditiveBlending,
-  sizeAttenuation: true,
+  depthWrite: false,
 });
+_mat.toneMapped = false;
 
 /**
- * Warp speed particles — fake streaks around the camera during fly-to travel.
- * Uses THREE.Points with additive blending for a hyperspace effect.
+ * Warp speed lines — 3D perspective tunnel effect.
  *
- * Intensity is driven by CameraController via flightState.intensity (0→1→0):
- * - Alignment phase: 0 (no particles)
- * - Flight ramp-up (0-30%): 0→1
- * - Flight cruise (30-80%): 1
- * - Flight ramp-down (80-100%): 1→0
+ * Like the HTML canvas demo: each particle has a 3D position moving toward camera.
+ * Line = prev position → current position. Perspective projection makes the tunnel.
+ *
+ * Progressive buildup over ~8 seconds:
+ * - 0-3s: round dots (short lines, low speed)
+ * - 3-6s: growing streaks (medium lines, accelerating)
+ * - 6-8s+: full hyperspace tunnel (long lines from center, max speed)
+ *
+ * HYG star colors for realism, fillers for density at peak.
  */
 export function WarpParticles() {
-  const pointsRef = useRef<THREE.Points>(null!);
+  const lineRef = useRef<THREE.Object3D>(null!);
+  const lineObj = useMemo(() => new LineSegments2(_geo, _mat), []);
   const smoothIntensity = useRef(0);
+  const warpTime = useRef(0);
 
-  // Reset positions on mount (fresh start per canvas)
   useEffect(() => {
-    _positions.set(_initPositions);
-    _material.opacity = 0;
     smoothIntensity.current = 0;
-    const attr = _geometry.getAttribute('position');
-    if (attr) attr.needsUpdate = true;
+    warpTime.current = 0;
+    for (let i = 0; i < TOTAL; i++) {
+      _zPositions[i] = -CYLINDER_AHEAD + Math.random() * CYLINDER_TOTAL;
+      _zPrev[i] = _zPositions[i];
+    }
   }, []);
 
-  useFrame((_state, dt) => {
-    const points = pointsRef.current;
-    if (!points) return;
+  useFrame((state, dt) => {
+    const line = lineRef.current;
+    if (!line) return;
+
+    // Update resolution for LineMaterial screen-space width
+    _mat.resolution.set(state.size.width, state.size.height);
 
     const target = flightState.intensity;
 
-    // Smooth the intensity to avoid popping
-    const speed = target > smoothIntensity.current ? 4 : 6; // faster fade-out
-    smoothIntensity.current += (target - smoothIntensity.current) * Math.min(1, speed * dt);
-
-    // Snap to zero when very small
-    if (smoothIntensity.current < 0.01) {
-      smoothIntensity.current = 0;
-    }
+    // Intensity: fast ramp (controls visibility/activation)
+    const rate = target > smoothIntensity.current ? 3 : 5;
+    smoothIntensity.current += (target - smoothIntensity.current) * Math.min(1, rate * dt);
+    if (smoothIntensity.current < 0.01) smoothIntensity.current = 0;
 
     const intensity = smoothIntensity.current;
 
-    // Skip if invisible
     if (intensity <= 0) {
-      _material.opacity = 0;
+      line.visible = false;
+      warpTime.current = 0;
       return;
     }
+    line.visible = true;
 
-    _material.opacity = intensity * 0.6;
-    _material.size = 1.0 + intensity * 1.5; // particles grow with speed
+    // Progressive warp time: accumulates while flying, resets on stop
+    if (intensity > 0.3) {
+      warpTime.current += dt;
+    }
+    // 0→1 over ~12 seconds = the stretch factor
+    const stretchFactor = Math.min(1, warpTime.current / 12.0);
 
-    // Orient particles along camera forward direction
-    points.quaternion.copy(cameraQuat);
+    // Movement speed: BASE at start (dots), MAX at peak (long lines)
+    const moveSpeed = BASE_SPEED + stretchFactor * (MAX_SPEED - BASE_SPEED);
 
-    // Animate particles: move backward along Z (camera-local)
-    // Speed scales with intensity — slow streaks at edges, fast at peak
-    const moveSpeed = intensity * 150;
+    // Line width: subtle, not too thick
+    _mat.linewidth = 1.0 + stretchFactor * 1.5;
 
-    // Only animate a fraction of particles at low intensity (fewer streaks)
-    const activeCount = Math.floor(PARTICLE_COUNT * Math.max(0.05, intensity));
+    // Orient cylinder along flight direction (fixed, not camera)
+    line.quaternion.copy(flightQuat);
 
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
+    // Activate particles progressively
+    const hygActive = Math.floor(HYG_COUNT * Math.max(0.1, intensity));
+    const fillerActive = Math.floor(FILLER_COUNT * Math.max(0, (intensity - 0.4) / 0.6));
+
+    for (let i = 0; i < TOTAL; i++) {
+      const i6 = i * 6;
       const i3 = i * 3;
+      const isActive = i < HYG_COUNT ? i < hygActive : i - HYG_COUNT < fillerActive;
 
-      if (i < activeCount) {
-        _positions[i3 + 2] += _velocities[i] * moveSpeed * dt;
+      if (isActive) {
+        // Save previous position, then advance
+        _zPrev[i] = _zPositions[i];
+        _zPositions[i] += _speeds[i] * moveSpeed * dt;
 
-        // Respawn ahead if particle went behind camera
-        if (_positions[i3 + 2] > 30) {
-          const angle = Math.random() * Math.PI * 2;
-          const r = Math.sqrt(Math.random()) * CYLINDER_RADIUS;
-          _positions[i3] = Math.cos(angle) * r;
-          _positions[i3 + 1] = Math.sin(angle) * r;
-          _positions[i3 + 2] = -(Math.random() * CYLINDER_LENGTH);
+        // Past the back end → respawn at the front
+        if (_zPositions[i] > CYLINDER_BEHIND) {
+          _zPositions[i] = -CYLINDER_AHEAD;
+          _zPrev[i] = _zPositions[i];
+          _angles[i] = Math.random() * Math.PI * 2;
+          _radii[i] = MIN_RADIUS + Math.sqrt(Math.random()) * (CYLINDER_RADIUS - MIN_RADIUS);
         }
+
+        const x = Math.cos(_angles[i]) * _radii[i];
+        const y = Math.sin(_angles[i]) * _radii[i];
+
+        // Line segment: previous position → current position
+        _posArr[i6] = x;
+        _posArr[i6 + 1] = y;
+        _posArr[i6 + 2] = _zPrev[i];
+        _posArr[i6 + 3] = x;
+        _posArr[i6 + 4] = y;
+        _posArr[i6 + 5] = _zPositions[i];
+
+        // Brightness: fade at both ends of the tunnel
+        const z = _zPositions[i];
+        const zNorm = z < 0 ? Math.abs(z) / CYLINDER_AHEAD : z / CYLINDER_BEHIND;
+        const distFade = 1 - zNorm * zNorm;
+        const hygBoost = _isHyg[i] ? 1.0 : 0.5;
+        const brightness = intensity * distFade * _starSizes[i] * hygBoost;
+
+        // Per-vertex color (same for start and end)
+        const r = _starColors[i3] * brightness;
+        const g = _starColors[i3 + 1] * brightness;
+        const b = _starColors[i3 + 2] * brightness;
+        _colArr[i6] = r;
+        _colArr[i6 + 1] = g;
+        _colArr[i6 + 2] = b;
+        _colArr[i6 + 3] = r;
+        _colArr[i6 + 4] = g;
+        _colArr[i6 + 5] = b;
       } else {
-        // Inactive particles: push far away (invisible)
-        _positions[i3 + 2] = -CYLINDER_LENGTH * 2;
+        // Inactive: zero-length line far away
+        _posArr[i6] = 0;
+        _posArr[i6 + 1] = 0;
+        _posArr[i6 + 2] = -CYLINDER_AHEAD * 3;
+        _posArr[i6 + 3] = 0;
+        _posArr[i6 + 4] = 0;
+        _posArr[i6 + 5] = -CYLINDER_AHEAD * 3;
+        _colArr[i6] = 0;
+        _colArr[i6 + 1] = 0;
+        _colArr[i6 + 2] = 0;
+        _colArr[i6 + 3] = 0;
+        _colArr[i6 + 4] = 0;
+        _colArr[i6 + 5] = 0;
       }
     }
 
-    const attr = _geometry.getAttribute('position');
-    if (attr) attr.needsUpdate = true;
+    _posBuffer.needsUpdate = true;
+    _colBuffer.needsUpdate = true;
   });
 
-  return <points ref={pointsRef} geometry={_geometry} material={_material} />;
+  return <primitive ref={lineRef} object={lineObj} frustumCulled={false} />;
 }

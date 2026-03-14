@@ -10,8 +10,10 @@ import {
   isGalaxyCameraSaved,
   dragState,
   flightState,
+  flightQuat,
 } from '../core/floatingOrigin';
 import { sCurve } from '../core/sCurve';
+import { debugLog } from '../core/debugLog';
 import type { CameraState } from '../core/types';
 
 // Scratch vectors — zero allocations in useFrame
@@ -218,21 +220,27 @@ export function CameraController() {
       flightEndQuat.current.setFromRotationMatrix(_tmpMat);
 
       const distance = flightStartPos.current.distanceTo(flightEndPos.current);
-      const raw = Math.log10(distance + 1) * 2.5;
-      flightDuration.current = Math.max(1.0, Math.min(8.0, raw));
+      // Longer flights for immersive warp: 4s (close) → 18s (far galaxy hops)
+      const raw = Math.log10(distance + 1) * 4.5;
+      flightDuration.current = Math.max(4.0, Math.min(18.0, raw));
 
       // Approach flights skip alignment+pause — straight to flying with deceleration
+      const label = flyTarget.label ?? flyTarget.systemId ?? 'target';
       if (flyTarget.isApproach) {
         flightState.intensity = 1; // start at full warp, will ramp down
+        flightQuat.copy(cameraQuat); // tunnel aligned to current camera direction
         cameraState.current = 'flying';
+        debugLog(`approach → ${label} (${flightDuration.current.toFixed(1)}s)`);
       } else {
         // Normal flight: first align camera toward target
         _lookDir.copy(flyTarget.position).sub(worldOffset).normalize();
         _tmpMat.lookAt(new THREE.Vector3(), _lookDir, new THREE.Vector3(0, 1, 0));
         alignStartQuat.current.copy(cameraQuat);
         alignEndQuat.current.setFromRotationMatrix(_tmpMat);
+        flightQuat.setFromRotationMatrix(_tmpMat); // tunnel aligned to flight direction
         alignProgress.current = 0;
         cameraState.current = 'aligning';
+        debugLog(`aligning → ${label} (${flightDuration.current.toFixed(1)}s)`);
       }
     }
 
@@ -254,6 +262,7 @@ export function CameraController() {
         flightStartQuat.current.copy(cameraQuat);
         pauseProgress.current = 0;
         cameraState.current = 'pausing';
+        debugLog('pausing (0.6s)');
       }
     }
 
@@ -262,6 +271,7 @@ export function CameraController() {
       pauseProgress.current += dt / ALIGN_DURATION;
       if (pauseProgress.current >= 1) {
         cameraState.current = 'flying';
+        debugLog('flying (warp)');
       }
     }
 
@@ -306,6 +316,7 @@ export function CameraController() {
         useAppStore.getState().viewingStar !== flyTarget.systemId
       ) {
         lastFlightDirection.copy(flyTarget.position).sub(flightStartPos.current).normalize();
+        debugLog(`swap → star-detail ${flyTarget.systemId}`);
         useAppStore.getState().swapToStarSystem(flyTarget.systemId);
         cameraState.current = 'idle';
         flightState.intensity = 0;
@@ -316,6 +327,7 @@ export function CameraController() {
         if (flyTarget.constellationAbbr) {
           useAppStore.getState().setFocusedConstellation(flyTarget.constellationAbbr);
         }
+        debugLog('arrived (idle)');
         setFlyTarget(null);
         cameraState.current = 'idle';
         flightState.intensity = 0;

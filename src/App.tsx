@@ -2,7 +2,7 @@ import { useEffect, useCallback } from 'react';
 import { SolarSystem } from './components/SolarSystem';
 import { InfoPanel } from './components/InfoPanel';
 import { POIPanel } from './components/POIPanel';
-import { Telemetry } from './components/Telemetry';
+import { DebugOverlay } from './components/DebugOverlay';
 import { WebGLErrorBoundary } from './components/WebGLErrorBoundary';
 import { useAppStore } from './stores/useAppStore';
 import './App.css';
@@ -174,7 +174,7 @@ function App() {
         </div>
       )}
 
-      <Telemetry />
+      <DebugOverlay />
       {!viewingConstellation && <POIPanel />}
       <InfoPanel />
     </div>
