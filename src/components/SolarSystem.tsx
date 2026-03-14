@@ -1,5 +1,6 @@
-import { Suspense, useCallback, useEffect } from 'react';
-import { Canvas, useThree, type RootState } from '@react-three/fiber';
+import { useRef, Suspense, useCallback, useEffect } from 'react';
+import { Canvas, useThree, useFrame, type RootState } from '@react-three/fiber';
+import type * as THREE from 'three';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import { Sun } from './Sun';
 import { Planet } from './Planet';
@@ -14,8 +15,6 @@ import { WarpParticles } from './WarpParticles';
 import { PLANETS } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
 import { textureManager } from '../lib/TextureManager';
-import { debugLog } from '../core/debugLog';
-
 const GL_CONFIG = {
   powerPreference: 'high-performance' as const,
   antialias: false,
@@ -47,92 +46,82 @@ function GalaxyContent() {
 }
 
 /**
- * Scene content dispatcher — renders active scene + pending scene (off-screen).
- * SpaceBackdrop + CameraController + WarpParticles are ALWAYS mounted.
- * Pending scene is mounted at (0, 0, -99999) for shader pre-compilation.
+ * Scene content — both galaxy and star-detail stay mounted, swap via visible.
+ * Visibility is toggled in useFrame (refs), NOT React state, so it changes
+ * in the same frame as worldOffset — no 1-frame flash.
  */
 function SceneContent() {
   const viewingConstellation = useAppStore((s) => s.viewingConstellation);
   const activeScene = useAppStore((s) => s.activeScene);
-  const pendingScene = useAppStore((s) => s.pendingScene);
+  const viewingStar = useAppStore((s) => s.viewingStar);
+  const galaxyRef = useRef<THREE.Group>(null!);
+  const starRef = useRef<THREE.Group>(null!);
+
+  // Sync visibility via useFrame — same frame as worldOffset changes.
+  // React state updates 1 frame late; refs update immediately.
+  useFrame(() => {
+    const scene = useAppStore.getState().activeScene;
+    const showGalaxy = scene.type === 'galaxy';
+    if (galaxyRef.current) galaxyRef.current.visible = showGalaxy;
+    if (starRef.current) starRef.current.visible = !showGalaxy;
+  });
 
   // Constellation detail has its own background (2D projection)
   if (viewingConstellation) {
     return <ConstellationDetail abbr={viewingConstellation} />;
   }
 
-  // Active scene content
-  let activeContent: React.JSX.Element;
-  if (activeScene.type === 'star-detail') {
-    activeContent = (
-      <>
-        <SpaceBackdrop
-          showSunBeacon={false}
-          showStarLabels={false}
-          showConstellationLabels={false}
-        />
-        <WorldGroup>
-          <StarDetail systemId={activeScene.systemId} />
-        </WorldGroup>
-        <WarpParticles />
-      </>
-    );
-  } else {
-    activeContent = (
-      <>
-        <SpaceBackdrop showSunBeacon={false} />
-        <WorldGroup>
-          <GalaxyContent />
-        </WorldGroup>
-        <WarpParticles />
-      </>
-    );
-  }
-
-  // Pending scene: mounted invisible for shader pre-compilation.
-  // visible={false} prevents rendering/lights, but compile() still
-  // collects materials via traverse() (not traverseVisible).
-  let pendingContent: React.JSX.Element | null = null;
-  if (pendingScene?.type === 'star-detail') {
-    pendingContent = (
-      <group visible={false}>
-        <StarDetail systemId={pendingScene.systemId} />
-      </group>
-    );
-  }
+  const isGalaxy = activeScene.type === 'galaxy';
 
   return (
     <>
-      {activeContent}
-      {pendingContent}
+      {/* Shared backdrop — labels only in galaxy view */}
+      <SpaceBackdrop
+        showSunBeacon={false}
+        showStarLabels={isGalaxy}
+        showConstellationLabels={isGalaxy}
+      />
+
+      {/* Galaxy — always mounted, visibility controlled by useFrame ref */}
+      <group ref={galaxyRef}>
+        <WorldGroup>
+          <GalaxyContent />
+        </WorldGroup>
+      </group>
+
+      {/* Star detail — mounted when viewingStar set, starts hidden */}
+      {viewingStar && (
+        <group ref={starRef} visible={false}>
+          <WorldGroup>
+            <StarDetail systemId={viewingStar} />
+          </WorldGroup>
+        </group>
+      )}
+
+      <WarpParticles />
     </>
   );
 }
 
 /**
- * Watches for pending scene and pre-compiles its shaders via compileAsync.
- * Uses KHR_parallel_shader_compile when available (no main-thread stall).
+ * Pre-compiles shaders when a new star system mounts (invisible).
+ * compile() uses traverse() (not traverseVisible), so visible={false}
+ * groups still get their shaders compiled.
  */
 function SceneCompiler() {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
-  const pendingScene = useAppStore((s) => s.pendingScene);
+  const viewingStar = useAppStore((s) => s.viewingStar);
 
   useEffect(() => {
-    if (!pendingScene) return;
-
-    // Wait 2 frames for React to fully mount the pending content
+    if (!viewingStar) return;
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        debugLog('compileAsync start');
-        void gl.compileAsync(scene, camera).then(() => {
-          debugLog('compileAsync done');
-          useAppStore.getState().setPendingSceneReady();
-        });
+        void gl.compileAsync(scene, camera);
       });
     });
-  }, [pendingScene, gl, scene, camera]);
+  }, [viewingStar, gl, scene, camera]);
 
   return null;
 }

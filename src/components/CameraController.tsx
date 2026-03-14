@@ -308,26 +308,29 @@ export function CameraController() {
         cameraQuat.slerpQuaternions(_lookStart, _lookEnd, eased);
       }
 
-      // Two-phase scene swap:
-      // Phase 1 (30%): pre-mount new scene off-screen → compileAsync shaders
-      // Phase 2 (50%+): commit swap when shaders compiled
-      if (flyTarget.systemId && useAppStore.getState().viewingStar !== flyTarget.systemId) {
+      // Scene swap via visibility toggle (no unmount/mount = no flash)
+      // Check activeScene (not viewingStar) — viewingStar is set early for pre-mount
+      if (flyTarget.systemId) {
         const store = useAppStore.getState();
+        const alreadyActive =
+          store.activeScene.type === 'star-detail' &&
+          store.activeScene.systemId === flyTarget.systemId;
 
-        // Phase 1: prepare (mount off-screen for shader pre-compilation)
-        if (t >= 0.3 && !store.pendingScene) {
-          store.setPendingScene({ type: 'star-detail', systemId: flyTarget.systemId });
-          debugLog(`prepare → star-detail ${flyTarget.systemId}`);
-        }
+        if (!alreadyActive) {
+          // Pre-mount StarDetail invisible for shader pre-compilation
+          if (t >= 0.3 && store.activeScene.type === 'galaxy' && !store.viewingStar) {
+            store.setViewingStar(flyTarget.systemId);
+            debugLog(`pre-mount → ${flyTarget.systemId}`);
+          }
 
-        // Phase 2: commit swap when deep in tunnel AND shaders compiled
-        // Keep intensity high — approach flight takes over next frame
-        if (t >= 0.5 && store.pendingSceneReady) {
-          lastFlightDirection.copy(flyTarget.position).sub(flightStartPos.current).normalize();
-          debugLog(`swap → star-detail ${flyTarget.systemId}`);
-          store.swapToStarSystem(flyTarget.systemId);
-          cameraState.current = 'idle';
-          return;
+          // Toggle visibility (galaxy hidden, star visible — no React unmount)
+          if (t >= 0.5) {
+            lastFlightDirection.copy(flyTarget.position).sub(flightStartPos.current).normalize();
+            debugLog(`swap → star-detail ${flyTarget.systemId}`);
+            store.swapToStarSystem(flyTarget.systemId);
+            cameraState.current = 'idle';
+            return;
+          }
         }
       }
 

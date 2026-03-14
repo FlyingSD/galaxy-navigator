@@ -30,8 +30,6 @@ interface AppState {
 
   // Scene system
   activeScene: CanvasScene;
-  pendingScene: CanvasScene | null; // pre-mounted off-screen for shader compilation
-  pendingSceneReady: boolean; // compileAsync finished
 
   toggleOctree: () => void;
   selectPlanet: (planet: PlanetData | null) => void;
@@ -45,9 +43,7 @@ interface AppState {
   setSceneFading: (fading: boolean) => void;
   setWebGLLost: (lost: boolean) => void;
 
-  // Scene swap: two-phase (pre-mount → compile → commit)
-  setPendingScene: (scene: CanvasScene | null) => void;
-  setPendingSceneReady: () => void;
+  // Scene swap (visibility toggle, no unmount/mount)
   swapToStarSystem: (systemId: string) => void;
   swapToGalaxy: () => void;
 }
@@ -68,8 +64,6 @@ export const useAppStore = create<AppState>((set) => ({
   webglLost: false,
 
   activeScene: { type: 'galaxy' } as CanvasScene,
-  pendingScene: null,
-  pendingSceneReady: false,
 
   selectPlanet: (planet) => {
     set({ selectedPlanet: planet });
@@ -121,16 +115,7 @@ export const useAppStore = create<AppState>((set) => ({
     set({ webglLost: lost });
   },
 
-  // --- Pre-mount phase: mount scene off-screen for shader compilation ---
-  setPendingScene: (scene) => {
-    set({ pendingScene: scene, pendingSceneReady: false });
-  },
-
-  setPendingSceneReady: () => {
-    set({ pendingSceneReady: true });
-  },
-
-  // --- Commit phase: activate the pre-compiled scene ---
+  // --- Scene swap: toggle activeScene (visibility swap, no unmount) ---
   swapToStarSystem: (systemId) => {
     // Save galaxy camera for return (if not already saved by CameraController)
     const state = useAppStore.getState();
@@ -173,8 +158,6 @@ export const useAppStore = create<AppState>((set) => ({
 
     set({
       activeScene: { type: 'star-detail', systemId },
-      pendingScene: null,
-      pendingSceneReady: false,
       flyTarget: {
         position: nearPos,
         label: '',
@@ -192,8 +175,6 @@ export const useAppStore = create<AppState>((set) => ({
     restoreGalaxyCamera();
     set({
       activeScene: { type: 'galaxy' },
-      pendingScene: null,
-      pendingSceneReady: false,
       selectedPlanet: null,
       cameraTarget: null,
       viewingStar: null,
