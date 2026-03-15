@@ -9,6 +9,11 @@ import { useDisposeAll } from '../hooks/useDispose';
 import { dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
 import atmosphereVert from '../shaders/atmosphere.vert.glsl';
 import atmosphereFrag from '../shaders/atmosphere.frag.glsl';
+import gasGiantVert from '../shaders/gasGiant.vert.glsl';
+import gasGiantFrag from '../shaders/gasGiant.frag.glsl';
+
+// Gas giants use texture + animated storm shader
+const GAS_GIANTS = new Set(['jupiter', 'saturn']);
 
 // Module-level scratch vector for getWorldPosition — avoids allocation in useFrame
 const _worldPos = new THREE.Vector3();
@@ -95,6 +100,7 @@ interface PlanetProps {
 
 export function Planet({ data }: PlanetProps) {
   const isSelected = useAppStore((s) => s.selectedPlanet?.name === data.name);
+  const followingRef = useRef(false);
   const isEarth = data.name === 'Earth';
 
   const segments = 32;
@@ -139,8 +145,22 @@ export function Planet({ data }: PlanetProps) {
   );
 
   const atmosColor = ATMOSPHERE_COLORS[data.name.toLowerCase()] ?? '#222233';
+  const isGasGiant = GAS_GIANTS.has(data.name.toLowerCase());
 
+  // Gas giants: JPG texture + animated storm distortion shader
+  // Rocky planets: texture-mapped MeshStandardMaterial
   const planetMat = useMemo(() => {
+    if (isGasGiant && planetTexture) {
+      return new THREE.ShaderMaterial({
+        vertexShader: gasGiantVert,
+        fragmentShader: gasGiantFrag,
+        uniforms: {
+          u_texture: { value: planetTexture },
+          u_time: { value: 0 },
+          u_sunPosition: { value: new THREE.Vector3(0, 0, 0) },
+        },
+      });
+    }
     if (planetTexture) {
       const mat = new THREE.MeshStandardMaterial({
         map: planetTexture,
@@ -149,7 +169,6 @@ export function Planet({ data }: PlanetProps) {
         emissive: new THREE.Color(atmosColor),
         emissiveIntensity: 0.08,
       });
-      // Earth night lights — city lights glow on dark side
       if (isEarth && nightTexture) {
         mat.emissiveMap = nightTexture;
         mat.emissiveIntensity = 0.6;
@@ -158,7 +177,7 @@ export function Planet({ data }: PlanetProps) {
       return mat;
     }
     return new THREE.MeshLambertMaterial({ color: fallbackColor });
-  }, [planetTexture, fallbackColor, atmosColor, isEarth, nightTexture]);
+  }, [planetTexture, fallbackColor, atmosColor, isEarth, nightTexture, isGasGiant]);
 
   // Atmosphere glow material (Fresnel rim)
   const atmosMat = useMemo(
@@ -218,23 +237,11 @@ export function Planet({ data }: PlanetProps) {
     [data.moons, moonTexture],
   );
 
-  // Selected planet reticle sprite material
-  const selectedSpriteMat = useMemo(() => {
-    const tex = new THREE.TextureLoader().load('/textures/selectedCircle.png');
-    return new THREE.SpriteMaterial({
-      map: tex,
-      transparent: true,
-      depthTest: false,
-      depthWrite: false,
-    });
-  }, []);
-
   useDisposeAll([
     planetGeo,
     atmosGeo,
     planetMat,
     atmosMat,
-    selectedSpriteMat,
     ringGeo,
     ringMat,
     ...moonGeos,
@@ -266,9 +273,20 @@ export function Planet({ data }: PlanetProps) {
       groupRef.current.position.x = x;
       groupRef.current.position.z = z;
 
-      if (isSelected) {
-        _worldPos.copy(groupRef.current.position);
-        useAppStore.getState().setCameraTarget(_worldPos, data.radius);
+      // Start following when selected; keep following until Esc clears cameraTarget
+      if (isSelected && !followingRef.current) {
+        followingRef.current = true;
+      }
+      if (followingRef.current) {
+        const store = useAppStore.getState();
+        if (store.cameraTarget) {
+          // Update target position as planet orbits
+          _worldPos.copy(groupRef.current.position);
+          store.setCameraTarget(_worldPos, data.radius);
+        } else {
+          // Esc was pressed — stop following
+          followingRef.current = false;
+        }
       }
 
       // Dynamic scale: ensure planet is never smaller than MIN_SCREEN_PX on screen
@@ -290,9 +308,14 @@ export function Planet({ data }: PlanetProps) {
       }
     }
 
-    // Planet self-rotation
+    // Planet self-rotation + gas giant time uniform
     if (meshRef.current) {
-      meshRef.current.rotation.y += rotSpeed * 0.016; // ~60fps dt
+      meshRef.current.rotation.y += rotSpeed * 0.016;
+      // Update gas planet shader time
+      if (isGasGiant) {
+        const mat = meshRef.current.material as THREE.ShaderMaterial;
+        if (mat.uniforms?.u_time) mat.uniforms.u_time.value = t;
+      }
     }
 
     // Moon orbits around planet — use fixed visual speed, NOT time-scaled real period
@@ -319,7 +342,14 @@ export function Planet({ data }: PlanetProps) {
     (e: ThreeEvent<MouseEvent>) => {
       if (dragState.distance > DRAG_THRESHOLD) return;
       e.stopPropagation();
-      useAppStore.getState().selectPlanet(data);
+      const store = useAppStore.getState();
+      store.selectPlanet(data);
+      // Immediately set camera target so follow starts this frame
+      if (groupRef.current) {
+        _worldPos.copy(groupRef.current.position);
+        store.setCameraTarget(_worldPos, data.radius);
+      }
+      followingRef.current = true;
     },
     [data],
   );
@@ -383,8 +413,17 @@ export function Planet({ data }: PlanetProps) {
 
       {isSelected && (
         <>
-          {/* Selection reticle — yellow targeting ring */}
-          <sprite scale={[data.radius * 4, data.radius * 4, 1]} material={selectedSpriteMat} />
+          {/* Selection ring — thin glowing circle around planet */}
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[data.radius * 1.6, data.radius * 1.7, 64]} />
+            <meshBasicMaterial
+              color="#88ccff"
+              transparent
+              opacity={0.6}
+              side={THREE.DoubleSide}
+              depthWrite={false}
+            />
+          </mesh>
           <Html position={[0, data.radius + 0.5, 0]} center>
             <div className="bg-black/70 backdrop-blur px-3 py-1 rounded-full text-white text-sm whitespace-nowrap border border-white/20">
               {data.nameBg}

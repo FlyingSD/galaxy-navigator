@@ -1,17 +1,11 @@
-import { useRef } from 'react';
+import { useRef, useEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { worldOffset } from '../core/floatingOrigin';
+import { worldOffset, cameraQuat } from '../core/floatingOrigin';
 
-const _projected = new THREE.Vector3();
-
-// Module-level uniforms — mutated in useFrame, no hook dependency
-const uniforms = {
-  visibility: { value: 0.0 },
-  sunScreenPos: { value: new THREE.Vector2(0.5, 0.5) },
-  aspectRatio: { value: 1.0 },
-  flareColor: { value: new THREE.Color('#FDB813') },
-};
+// Scratch vectors — no allocations in useFrame
+const _viewPos = new THREE.Vector3();
+const _invQuat = new THREE.Quaternion();
 
 const vertexShader = `
   varying vec2 vUv;
@@ -70,6 +64,7 @@ const fragmentShader = `
 
     vec3 flare = lensflares(uv * 1.5, pos * 1.5, 1.0);
 
+    // Anamorphic streak
     vec2 streakUV = uv - pos;
     streakUV.x *= 1.0 / 200.0;
     streakUV.y *= 0.5;
@@ -84,39 +79,87 @@ const fragmentShader = `
   }
 `;
 
+/**
+ * Sun lens flare — fullscreen quad added IMPERATIVELY to scene
+ * (bypasses R3F event system entirely, no pointer capture issues)
+ */
 export function SunLensFlare() {
-  const meshRef = useRef<THREE.Mesh>(null);
-  const { camera, size } = useThree();
+  const { scene, size } = useThree();
+  const matRef = useRef<THREE.ShaderMaterial | null>(null);
+  const meshRef = useRef<THREE.Mesh | null>(null);
 
-  useFrame(() => {
-    _projected.set(-worldOffset.x, -worldOffset.y, -worldOffset.z);
-    _projected.project(camera);
+  // Create mesh imperatively — outside R3F JSX = no event system
+  useEffect(() => {
+    const geo = new THREE.PlaneGeometry(2, 2);
+    const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        visibility: { value: 0 },
+        sunScreenPos: { value: new THREE.Vector2(0.5, 0.5) },
+        aspectRatio: { value: 1 },
+        flareColor: { value: new THREE.Color('#FDB813') },
+      },
+      vertexShader,
+      fragmentShader,
+    });
 
-    const isBehind = _projected.z > 1;
-    const screenX = _projected.x * 0.5 + 0.5;
-    const screenY = _projected.y * 0.5 + 0.5;
-    const onScreen = screenX > -0.3 && screenX < 1.3 && screenY > -0.3 && screenY < 1.3;
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = 999;
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+
+    matRef.current = mat;
+    meshRef.current = mesh;
+
+    return () => {
+      scene.remove(mesh);
+      geo.dispose();
+      mat.dispose();
+    };
+  }, [scene]);
+
+  useFrame(({ camera: cam }) => {
+    if (!matRef.current) return;
 
     const sunDist = worldOffset.length();
-    const distFade = Math.min(1.0, 40 / Math.max(sunDist, 1));
 
-    uniforms.visibility.value = !isBehind && onScreen ? distFade : 0;
-    uniforms.sunScreenPos.value.set(screenX, screenY);
-    uniforms.aspectRatio.value = size.width / size.height;
-  });
+    if (sunDist < 8) {
+      matRef.current.uniforms.visibility.value = 0;
+      return;
+    }
 
-  return (
-    <mesh ref={meshRef} renderOrder={999} frustumCulled={false}>
-      <planeGeometry args={[2, 2]} />
-      <shaderMaterial
-        transparent
-        depthTest={false}
-        depthWrite={false}
-        blending={THREE.AdditiveBlending}
-        uniforms={uniforms}
-        vertexShader={vertexShader}
-        fragmentShader={fragmentShader}
-      />
-    </mesh>
-  );
+    // View-space projection from cameraQuat (bypasses stale camera matrices)
+    const pcam = cam as THREE.PerspectiveCamera;
+    const fov = (pcam.fov ?? 60) * Math.PI / 180;
+    const aspect = size.width / size.height;
+
+    _viewPos.set(-worldOffset.x, -worldOffset.y, -worldOffset.z);
+    _invQuat.copy(cameraQuat).conjugate();
+    _viewPos.applyQuaternion(_invQuat);
+
+    if (_viewPos.z > 0) {
+      matRef.current.uniforms.visibility.value = 0;
+      return;
+    }
+
+    const f = 1 / Math.tan(fov / 2);
+    const ndcX = (f / aspect) * (_viewPos.x / -_viewPos.z);
+    const ndcY = f * (_viewPos.y / -_viewPos.z);
+
+    const screenX = ndcX * 0.5 + 0.5;
+    const screenY = ndcY * 0.5 + 0.5;
+
+    const onScreen = screenX > -0.3 && screenX < 1.3 && screenY > -0.3 && screenY < 1.3;
+    const distFade = Math.min(1.0, 40 / sunDist);
+
+    matRef.current.uniforms.visibility.value = onScreen ? distFade : 0;
+    matRef.current.uniforms.sunScreenPos.value.set(screenX, screenY);
+    matRef.current.uniforms.aspectRatio.value = aspect;
+  }, 1);
+
+  // No JSX mesh — everything is imperative
+  return null;
 }

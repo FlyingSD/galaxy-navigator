@@ -79,9 +79,8 @@ export const useAppStore = create<AppState>((set) => ({
 
   selectPlanet: (planet) => {
     set({ selectedPlanet: planet });
-    if (!planet) {
-      set({ cameraTarget: null });
-    }
+    // Don't clear cameraTarget here — closing the info panel
+    // should NOT stop following the planet. Esc handles both.
   },
 
   setCameraTarget: (position, radius) => {
