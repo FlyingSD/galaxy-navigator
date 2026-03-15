@@ -25,3 +25,4 @@ dist-ssr
 *.exr
 .claude/
 .serena/
+assets/

@@ -14,7 +14,9 @@ import { OctreeVisualization } from './OctreeVisualization';
 import { ConstellationLines } from './ConstellationLines';
 import { WarpParticles } from './WarpParticles';
 import { SunBeacon } from './SunBeacon';
+import { SunLensFlare } from './SunLensFlare';
 import { PLANETS } from '../data/planets';
+import { AsteroidBelt } from './AsteroidBelt';
 import { useAppStore } from '../stores/useAppStore';
 import { textureManager } from '../lib/TextureManager';
 import { worldOffset } from '../core/floatingOrigin';
@@ -74,6 +76,7 @@ function GalaxyContent() {
           const show = !selectedPlanetName || selectedPlanetName === planet.name;
           return show ? <Planet key={planet.name} data={planet} /> : null;
         })}
+        <AsteroidBelt />
       </group>
       <OctreeVisualization visible={showOctree} />
     </>
@@ -205,6 +208,7 @@ export function SolarSystem() {
       <Suspense fallback={null}>
         <SceneContent />
       </Suspense>
+      <SunLensFlare />
       <EffectComposer>
         <Bloom intensity={1.5} luminanceThreshold={0.6} luminanceSmoothing={0.3} mipmapBlur />
       </EffectComposer>

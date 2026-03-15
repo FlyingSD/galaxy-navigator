@@ -104,8 +104,8 @@ export function Sun() {
   return (
     <group>
       {/* Sun lighting for planets */}
-      <pointLight color="#FDB813" intensity={200} distance={200} decay={1} />
-      <pointLight color="#ff8800" intensity={50} distance={100} decay={2} />
+      <pointLight color="#FDB813" intensity={500} distance={600} decay={1.2} />
+      <pointLight color="#ff8800" intensity={100} distance={400} decay={1.5} />
 
       {/* Procedural star mesh */}
       <mesh ref={meshRef} geometry={geometry} material={material} />

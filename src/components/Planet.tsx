@@ -108,11 +108,19 @@ export function Planet({ data }: PlanetProps) {
   const fallbackColor = PLANET_COLORS[data.name.toLowerCase()] ?? 0xcccccc;
   const texturePath = PLANET_TEXTURES[data.name.toLowerCase()] ?? '';
 
+  const isUranus = data.name === 'Uranus';
+  const hasRing = data.ring != null;
+
   const planetTexture = useManagedTexture(texturePath);
   const cloudTexture = useManagedTexture(isEarth ? '/textures/earth_clouds_1k.jpg' : '');
-  const ringTexture = useManagedTexture(
-    data.ring && data.name === 'Saturn' ? '/textures/saturn_ring_1k.png' : '',
-  );
+  const nightTexture = useManagedTexture(isEarth ? '/textures/earth_night_1k.jpg' : '');
+  const ringTexturePath =
+    data.name === 'Saturn'
+      ? '/textures/saturn_ring_1k.png'
+      : isUranus
+        ? '/textures/uranus_rings.png'
+        : '';
+  const ringTexture = useManagedTexture(hasRing ? ringTexturePath : '');
 
   // Moon textures — only load if moon has a texture path
   const moonTexturePath =
@@ -124,20 +132,33 @@ export function Planet({ data }: PlanetProps) {
     [data.radius, segments],
   );
 
+  // Atmosphere sphere — 8% larger, lower segments (it's just a glow rim)
+  const atmosGeo = useMemo(
+    () => new THREE.SphereGeometry(data.radius * 1.08, 24, 24),
+    [data.radius],
+  );
+
   const atmosColor = ATMOSPHERE_COLORS[data.name.toLowerCase()] ?? '#222233';
 
   const planetMat = useMemo(() => {
     if (planetTexture) {
-      return new THREE.MeshStandardMaterial({
+      const mat = new THREE.MeshStandardMaterial({
         map: planetTexture,
         roughness: 0.7,
         metalness: 0.05,
         emissive: new THREE.Color(atmosColor),
-        emissiveIntensity: 0.08, // subtle — prevents pure black on dark side
+        emissiveIntensity: 0.08,
       });
+      // Earth night lights — city lights glow on dark side
+      if (isEarth && nightTexture) {
+        mat.emissiveMap = nightTexture;
+        mat.emissiveIntensity = 0.6;
+        mat.emissive = new THREE.Color('#ffcc88');
+      }
+      return mat;
     }
     return new THREE.MeshLambertMaterial({ color: fallbackColor });
-  }, [planetTexture, fallbackColor, atmosColor]);
+  }, [planetTexture, fallbackColor, atmosColor, isEarth, nightTexture]);
 
   // Atmosphere glow material (Fresnel rim)
   const atmosMat = useMemo(
@@ -197,7 +218,28 @@ export function Planet({ data }: PlanetProps) {
     [data.moons, moonTexture],
   );
 
-  useDisposeAll([planetGeo, planetMat, atmosMat, ringGeo, ringMat, ...moonGeos, ...moonMats]);
+  // Selected planet reticle sprite material
+  const selectedSpriteMat = useMemo(() => {
+    const tex = new THREE.TextureLoader().load('/textures/selectedCircle.png');
+    return new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    });
+  }, []);
+
+  useDisposeAll([
+    planetGeo,
+    atmosGeo,
+    planetMat,
+    atmosMat,
+    selectedSpriteMat,
+    ringGeo,
+    ringMat,
+    ...moonGeos,
+    ...moonMats,
+  ]);
 
   // Rotation speed: gentle visible rotation, not frantic spinning
   // Full rotation in ~30-120 seconds depending on real period
@@ -253,20 +295,21 @@ export function Planet({ data }: PlanetProps) {
       meshRef.current.rotation.y += rotSpeed * 0.016; // ~60fps dt
     }
 
-    // Moon orbits around planet — clamped to min 8 seconds per orbit for readability
+    // Moon orbits around planet — use fixed visual speed, NOT time-scaled real period
+    // Real period is informational only; visual orbit = gentle, watchable motion
     for (let i = 0; i < data.moons.length; i++) {
       const moonGroup = moonRefs.current[i];
       if (!moonGroup) continue;
       const moon = data.moons[i];
-      // Clamp: fastest moon orbit = 8 real seconds
-      const clampedPeriod = Math.max(moon.orbitalPeriodDays, 1.0);
-      const [mx, mz] = keplerPosition(
-        t,
-        moon.visualOrbitRadius,
-        moon.eccentricity,
-        clampedPeriod,
-        0,
-      );
+      // Visual orbit period: 15-60 seconds (inner moons faster, outer slower)
+      // Scale by real period ratio but clamp to sane range
+      const visualPeriodSec = Math.max(15, Math.min(60, moon.orbitalPeriodDays * 3));
+      const moonAngle = (t / visualPeriodSec) * Math.PI * 2;
+      const mx = moon.visualOrbitRadius * Math.cos(moonAngle);
+      const mz =
+        moon.visualOrbitRadius *
+        Math.sin(moonAngle) *
+        Math.sqrt(1 - moon.eccentricity * moon.eccentricity);
       moonGroup.position.x = mx;
       moonGroup.position.z = mz;
     }
@@ -339,11 +382,15 @@ export function Planet({ data }: PlanetProps) {
       </Billboard>
 
       {isSelected && (
-        <Html position={[0, data.radius + 0.5, 0]} center>
-          <div className="bg-black/70 backdrop-blur px-3 py-1 rounded-full text-white text-sm whitespace-nowrap border border-white/20">
-            {data.nameBg}
-          </div>
-        </Html>
+        <>
+          {/* Selection reticle — yellow targeting ring */}
+          <sprite scale={[data.radius * 4, data.radius * 4, 1]} material={selectedSpriteMat} />
+          <Html position={[0, data.radius + 0.5, 0]} center>
+            <div className="bg-black/70 backdrop-blur px-3 py-1 rounded-full text-white text-sm whitespace-nowrap border border-white/20">
+              {data.nameBg}
+            </div>
+          </Html>
+        </>
       )}
 
       {data.ring && ringGeo && ringMat && (

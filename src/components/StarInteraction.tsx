@@ -112,23 +112,12 @@ export function StarInteraction() {
   const frameSkip = useRef(0);
   const mouseRef = useRef({ x: 0, y: 0, moved: false });
 
-  // Highlight sprite material — glow circle with additive blending
+  // Highlight sprite material — targeting reticle from hoveredCircle.png
   const spriteMat = useMemo(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 64;
-    canvas.height = 64;
-    const ctx = canvas.getContext('2d')!;
-    const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gradient.addColorStop(0, 'rgba(140, 200, 255, 0.8)');
-    gradient.addColorStop(0.3, 'rgba(100, 170, 255, 0.3)');
-    gradient.addColorStop(0.7, 'rgba(80, 140, 255, 0.08)');
-    gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, 64, 64);
-
-    const tex = new THREE.CanvasTexture(canvas);
+    const tex = new THREE.TextureLoader().load('/textures/hoveredCircle.png');
     return new THREE.SpriteMaterial({
       map: tex,
+      color: new THREE.Color('#88ccff'),
       blending: THREE.AdditiveBlending,
       depthTest: false,
       depthWrite: false,

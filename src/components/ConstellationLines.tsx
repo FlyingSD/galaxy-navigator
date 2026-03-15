@@ -52,7 +52,7 @@ export function ConstellationLines() {
         color: 0x5588cc,
         transparent: true,
         opacity: 0.45,
-        depthTest: false,
+        depthTest: true,
         depthWrite: false,
       }),
     [],

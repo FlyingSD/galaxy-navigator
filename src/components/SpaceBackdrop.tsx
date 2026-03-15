@@ -1,4 +1,3 @@
-// MilkyWayBackground temporarily disabled for visual testing
 // import { MilkyWayBackground } from './MilkyWayBackground';
 import { Starfield } from './Starfield';
 import { StarLabels } from './StarLabels';

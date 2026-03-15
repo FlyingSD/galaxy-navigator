@@ -454,6 +454,12 @@ export const PLANETS: PlanetData[] = [
     textures: { low: '/textures/uranus_256.ktx2', high: '/textures/uranus_1k.ktx2' },
     radius: 1.8,
     distance: auToVisual(19.3014),
+    ring: {
+      texture: '/textures/uranus_rings.png',
+      textures: { low: '/textures/uranus_rings.png', high: '/textures/uranus_rings.png' },
+      innerRadius: 2.0,
+      outerRadius: 3.2,
+    },
     semiMajorAxisAU: 19.3014,
     eccentricity: 0.0456,
     inclinationDeg: 0.773,

@@ -6,14 +6,13 @@ import { getRgbFromTemperature } from '../lib/specrend';
 import vertexShader from '../shaders/star.vert.glsl';
 import fragmentShader from '../shaders/star.frag.glsl';
 
-// Stars at real 3D proportional positions (from starPositions.ts).
-// Inside WorldGroup — flying toward stars creates natural parallax.
-// No sphere projection — stars are scattered in 3D space.
-
 // B-V color index → effective temperature (Ballesteros 2012 formula)
 function bvToTemperature(bv: number): number {
   return 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62));
 }
+
+// Load star particle sprite once at module level
+const starTexture = new THREE.TextureLoader().load('/textures/starParticle.png');
 
 export function Starfield() {
   const geometry = useMemo(() => {
@@ -47,18 +46,20 @@ export function Starfield() {
     return geo;
   }, []);
 
-  const material = useMemo(
+  // Star particle sprite material — uses starParticle.png for 4-ray star shape
+  const spriteMaterial = useMemo(
     () =>
       new THREE.ShaderMaterial({
         uniforms: {
           u_opacity: galaxyUniforms.starOpacity,
           u_parsecToUnit: { value: PARSEC_TO_UNIT },
+          u_starTexture: { value: starTexture },
         },
         vertexShader,
         fragmentShader,
         transparent: true,
         blending: THREE.AdditiveBlending,
-        depthTest: false,
+        depthTest: true,
         depthWrite: false,
         toneMapped: false,
       }),
@@ -68,9 +69,11 @@ export function Starfield() {
   useEffect(() => {
     return () => {
       geometry.dispose();
-      material.dispose();
+      spriteMaterial.dispose();
     };
-  }, [geometry, material]);
+  }, [geometry, spriteMaterial]);
 
-  return <points geometry={geometry} material={material} renderOrder={-1} frustumCulled={false} />;
+  return (
+    <points geometry={geometry} material={spriteMaterial} renderOrder={-1} frustumCulled={false} />
+  );
 }

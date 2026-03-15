@@ -29,9 +29,9 @@ void main() {
   //   mag 3   (15 pc)       →  9
   //   mag 4   (30 pc)       →  5  ← interactive threshold
   //   mag 6   (100 pc)      →  2  ← background dot only
-  float rawSize = 40.0 * pow(10.0, -0.22 * appMag);
+  float rawSize = 50.0 * pow(10.0, -0.22 * appMag);
 
-  rawSize = clamp(rawSize, 0.8, 65.0);
+  rawSize = clamp(rawSize, 0.8, 80.0);
 
   vSize = rawSize;
   gl_PointSize = rawSize;
