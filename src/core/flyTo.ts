@@ -9,10 +9,3 @@ import type { FlyTarget } from './types';
 export function flyToTarget(target: FlyTarget): void {
   useAppStore.getState().setFlyTarget(target);
 }
-
-/**
- * Cancel any in-progress flight.
- */
-export function cancelFlight(): void {
-  useAppStore.getState().setFlyTarget(null);
-}

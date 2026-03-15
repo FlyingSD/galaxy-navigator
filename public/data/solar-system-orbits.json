@@ -1,0 +1,905 @@
+{
+  "fetchedAt": "2026-03-15T11:32:53.667Z",
+  "source": "JPL Horizons API (ssd.jpl.nasa.gov)",
+  "epoch": "2025-01-01 (J2000)",
+  "planets": [
+    {
+      "name": "Mercury",
+      "nameBg": "Меркурий",
+      "id": "199",
+      "parent": null,
+      "type": "planet",
+      "orbit": {
+        "semiMajorAxisKm": 57909122.26027437,
+        "semiMajorAxisAU": 0.38709857292289906,
+        "eccentricity": 0.2056388859154261,
+        "inclinationDeg": 7.003502017708398,
+        "longitudeAscNodeDeg": 48.29980532881731,
+        "argPerihelionDeg": 29.19561108948743,
+        "meanAnomalyDeg": 103.9465145977117,
+        "trueAnomalyDeg": 125.0005235177254,
+        "orbitalPeriodDays": 87.96922101034536,
+        "meanMotionDegPerDay": 4.092340432998301,
+        "periapsisKm": 46000754.87433136,
+        "apoapsisKm": 69817489.64621739
+      },
+      "physical": {
+        "radiusKm": 2439.4,
+        "massKg": 3.3020000000000006e23,
+        "gmKm3s2": 22031.86855,
+        "rotationPeriodHours": 1407.5122394128512,
+        "geometricAlbedo": 0.106
+      }
+    },
+    {
+      "name": "Venus",
+      "nameBg": "Венера",
+      "id": "299",
+      "parent": null,
+      "type": "planet",
+      "orbit": {
+        "semiMajorAxisKm": 108208353.9736414,
+        "semiMajorAxisAU": 0.7233281694940689,
+        "eccentricity": 0.006746576710187382,
+        "inclinationDeg": 3.394393253252075,
+        "longitudeAscNodeDeg": 76.61185393039594,
+        "argPerihelionDeg": 55.15075425343929,
+        "meanAnomalyDeg": 280.0749102629981,
+        "trueAnomalyDeg": 279.3126287817374,
+        "orbitalPeriodDays": 224.69890881448958,
+        "meanMotionDegPerDay": 1.6021439618881923,
+        "periapsisKm": 107478318.0128752,
+        "apoapsisKm": 108938389.9344077
+      },
+      "physical": {
+        "radiusKm": 6051.84,
+        "massKg": 4.868500000000001e24,
+        "gmKm3s2": 324858.592,
+        "densityGcm3": 5.204,
+        "geometricAlbedo": 0.65
+      }
+    },
+    {
+      "name": "Earth",
+      "nameBg": "Земя",
+      "id": "399",
+      "parent": null,
+      "type": "planet",
+      "orbit": {
+        "semiMajorAxisKm": 149734386.151326,
+        "semiMajorAxisAU": 1.0009125494279245,
+        "eccentricity": 0.01756190256786036,
+        "inclinationDeg": 0.002977082685807642,
+        "longitudeAscNodeDeg": 190.1716375775361,
+        "argPerihelionDeg": 272.9783142442708,
+        "meanAnomalyDeg": 357.4122246804211,
+        "trueAnomalyDeg": 357.319327715279,
+        "orbitalPeriodDays": 365.7564355602955,
+        "meanMotionDegPerDay": 0.9842615604248294,
+        "periapsisKm": 147104765.450678,
+        "apoapsisKm": 152364006.851974
+      },
+      "physical": {
+        "radiusKm": 6371.01,
+        "massKg": 5.97219e24,
+        "rotationPeriodHours": 23.93447239921929,
+        "geometricAlbedo": 0.367
+      }
+    },
+    {
+      "name": "Mars",
+      "nameBg": "Марс",
+      "id": "499",
+      "parent": null,
+      "type": "planet",
+      "orbit": {
+        "semiMajorAxisKm": 227947777.7201247,
+        "semiMajorAxisAU": 1.5237367794976557,
+        "eccentricity": 0.09343026241683372,
+        "inclinationDeg": 1.847583389630714,
+        "longitudeAscNodeDeg": 49.48673257018439,
+        "argPerihelionDeg": 286.7114828288203,
+        "meanAnomalyDeg": 124.444888195349,
+        "trueAnomalyDeg": 132.6973976573603,
+        "orbitalPeriodDays": 687.0103543264311,
+        "meanMotionDegPerDay": 0.5240095694816078,
+        "periapsisKm": 206650557.0303994,
+        "apoapsisKm": 249244998.4098501
+      },
+      "physical": {
+        "radiusKm": 3389.92,
+        "massKg": 6.4171e23,
+        "gmKm3s2": 42828.375662,
+        "rotationPeriodHours": 24.622962,
+        "densityGcm3": 3.933,
+        "geometricAlbedo": 0.15
+      }
+    },
+    {
+      "name": "Jupiter",
+      "nameBg": "Юпитер",
+      "id": "599",
+      "parent": null,
+      "type": "planet",
+      "orbit": {
+        "semiMajorAxisKm": 778331856.4859854,
+        "semiMajorAxisAU": 5.20282710471751,
+        "eccentricity": 0.04830624138918495,
+        "inclinationDeg": 1.303459692430419,
+        "longitudeAscNodeDeg": 100.5202095061913,
+        "argPerihelionDeg": 273.6090683600047,
+        "meanAnomalyDeg": 58.98282567286461,
+        "trueAnomalyDeg": 63.8729888724062,
+        "orbitalPeriodDays": 4332.617298603526,
+        "meanMotionDegPerDay": 0.08309065287534947,
+        "periapsisKm": 740733569.9456807,
+        "apoapsisKm": 815930143.02629
+      },
+      "physical": {
+        "radiusKm": 69911,
+        "massKg": 1.89819e27,
+        "gmKm3s2": 126686531.9,
+        "rotationPeriodHours": 9.925102371306965,
+        "densityGcm3": 1.3262,
+        "geometricAlbedo": 0.52
+      }
+    },
+    {
+      "name": "Saturn",
+      "nameBg": "Сатурн",
+      "id": "699",
+      "parent": null,
+      "type": "planet",
+      "orbit": {
+        "semiMajorAxisKm": 1429509139.322681,
+        "semiMajorAxisAU": 9.555678383881443,
+        "eccentricity": 0.05522302318620472,
+        "inclinationDeg": 2.485819253218824,
+        "longitudeAscNodeDeg": 113.5595556634874,
+        "argPerihelionDeg": 337.1663598259115,
+        "meanAnomalyDeg": 264.9877650588944,
+        "trueAnomalyDeg": 258.7340997923357,
+        "orbitalPeriodDays": 10787.694975167564,
+        "meanMotionDegPerDay": 0.03337135512532492,
+        "periapsisKm": 1350567322.976973,
+        "apoapsisKm": 1508450955.66839
+      },
+      "physical": {
+        "radiusKm": 58232,
+        "massKg": 5.6834e26,
+        "gmKm3s2": 37931206.234,
+        "rotationPeriodHours": 10.656221583138441,
+        "densityGcm3": 0.687,
+        "geometricAlbedo": 0.47
+      }
+    },
+    {
+      "name": "Uranus",
+      "nameBg": "Уран",
+      "id": "799",
+      "parent": null,
+      "type": "planet",
+      "orbit": {
+        "semiMajorAxisKm": 2887440939.774528,
+        "semiMajorAxisAU": 19.30135052232751,
+        "eccentricity": 0.04562415515293685,
+        "inclinationDeg": 0.7728969735590447,
+        "longitudeAscNodeDeg": 74.0126541901479,
+        "argPerihelionDeg": 90.49593456147204,
+        "meanAnomalyDeg": 255.8822481742851,
+        "trueAnomalyDeg": 250.8879333811402,
+        "orbitalPeriodDays": 30972.08864559868,
+        "meanMotionDegPerDay": 0.011623368514772674,
+        "periapsisKm": 2755703886.343313,
+        "apoapsisKm": 3019177993.205742
+      },
+      "physical": {
+        "radiusKm": 25362,
+        "massKg": 8.6813e25,
+        "gmKm3s2": 5793950.6103,
+        "densityGcm3": 1.271,
+        "geometricAlbedo": 0.51
+      }
+    },
+    {
+      "name": "Neptune",
+      "nameBg": "Нептун",
+      "id": "899",
+      "parent": null,
+      "type": "planet",
+      "orbit": {
+        "semiMajorAxisKm": 4515406501.638821,
+        "semiMajorAxisAU": 30.183628152662074,
+        "eccentricity": 0.01266101711665605,
+        "inclinationDeg": 1.774849998204338,
+        "longitudeAscNodeDeg": 131.9474026418931,
+        "argPerihelionDeg": 268.1154349505414,
+        "meanAnomalyDeg": 319.6850832964311,
+        "trueAnomalyDeg": 318.7349864757637,
+        "orbitalPeriodDays": 60568.16360767621,
+        "meanMotionDegPerDay": 0.0059437166088089025,
+        "periapsisKm": 4458236862.632912,
+        "apoapsisKm": 4572576140.64473
+      },
+      "physical": {
+        "radiusKm": 24624,
+        "massKg": 1.02409e26,
+        "gmKm3s2": 6835099.97,
+        "rotationPeriodHours": 16.110037586020873,
+        "densityGcm3": 1.638,
+        "geometricAlbedo": 0.41
+      }
+    }
+  ],
+  "dwarfPlanets": [
+    {
+      "name": "Pluto",
+      "nameBg": "Плутон",
+      "id": "999",
+      "parent": null,
+      "type": "dwarf-planet",
+      "orbit": {
+        "semiMajorAxisKm": 5877368617.533148,
+        "semiMajorAxisAU": 39.28778257358678,
+        "eccentricity": 0.2438605399689669,
+        "inclinationDeg": 16.93906659887321,
+        "longitudeAscNodeDeg": 110.1714547539489,
+        "argPerihelionDeg": 113.5754868232679,
+        "meanAnomalyDeg": 51.93655343727463,
+        "trueAnomalyDeg": 78.02058787308886,
+        "orbitalPeriodDays": 89946.58972003509,
+        "meanMotionDegPerDay": 0.004002375199777164,
+        "periapsisKm": 4444110332.864855,
+        "apoapsisKm": 7310626902.201441
+      },
+      "physical": {
+        "radiusKm": 1188.3,
+        "massKg": 1.3069999999999998e22
+      }
+    },
+    {
+      "name": "Ceres",
+      "nameBg": "Церес",
+      "id": "2000001",
+      "parent": null,
+      "type": "dwarf-planet",
+      "orbit": {
+        "semiMajorAxisKm": 413841600.7126032,
+        "semiMajorAxisAU": 2.7663602347824274,
+        "eccentricity": 0.07927929337016108,
+        "inclinationDeg": 10.58793315987476,
+        "longitudeAscNodeDeg": 80.25430863880175,
+        "argPerihelionDeg": 73.26238270912391,
+        "meanAnomalyDeg": 162.1500819650087,
+        "trueAnomalyDeg": 164.6932016260476,
+        "orbitalPeriodDays": 1680.5890383976632,
+        "meanMotionDegPerDay": 0.21421060817059573,
+        "periapsisKm": 381032531.0409316,
+        "apoapsisKm": 446650670.3842748
+      },
+      "physical": {}
+    },
+    {
+      "name": "Eris",
+      "nameBg": "Ерида",
+      "id": "136199",
+      "parent": null,
+      "type": "dwarf-planet",
+      "orbit": {
+        "semiMajorAxisKm": 10185631734.71926,
+        "semiMajorAxisAU": 68.08674272607317,
+        "eccentricity": 0.4348060665526808,
+        "inclinationDeg": 43.79081828672722,
+        "longitudeAscNodeDeg": 36.0584533432072,
+        "argPerihelionDeg": 150.7049001712684,
+        "meanAnomalyDeg": 210.7652646271786,
+        "trueAnomalyDeg": 193.6520548557394,
+        "orbitalPeriodDays": 205207.04374049214,
+        "meanMotionDegPerDay": 0.001754325745539521,
+        "periapsisKm": 5756857264.791821,
+        "apoapsisKm": 14614406204.64671
+      },
+      "physical": {}
+    },
+    {
+      "name": "Haumea",
+      "nameBg": "Хаумеа",
+      "id": "136108",
+      "parent": null,
+      "type": "dwarf-planet",
+      "orbit": {
+        "semiMajorAxisKm": 6422515040.125915,
+        "semiMajorAxisAU": 42.9318613298011,
+        "eccentricity": 0.1978805141531438,
+        "inclinationDeg": 28.20837859458565,
+        "longitudeAscNodeDeg": 121.8459953520545,
+        "argPerihelionDeg": 241.0210039996241,
+        "meanAnomalyDeg": 221.1061582755679,
+        "trueAnomalyDeg": 208.6467251902844,
+        "orbitalPeriodDays": 102746.7287603907,
+        "meanMotionDegPerDay": 0.00350376118386731,
+        "periapsisKm": 5151624461.8295,
+        "apoapsisKm": 7693405618.422329
+      },
+      "physical": {}
+    },
+    {
+      "name": "Makemake",
+      "nameBg": "Макемаке",
+      "id": "136472",
+      "parent": null,
+      "type": "dwarf-planet",
+      "orbit": {
+        "semiMajorAxisKm": 6792953576.144625,
+        "semiMajorAxisAU": 45.408089997263744,
+        "eccentricity": 0.1629616252181626,
+        "inclinationDeg": 29.03460517852149,
+        "longitudeAscNodeDeg": 79.25512989789948,
+        "argPerihelionDeg": 296.8579296970258,
+        "meanAnomalyDeg": 168.5383729477688,
+        "trueAnomalyDeg": 171.6271868456232,
+        "orbitalPeriodDays": 111763.05863698176,
+        "meanMotionDegPerDay": 0.003221100105798984,
+        "periapsisKm": 5685962821.344566,
+        "apoapsisKm": 7899944330.944683
+      },
+      "physical": {}
+    }
+  ],
+  "moons": [
+    {
+      "name": "Moon",
+      "nameBg": "Луна",
+      "id": "301",
+      "parent": "Earth",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 386712.8208294201,
+        "semiMajorAxisAU": 0.0025850155421324465,
+        "eccentricity": 0.04034704696474715,
+        "inclinationDeg": 5.004154175941119,
+        "longitudeAscNodeDeg": 0.531732989166472,
+        "argPerihelionDeg": 6.557682814330136,
+        "meanAnomalyDeg": 290.7825171697369,
+        "trueAnomalyDeg": 286.3855398816693,
+        "orbitalPeriodDays": 27.53122089836229,
+        "meanMotionDegPerDay": 13.076063765171225,
+        "periapsisKm": 371110.1004855457,
+        "apoapsisKm": 402315.5411732945
+      },
+      "physical": {
+        "geometricAlbedo": 0.12
+      }
+    },
+    {
+      "name": "Phobos",
+      "nameBg": "Фобос",
+      "id": "401",
+      "parent": "Mars",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 9378.768631544004,
+        "semiMajorAxisAU": 0.00006269319601715431,
+        "eccentricity": 0.01559367482014246,
+        "inclinationDeg": 26.37766999967838,
+        "longitudeAscNodeDeg": 85.13091230996636,
+        "argPerihelionDeg": 356.4060881660871,
+        "meanAnomalyDeg": 342.6005509941174,
+        "trueAnomalyDeg": 342.0560992310717,
+        "orbitalPeriodDays": 0.31916779114027094,
+        "meanMotionDegPerDay": 1127.9333629306716,
+        "periapsisKm": 9232.519163290355,
+        "apoapsisKm": 9525.018099797653
+      },
+      "physical": {
+        "radiusKm": 13.1,
+        "geometricAlbedo": 0.06
+      }
+    },
+    {
+      "name": "Deimos",
+      "nameBg": "Деймос",
+      "id": "402",
+      "parent": "Mars",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 23459.63577579622,
+        "semiMajorAxisAU": 0.00015681797919999554,
+        "eccentricity": 0.0002637395029404219,
+        "inclinationDeg": 24.26157855280465,
+        "longitudeAscNodeDeg": 80.74605390828611,
+        "argPerihelionDeg": 21.65246201037153,
+        "meanAnomalyDeg": 273.8943716897566,
+        "trueAnomalyDeg": 273.8642184798708,
+        "orbitalPeriodDays": 1.2626477975739547,
+        "meanMotionDegPerDay": 285.1151371678643,
+        "periapsisKm": 23453.44854311755,
+        "apoapsisKm": 23465.82300847489
+      },
+      "physical": {
+        "radiusKm": 7.8,
+        "geometricAlbedo": 0.06
+      }
+    },
+    {
+      "name": "Io",
+      "nameBg": "Йо",
+      "id": "501",
+      "parent": "Jupiter",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 422028.3496867446,
+        "semiMajorAxisAU": 0.0028210852715482176,
+        "eccentricity": 0.004228419931613188,
+        "inclinationDeg": 2.184262830697117,
+        "longitudeAscNodeDeg": 338.066968919613,
+        "argPerihelionDeg": 164.6533514126175,
+        "meanAnomalyDeg": 74.88524962049125,
+        "trueAnomalyDeg": 75.35366874307537,
+        "orbitalPeriodDays": 1.7713448755968266,
+        "meanMotionDegPerDay": 203.23540884645843,
+        "periapsisKm": 420243.8366012234,
+        "apoapsisKm": 423812.8627722659
+      },
+      "physical": {
+        "radiusKm": 1821.49,
+        "gmKm3s2": 5959.9155,
+        "geometricAlbedo": 0.63
+      }
+    },
+    {
+      "name": "Europa",
+      "nameBg": "Европа",
+      "id": "502",
+      "parent": "Jupiter",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 671228.831475658,
+        "semiMajorAxisAU": 0.004486887602977481,
+        "eccentricity": 0.009740025569562362,
+        "inclinationDeg": 2.245018421035425,
+        "longitudeAscNodeDeg": 326.0277596344292,
+        "argPerihelionDeg": 349.2045643684611,
+        "meanAnomalyDeg": 40.72575250295771,
+        "trueAnomalyDeg": 41.46071467727214,
+        "orbitalPeriodDays": 3.5530499792534997,
+        "meanMotionDegPerDay": 101.3214005156315,
+        "periapsisKm": 664691.0454940577,
+        "apoapsisKm": 677766.6174572583
+      },
+      "physical": {
+        "radiusKm": 1560.8,
+        "gmKm3s2": 3202.7121,
+        "geometricAlbedo": 0.67
+      }
+    },
+    {
+      "name": "Ganymede",
+      "nameBg": "Ганимед",
+      "id": "503",
+      "parent": "Jupiter",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 1070608.269527806,
+        "semiMajorAxisAU": 0.007156574251479677,
+        "eccentricity": 0.001723569500229484,
+        "inclinationDeg": 2.332721144446764,
+        "longitudeAscNodeDeg": 339.4869144536639,
+        "argPerihelionDeg": 0.02754303249978196,
+        "meanAnomalyDeg": 355.7249344187845,
+        "trueAnomalyDeg": 355.7101796462751,
+        "orbitalPeriodDays": 7.1569806832496905,
+        "meanMotionDegPerDay": 50.30054095891996,
+        "periapsisKm": 1068763.001767754,
+        "apoapsisKm": 1072453.537287857
+      },
+      "physical": {
+        "radiusKm": 2631.2,
+        "gmKm3s2": 9887.8328,
+        "geometricAlbedo": 0.43
+      }
+    },
+    {
+      "name": "Callisto",
+      "nameBg": "Калисто",
+      "id": "504",
+      "parent": "Jupiter",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 1882480.486336882,
+        "semiMajorAxisAU": 0.012583604816889162,
+        "eccentricity": 0.007245216892383587,
+        "inclinationDeg": 1.94976938450231,
+        "longitudeAscNodeDeg": 336.7558983297979,
+        "argPerihelionDeg": 32.65151937817475,
+        "meanAnomalyDeg": 126.0198540648681,
+        "trueAnomalyDeg": 126.6877904908721,
+        "orbitalPeriodDays": 16.687232674043646,
+        "meanMotionDegPerDay": 21.573379303326085,
+        "periapsisKm": 1868841.506917692,
+        "apoapsisKm": 1896119.465756073
+      },
+      "physical": {
+        "radiusKm": 2410.3,
+        "gmKm3s2": 7179.2834,
+        "geometricAlbedo": 0.17
+      }
+    },
+    {
+      "name": "Mimas",
+      "nameBg": "Мимас",
+      "id": "601",
+      "parent": "Saturn",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 186037.9857339486,
+        "semiMajorAxisAU": 0.0012435871236899136,
+        "eccentricity": 0.02204734636908454,
+        "inclinationDeg": 29.6180588488817,
+        "longitudeAscNodeDeg": 169.8794188720263,
+        "argPerihelionDeg": 241.5527943312544,
+        "meanAnomalyDeg": 338.670336082046,
+        "trueAnomalyDeg": 337.7272419431131,
+        "orbitalPeriodDays": 0.9474803846767988,
+        "meanMotionDegPerDay": 379.95509545329736,
+        "periapsisKm": 181936.3418246654,
+        "apoapsisKm": 190139.6296432317
+      },
+      "physical": {
+        "radiusKm": 198.8,
+        "massKg": 37500000000000000000,
+        "gmKm3s2": 2.503489,
+        "densityGcm3": 1.152,
+        "geometricAlbedo": 0.6
+      }
+    },
+    {
+      "name": "Enceladus",
+      "nameBg": "Енцелад",
+      "id": "602",
+      "parent": "Saturn",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 238410.2874148122,
+        "semiMajorAxisAU": 0.0015936743370693726,
+        "eccentricity": 0.004659779421123699,
+        "inclinationDeg": 28.04696800716081,
+        "longitudeAscNodeDeg": 169.5362298378296,
+        "argPerihelionDeg": 318.3627043534443,
+        "meanAnomalyDeg": 280.4714796541076,
+        "trueAnomalyDeg": 279.9458522428469,
+        "orbitalPeriodDays": 1.3745332334729803,
+        "meanMotionDegPerDay": 261.90709051857687,
+        "periapsisKm": 237299.3480637324,
+        "apoapsisKm": 239521.2267658919
+      },
+      "physical": {
+        "radiusKm": 252.3,
+        "massKg": 108050000000000000000,
+        "gmKm3s2": 7.210367,
+        "densityGcm3": 1.606,
+        "geometricAlbedo": 1.04
+      }
+    },
+    {
+      "name": "Tethys",
+      "nameBg": "Тетис",
+      "id": "603",
+      "parent": "Saturn",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 294976.1223145954,
+        "semiMajorAxisAU": 0.0019717935886008264,
+        "eccentricity": 0.001081981869526809,
+        "inclinationDeg": 27.14282527519071,
+        "longitudeAscNodeDeg": 168.2125011745463,
+        "argPerihelionDeg": 199.72136450738,
+        "meanAnomalyDeg": 349.9046680989046,
+        "trueAnomalyDeg": 349.8829060520981,
+        "orbitalPeriodDays": 1.8916808019816862,
+        "meanMotionDegPerDay": 190.3069479918976,
+        "periapsisKm": 294656.9634983076,
+        "apoapsisKm": 295295.2811308833
+      },
+      "physical": {
+        "radiusKm": 536.3,
+        "massKg": 617600000000000000000,
+        "gmKm3s2": 41.21,
+        "densityGcm3": 0.956,
+        "geometricAlbedo": 0.8
+      }
+    },
+    {
+      "name": "Dione",
+      "nameBg": "Диона",
+      "id": "604",
+      "parent": "Saturn",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 377646.1031273414,
+        "semiMajorAxisAU": 0.002524408277739888,
+        "eccentricity": 0.002569402795762419,
+        "inclinationDeg": 28.02600642948551,
+        "longitudeAscNodeDeg": 169.507281787898,
+        "argPerihelionDeg": 233.7989888026253,
+        "meanAnomalyDeg": 54.37042697594438,
+        "trueAnomalyDeg": 54.61018911677991,
+        "orbitalPeriodDays": 2.7402796900877626,
+        "meanMotionDegPerDay": 131.37345114887535,
+        "periapsisKm": 376675.7781741573,
+        "apoapsisKm": 378616.4280805255
+      },
+      "physical": {
+        "radiusKm": 562.5,
+        "massKg": 1.09572e21,
+        "gmKm3s2": 73.116,
+        "densityGcm3": 1.469,
+        "geometricAlbedo": 0.6
+      }
+    },
+    {
+      "name": "Rhea",
+      "nameBg": "Рея",
+      "id": "605",
+      "parent": "Saturn",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 527208.2175135791,
+        "semiMajorAxisAU": 0.0035241692615453723,
+        "eccentricity": 0.001130262233859466,
+        "inclinationDeg": 28.19534502201325,
+        "longitudeAscNodeDeg": 170.1054599416973,
+        "argPerihelionDeg": 165.3285640670994,
+        "meanAnomalyDeg": 336.0348785903716,
+        "trueAnomalyDeg": 335.982202707724,
+        "orbitalPeriodDays": 4.520018102122965,
+        "meanMotionDegPerDay": 79.64569872649734,
+        "periapsisKm": 526612.3339759432,
+        "apoapsisKm": 527804.101051215
+      },
+      "physical": {
+        "radiusKm": 764.5,
+        "massKg": 2.309e21,
+        "gmKm3s2": 153.94,
+        "densityGcm3": 1.233,
+        "geometricAlbedo": 0.6
+      }
+    },
+    {
+      "name": "Titan",
+      "nameBg": "Титан",
+      "id": "606",
+      "parent": "Saturn",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 1221970.133669832,
+        "semiMajorAxisAU": 0.00816836581932601,
+        "eccentricity": 0.0288317905724529,
+        "inclinationDeg": 27.71117736818323,
+        "longitudeAscNodeDeg": 169.0716057233001,
+        "argPerihelionDeg": 177.4798658320667,
+        "meanAnomalyDeg": 32.18862839469676,
+        "trueAnomalyDeg": 34.00362492417978,
+        "orbitalPeriodDays": 15.948039198894664,
+        "meanMotionDegPerDay": 22.573307947785285,
+        "periapsisKm": 1186738.546690071,
+        "apoapsisKm": 1257201.720649593
+      },
+      "physical": {
+        "radiusKm": 2575.5,
+        "massKg": 1.3455299999999999e23,
+        "gmKm3s2": 8978.14,
+        "densityGcm3": 1.88,
+        "geometricAlbedo": 0.2
+      }
+    },
+    {
+      "name": "Iapetus",
+      "nameBg": "Япет",
+      "id": "608",
+      "parent": "Saturn",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 3559545.112235191,
+        "semiMajorAxisAU": 0.023794089418380945,
+        "eccentricity": 0.02913581671776705,
+        "inclinationDeg": 17.02906569526693,
+        "longitudeAscNodeDeg": 138.8841095474434,
+        "argPerihelionDeg": 232.0676552838864,
+        "meanAnomalyDeg": 244.7544955497795,
+        "trueAnomalyDeg": 241.7822106685678,
+        "orbitalPeriodDays": 79.29738415861446,
+        "meanMotionDegPerDay": 4.539872327691297,
+        "periapsisKm": 3455834.858246482,
+        "apoapsisKm": 3663255.366223899
+      },
+      "physical": {
+        "radiusKm": 734.5,
+        "massKg": 1.8059e21,
+        "gmKm3s2": 120.52,
+        "densityGcm3": 1.088,
+        "geometricAlbedo": 0.6
+      }
+    },
+    {
+      "name": "Miranda",
+      "nameBg": "Миранда",
+      "id": "701",
+      "parent": "Uranus",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 190949.1710343535,
+        "semiMajorAxisAU": 0.0012764163697040743,
+        "eccentricity": 0.0004168403932356535,
+        "inclinationDeg": 97.71217124735864,
+        "longitudeAscNodeDeg": 167.6616469560015,
+        "argPerihelionDeg": 221.8150094164971,
+        "meanAnomalyDeg": 0.06545933361639983,
+        "trueAnomalyDeg": 0.06551393424233005,
+        "orbitalPeriodDays": 2.520880568460376,
+        "meanMotionDegPerDay": 142.80724144732864,
+        "periapsisKm": 190869.5757068116,
+        "apoapsisKm": 191028.7663618955
+      },
+      "physical": {
+        "radiusKm": 581.1,
+        "gmKm3s2": 83.43,
+        "geometricAlbedo": 0.34
+      }
+    },
+    {
+      "name": "Ariel",
+      "nameBg": "Ариел",
+      "id": "702",
+      "parent": "Uranus",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 265985.705685253,
+        "semiMajorAxisAU": 0.0017780046229311274,
+        "eccentricity": 0.004256841351746455,
+        "inclinationDeg": 97.70776863022174,
+        "longitudeAscNodeDeg": 167.7224303594129,
+        "argPerihelionDeg": 58.94882501554574,
+        "meanAnomalyDeg": 350.3416647058435,
+        "trueAnomalyDeg": 350.2593941377514,
+        "orbitalPeriodDays": 4.14441252524028,
+        "meanMotionDegPerDay": 86.86393977615161,
+        "periapsisKm": 264853.4467343185,
+        "apoapsisKm": 267117.9646361874
+      },
+      "physical": {
+        "radiusKm": 584.7,
+        "gmKm3s2": 85.4,
+        "geometricAlbedo": 0.18
+      }
+    },
+    {
+      "name": "Umbriel",
+      "nameBg": "Умбриел",
+      "id": "703",
+      "parent": "Uranus",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 436301.8818784654,
+        "semiMajorAxisAU": 0.0029164979410262787,
+        "eccentricity": 0.001255546763317242,
+        "inclinationDeg": 97.76506577680153,
+        "longitudeAscNodeDeg": 167.6403085284309,
+        "argPerihelionDeg": 222.1560658181012,
+        "meanAnomalyDeg": 14.78489057364972,
+        "trueAnomalyDeg": 14.82166195754489,
+        "orbitalPeriodDays": 8.706648481043535,
+        "meanMotionDegPerDay": 41.34771270297709,
+        "periapsisKm": 435754.0844628436,
+        "apoapsisKm": 436849.6792940872
+      },
+      "physical": {
+        "radiusKm": 788.9,
+        "gmKm3s2": 222.8,
+        "geometricAlbedo": 0.27
+      }
+    },
+    {
+      "name": "Titania",
+      "nameBg": "Титания",
+      "id": "704",
+      "parent": "Uranus",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 583429.8978654045,
+        "semiMajorAxisAU": 0.0038999879820174775,
+        "eccentricity": 0.001469525076060168,
+        "inclinationDeg": 97.90543361695882,
+        "longitudeAscNodeDeg": 167.7117901461239,
+        "argPerihelionDeg": 222.894322947751,
+        "meanAnomalyDeg": 216.1876056872358,
+        "trueAnomalyDeg": 216.0883271869261,
+        "orbitalPeriodDays": 13.463368243808173,
+        "meanMotionDegPerDay": 26.73922256903019,
+        "periapsisKm": 582572.533000368,
+        "apoapsisKm": 584287.2627304409
+      },
+      "physical": {
+        "radiusKm": 761.4,
+        "gmKm3s2": 205.34,
+        "geometricAlbedo": 0.24
+      }
+    },
+    {
+      "name": "Oberon",
+      "nameBg": "Оберон",
+      "id": "705",
+      "parent": "Uranus",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 129874.323849443,
+        "semiMajorAxisAU": 0.0008681562327173083,
+        "eccentricity": 0.001404592504059823,
+        "inclinationDeg": 100.5425119455902,
+        "longitudeAscNodeDeg": 164.1895699412871,
+        "argPerihelionDeg": 38.26957664130526,
+        "meanAnomalyDeg": 31.40757510474053,
+        "trueAnomalyDeg": 31.49157792351408,
+        "orbitalPeriodDays": 1.4140459652001285,
+        "meanMotionDegPerDay": 254.588612293837,
+        "periapsisKm": 129691.9033476942,
+        "apoapsisKm": 130056.7443511917
+      },
+      "physical": {
+        "radiusKm": 240,
+        "gmKm3s2": 4.3,
+        "geometricAlbedo": 0.27
+      }
+    },
+    {
+      "name": "Triton",
+      "nameBg": "Тритон",
+      "id": "801",
+      "parent": "Neptune",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 354767.7872894862,
+        "semiMajorAxisAU": 0.002371476182310971,
+        "eccentricity": 0.00002663948902982815,
+        "inclinationDeg": 129.1702637533716,
+        "longitudeAscNodeDeg": 222.3928586890717,
+        "argPerihelionDeg": 340.2388925884858,
+        "meanAnomalyDeg": 30.32173080462834,
+        "trueAnomalyDeg": 30.32327200004133,
+        "orbitalPeriodDays": 5.877118949823529,
+        "meanMotionDegPerDay": 61.25450294158325,
+        "periapsisKm": 354758.3364569086,
+        "apoapsisKm": 354777.2381220638
+      },
+      "physical": {
+        "radiusKm": 1352.6,
+        "gmKm3s2": 1428.495,
+        "geometricAlbedo": 0.7
+      }
+    },
+    {
+      "name": "Charon",
+      "nameBg": "Харон",
+      "id": "901",
+      "parent": "Pluto",
+      "type": "moon",
+      "orbit": {
+        "semiMajorAxisKm": 19595.75876824154,
+        "semiMajorAxisAU": 0.0001309895567132664,
+        "eccentricity": 0.0001600638544019261,
+        "inclinationDeg": 112.8878527599322,
+        "longitudeAscNodeDeg": 227.3929295750349,
+        "argPerihelionDeg": 172.5277815341222,
+        "meanAnomalyDeg": 23.17104818318444,
+        "trueAnomalyDeg": 23.1782666605551,
+        "orbitalPeriodDays": 6.387219012301282,
+        "meanMotionDegPerDay": 56.362557680685185,
+        "periapsisKm": 19592.62219556316,
+        "apoapsisKm": 19598.89534091991
+      },
+      "physical": {
+        "gmKm3s2": 106.1
+      }
+    }
+  ]
+}

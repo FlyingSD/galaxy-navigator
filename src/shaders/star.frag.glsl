@@ -10,23 +10,32 @@ void main() {
 
   if (dist > 0.5) discard;
 
-  // Sharp bright core — tight gaussian
+  // Sharp pinpoint core
   float core = exp(-dist * dist * 80.0);
 
-  // Subtle glow only for bright stars (vSize > 4)
-  float isBright = smoothstep(4.0, 8.0, vSize);
-  float glow = exp(-dist * dist * 12.0) * 0.3 * isBright;
+  // Glow halo — starts at vSize 5 (interactive threshold), full at 15
+  float isBright = smoothstep(5.0, 15.0, vSize);
+  float glow = exp(-dist * dist * 6.0) * 0.55 * isBright;
 
-  // Diffraction spikes for very bright stars (vSize > 8)
-  float isVeryBright = smoothstep(8.0, 14.0, vSize);
+  // Diffraction spikes for very bright stars (vSize > 15)
+  float isVeryBright = smoothstep(15.0, 30.0, vSize);
   float angle = atan(center.y, center.x);
-  float spikes = pow(abs(cos(angle * 2.0)), 60.0);
-  float spikeGlow = spikes * exp(-dist * 4.0) * 0.25 * isVeryBright;
+  float spikes = pow(abs(cos(angle * 2.0)), 40.0);
+  float spikeGlow = spikes * exp(-dist * 2.5) * 0.45 * isVeryBright;
 
-  // White-hot center for bright stars
-  vec3 finalColor = mix(vColor, vec3(1.0), core * isBright * 0.5);
+  // White-hot core for bright stars — makes them stand out from background
+  float coreWhite = core * smoothstep(8.0, 25.0, vSize) * 0.6;
+  vec3 finalColor = mix(vColor, vec3(1.0), coreWhite);
+
+  // Strong color saturation — reds/blues unmistakable
+  float lum = dot(finalColor, vec3(0.299, 0.587, 0.114));
+  finalColor = mix(vec3(lum), finalColor, 1.7);
 
   float alpha = clamp(core + glow + spikeGlow, 0.0, 1.0);
+
+  // Brightness boost — bypass tone mapping, full punch
+  finalColor *= 1.4;
+
   alpha *= u_opacity;
 
   gl_FragColor = vec4(finalColor * alpha, alpha);

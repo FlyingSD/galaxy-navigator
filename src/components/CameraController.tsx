@@ -113,14 +113,29 @@ export function CameraController() {
       // Get forward direction from camera quaternion
       _forward.set(0, 0, -1).applyQuaternion(cameraQuat);
 
-      // Adaptive speed: faster when far from origin
+      // Adaptive speed: faster when far from origin, capped to prevent runaway
       const distFromOrigin = worldOffset.length();
-      const speedScale = Math.max(1, distFromOrigin * 0.02);
+      const speedScale = Math.max(1, Math.min(distFromOrigin * 0.002, 50));
       const raw = Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 150);
-      const speed = raw * -0.15 * speedScale;
+      let speed = raw * -0.05 * speedScale;
 
-      // Move world offset (camera moves forward = worldOffset increases along forward)
+      // Exponential dampening beyond star field — rubber band effect
+      // Stars extend to ~160,000 units; beyond 250,000 scrolling decays exponentially
+      const SOFT_LIMIT = 250_000;
+      const HARD_LIMIT = 400_000;
+      if (distFromOrigin > SOFT_LIMIT) {
+        const excess = (distFromOrigin - SOFT_LIMIT) / 50_000;
+        speed *= Math.exp(-excess * 3);
+      }
+
+      // Move world offset
       worldOffset.addScaledVector(_forward, speed);
+
+      // Safety net — absolute maximum distance
+      const newDist = worldOffset.length();
+      if (newDist > HARD_LIMIT) {
+        worldOffset.multiplyScalar(HARD_LIMIT / newDist);
+      }
     };
 
     // --- Keyboard (use e.code for layout-independent physical keys) ---
@@ -145,6 +160,14 @@ export function CameraController() {
         }
         if (store.focusedConstellation) {
           store.setFocusedConstellation(null);
+          handled = true;
+        }
+        // Exit constellation or star detail → back to galaxy
+        if (store.activeScene.type === 'constellation-detail') {
+          store.swapToGalaxy();
+          handled = true;
+        } else if (store.activeScene.type === 'star-detail') {
+          store.swapToGalaxy();
           handled = true;
         }
 
@@ -318,16 +341,37 @@ export function CameraController() {
 
         if (!alreadyActive) {
           // Pre-mount StarDetail invisible for shader pre-compilation
-          if (t >= 0.3 && store.activeScene.type === 'galaxy' && !store.viewingStar) {
-            store.setViewingStar(flyTarget.systemId);
-            debugLog(`pre-mount → ${flyTarget.systemId}`);
+          if (t >= 0.3) {
+            const alreadyMounted =
+              store.viewingStar === flyTarget.systemId ||
+              store.pendingStarSystem === flyTarget.systemId;
+
+            if (!alreadyMounted) {
+              const gp = flyTarget.galaxyPosition ?? ([0, 0, 0] as [number, number, number]);
+              if (store.activeScene.type === 'galaxy') {
+                // Galaxy → star: mount in primary slot
+                store.setViewingStar(flyTarget.systemId, gp);
+                debugLog(`pre-mount → ${flyTarget.systemId}`);
+              } else if (store.activeScene.type === 'star-detail') {
+                // Star → star: mount in the inactive slot (double-buffer)
+                const activeId = store.activeScene.systemId;
+                if (store.viewingStar !== activeId) {
+                  store.setViewingStar(flyTarget.systemId, gp);
+                  debugLog(`pre-mount (viewing) → ${flyTarget.systemId}`);
+                } else {
+                  store.setPendingStarSystem(flyTarget.systemId, gp);
+                  debugLog(`pre-mount (pending) → ${flyTarget.systemId}`);
+                }
+              }
+            }
           }
 
-          // Toggle visibility (galaxy hidden, star visible — no React unmount)
+          // Swap to star-detail scene
           if (t >= 0.5) {
             lastFlightDirection.copy(flyTarget.position).sub(flightStartPos.current).normalize();
+            const gp = flyTarget.galaxyPosition ?? ([0, 0, 0] as [number, number, number]);
             debugLog(`swap → star-detail ${flyTarget.systemId}`);
-            store.swapToStarSystem(flyTarget.systemId);
+            store.swapToStarSystem(flyTarget.systemId, gp);
             cameraState.current = 'idle';
             // Sync camera NOW — swapToStarSystem changed worldOffset/cameraQuat
             // Without this, camera renders 1 frame with old orientation + new world position
@@ -338,10 +382,35 @@ export function CameraController() {
         }
       }
 
-      if (t >= 1) {
-        if (flyTarget.constellationAbbr) {
-          useAppStore.getState().setFocusedConstellation(flyTarget.constellationAbbr);
+      // Constellation swap — same mechanism as star systems
+      if (flyTarget.constellationAbbr) {
+        const store = useAppStore.getState();
+        const alreadyActive =
+          store.activeScene.type === 'constellation-detail' &&
+          store.activeScene.abbr === flyTarget.constellationAbbr;
+
+        if (!alreadyActive) {
+          // Pre-mount at t=0.3
+          if (t >= 0.3 && store.viewingConstellation !== flyTarget.constellationAbbr) {
+            store.setViewingConstellation(flyTarget.constellationAbbr);
+            debugLog(`pre-mount → constellation ${flyTarget.constellationAbbr}`);
+          }
+
+          // Swap at t=0.5
+          if (t >= 0.5) {
+            debugLog(`swap → constellation-detail ${flyTarget.constellationAbbr}`);
+            store.swapToConstellation(flyTarget.constellationAbbr);
+            setFlyTarget(null);
+            flightState.intensity = 0;
+            cameraState.current = 'idle';
+            camera.position.set(0, 0, 0);
+            camera.quaternion.copy(cameraQuat);
+            return;
+          }
         }
+      }
+
+      if (t >= 1) {
         debugLog('arrived (idle)');
         setFlyTarget(null);
         cameraState.current = 'idle';

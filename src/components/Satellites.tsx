@@ -48,9 +48,10 @@ function SatelliteModel({ sat }: { sat: SatelliteData }) {
     const t = clock.getElapsedTime();
 
     if (groupRef.current) {
-      // Calculate parent planet position
-      const px = Math.cos(t * planet.orbitSpeed * 10) * planet.distance;
-      const pz = Math.sin(t * planet.orbitSpeed * 10) * planet.distance;
+      // Calculate parent planet position (simplified circular for satellite tracking)
+      const orbSpeed = ((2 * Math.PI) / (planet.orbitalPeriodDays * 86400)) * 10 * 86400;
+      const px = Math.cos(t * orbSpeed) * planet.distance;
+      const pz = Math.sin(t * orbSpeed) * planet.distance;
 
       // Orbit around parent
       groupRef.current.position.set(

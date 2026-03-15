@@ -1,6 +1,9 @@
 import { constelations } from 'three-starmap/src/data/ConstellationLines.js';
 import { stars } from '../core/starPositions';
 
+/** Radius of the constellation sky sphere (must be > HARD_LIMIT 400,000) */
+export const CONSTELLATION_SKY_RADIUS = 450_000;
+
 /**
  * Important constellations only — zodiac + most recognizable.
  * Bulgarian names verified for quality.
@@ -43,18 +46,11 @@ const CONSTELLATION_NAMES_BG: Record<string, string> = {
 /** Set of constellation abbreviations we render (for filtering lines) */
 export const VISIBLE_CONSTELLATIONS = new Set(Object.keys(CONSTELLATION_NAMES_BG));
 
-// Sphere radius for label centers (matches ConstellationLines)
-const LINE_RADIUS = 4500;
-
-// Build HR → position projected onto sphere (labels sit on the constellation sphere)
+// Real 3D star positions — no sphere projection
 const hrToPos = new Map<number, { x: number; y: number; z: number }>();
 for (const star of stars) {
   if (star.hr > 0) {
-    const len = Math.sqrt(star.x * star.x + star.y * star.y + star.z * star.z);
-    if (len > 0.01) {
-      const scale = LINE_RADIUS / len;
-      hrToPos.set(star.hr, { x: star.x * scale, y: star.y * scale, z: star.z * scale });
-    }
+    hrToPos.set(star.hr, { x: star.x, y: star.y, z: star.z });
   }
 }
 
@@ -100,10 +96,16 @@ export function computeConstellationCenters(): ConstellationCenter[] {
     }
 
     if (count > 0) {
+      // Project center onto sky sphere (same radius as constellation lines)
+      const ax = sx / count,
+        ay = sy / count,
+        az = sz / count;
+      const len = Math.sqrt(ax * ax + ay * ay + az * az);
+      const s = len > 0.001 ? CONSTELLATION_SKY_RADIUS / len : 0;
       results.push({
         abbr,
         nameBg,
-        center: [sx / count, sy / count, sz / count],
+        center: [ax * s, ay * s, az * s],
       });
     }
   }

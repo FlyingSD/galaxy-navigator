@@ -7,6 +7,7 @@ import { type StarSystemStar, type Exoplanet } from '../data/starSystems';
 import { getAllSystemsCached, type UnifiedSystem } from '../data/exoplanetLoader';
 import { bvToRgb } from '../lib/starColors';
 import { getPlanetVisualProfile, type PlanetVisualProfile } from '../lib/planetClassifier';
+import { spectralDescription } from '../lib/stellarPhysics';
 import { worldOffset, cameraQuat, dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
 
 // GLSL shaders (CosmosJourneyer, AGPLv3, adapted for Three.js)
@@ -83,7 +84,8 @@ function computeSystemLayout(starSolarRadii: number, planets: Exoplanet[]): Syst
   const starBase = Math.max(1.5, Math.log10(starSolarRadii + 1) * 5 + 1.5);
   const innermost = adjustedRadii.length > 0 ? adjustedRadii[0] : 30;
   const starSize = Math.min(starBase, innermost * 0.5);
-  const glowSize = starSize * 8;
+  // Glow proportional to star but capped — prevents screen-filling bloom for solo stars
+  const glowSize = Math.min(starSize * 8, 40);
 
   return { starSize, glowSize, planetSizes, orbitRadii };
 }
@@ -203,16 +205,24 @@ export function StarDetail({ systemId }: { systemId: string }) {
   }, [hostLayout]);
 
   // Camera setup — only for DIRECT swaps (no fly-to, e.g. Systems tab click).
-  // Mid-flight arrivals already have the camera positioned by CameraController.
+  // Mid-flight arrivals already have the camera positioned by CameraController/store.
   useEffect(() => {
     const store = useAppStore.getState();
     // If flying, camera is already moving — don't override
     if (store.flyTarget) return;
 
-    const dist = maxOrbit * 1.4 + 10;
-    worldOffset.set(0, dist * 0.3, dist);
+    // Get the star's galaxy position from the active scene
+    const scene = store.activeScene;
+    const gp = scene.type === 'star-detail' ? scene.galaxyPosition : [0, 0, 0];
 
-    const lookDir = worldOffset.clone().negate().normalize();
+    const dist = maxOrbit * 1.4 + 10;
+    worldOffset.set(gp[0], gp[1] + dist * 0.3, gp[2] + dist);
+
+    const lookDir = new THREE.Vector3(
+      gp[0] - worldOffset.x,
+      gp[1] - worldOffset.y,
+      gp[2] - worldOffset.z,
+    ).normalize();
     const lookMat = new THREE.Matrix4().lookAt(
       new THREE.Vector3(),
       lookDir,
@@ -322,10 +332,38 @@ export function StarDetail({ systemId }: { systemId: string }) {
           outlineWidth={0.02}
           outlineColor="#000"
         >
-          {system.planetCount} планет{system.planetCount === 1 ? 'а' : 'и'}
-          {system.hasHabitable ? ' · има обитаеми кандидати' : ''}
+          {system.planetCount > 0
+            ? `${system.planetCount} планет${system.planetCount === 1 ? 'а' : 'и'}${system.hasHabitable ? ' · има обитаеми кандидати' : ''}`
+            : `${spectralDescription(hostStar.type)} · Няма открити екзопланети`}
         </Text>
       </Billboard>
+
+      {/* NASA stellar data (for systems with detailed info) */}
+      {system.nasaStar && (
+        <Billboard follow position={[0, 25.5, 0]}>
+          <Text
+            fontSize={0.55}
+            color="#4a5568"
+            anchorX="center"
+            outlineWidth={0.02}
+            outlineColor="#000"
+          >
+            {[
+              system.nasaStar.age != null
+                ? `Възраст: ${system.nasaStar.age.toFixed(1)} млрд. г.`
+                : null,
+              system.nasaStar.luminosity != null
+                ? `Светимост: ${Math.pow(10, system.nasaStar.luminosity).toFixed(2)}L☉`
+                : null,
+              system.nasaStar.rotationPeriod != null
+                ? `Ротация: ${system.nasaStar.rotationPeriod.toFixed(1)} дни`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+        </Billboard>
+      )}
 
       {/* Description (only for curated systems) */}
       {system.description && (
@@ -371,9 +409,9 @@ function HostStarMesh({
 
   return (
     <group>
-      {/* Star lighting for planets — same pattern as Sun.tsx */}
-      <pointLight color={color} intensity={200} distance={200} decay={1} />
-      <pointLight color={color} intensity={50} distance={100} decay={2} />
+      {/* Star lighting for planets */}
+      <pointLight color={color} intensity={80} distance={200} decay={1.5} />
+      <pointLight color={color} intensity={20} distance={100} decay={2} />
 
       {/* Star mesh */}
       <mesh ref={meshRef}>
@@ -387,7 +425,7 @@ function HostStarMesh({
           map={glowTexture}
           color={color}
           transparent
-          opacity={0.9}
+          opacity={0.65}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
           toneMapped={false}

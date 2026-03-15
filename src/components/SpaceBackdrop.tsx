@@ -1,9 +1,11 @@
-import { MilkyWayBackground } from './MilkyWayBackground';
+// MilkyWayBackground temporarily disabled for visual testing
+// import { MilkyWayBackground } from './MilkyWayBackground';
 import { Starfield } from './Starfield';
-import { ConstellationLines } from './ConstellationLines';
 import { StarLabels } from './StarLabels';
 import { ConstellationLabels } from './ConstellationLabels';
+import { StarInteraction } from './StarInteraction';
 import { SunBeacon } from './SunBeacon';
+import { useAppStore } from '../stores/useAppStore';
 
 interface SpaceBackdropProps {
   /** Show the Sun beacon point (useful when away from solar system) */
@@ -24,13 +26,15 @@ export function SpaceBackdrop({
   showStarLabels = true,
   showConstellationLabels = true,
 }: SpaceBackdropProps) {
+  const showConstellations = useAppStore((s) => s.showConstellations);
+
   return (
     <>
-      <MilkyWayBackground />
+      {/* <MilkyWayBackground /> */}
       <Starfield />
-      <ConstellationLines />
       {showStarLabels && <StarLabels />}
-      {showConstellationLabels && <ConstellationLabels />}
+      {showStarLabels && <StarInteraction />}
+      {showConstellations && showConstellationLabels && <ConstellationLabels />}
       {showSunBeacon && <SunBeacon />}
     </>
   );

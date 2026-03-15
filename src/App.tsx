@@ -2,6 +2,7 @@ import { useEffect, useCallback } from 'react';
 import { SolarSystem } from './components/SolarSystem';
 import { InfoPanel } from './components/InfoPanel';
 import { POIPanel } from './components/POIPanel';
+import { StarTooltip } from './components/StarTooltip';
 import { DebugOverlay } from './components/DebugOverlay';
 import { WebGLErrorBoundary } from './components/WebGLErrorBoundary';
 import { useAppStore } from './stores/useAppStore';
@@ -41,6 +42,8 @@ const NAMES_BG: Record<string, string> = {
 function App() {
   const showOctree = useAppStore((s) => s.showOctree);
   const toggleOctree = useAppStore((s) => s.toggleOctree);
+  const showConstellations = useAppStore((s) => s.showConstellations);
+  const toggleConstellations = useAppStore((s) => s.toggleConstellations);
   const focusedConstellation = useAppStore((s) => s.focusedConstellation);
   const viewingConstellation = useAppStore((s) => s.viewingConstellation);
   const sceneFading = useAppStore((s) => s.sceneFading);
@@ -55,27 +58,9 @@ function App() {
     return () => clearTimeout(timer);
   }, [viewingConstellation, sceneFading]);
 
-  // "Explore" button → warp into constellation detail
-  const handleExplore = useCallback(() => {
-    const abbr = useAppStore.getState().focusedConstellation;
-    if (!abbr) return;
-    useAppStore.getState().setSceneFading(true);
-    setTimeout(() => {
-      useAppStore.getState().setViewingConstellation(abbr);
-    }, 700);
-  }, []);
-
-  // Exit detail view → warp back to constellation viewing position
+  // Exit detail view → swap back to galaxy
   const handleExitConstellation = useCallback(() => {
-    const abbr = useAppStore.getState().viewingConstellation;
-    useAppStore.getState().setSceneFading(true);
-    setTimeout(() => {
-      const store = useAppStore.getState();
-      store.setViewingConstellation(null);
-      if (abbr) {
-        store.setReturnToConstellation(abbr);
-      }
-    }, 500);
+    useAppStore.getState().swapToGalaxy();
   }, []);
 
   const focusedName = focusedConstellation
@@ -122,19 +107,7 @@ function App() {
         )}
       </div>
 
-      {/* "Explore" button — appears after fly-to arrives at constellation */}
-      {focusedConstellation && !viewingConstellation && (
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 animate-slide-in">
-          <button
-            onClick={handleExplore}
-            className="px-6 py-2.5 bg-blue-500/20 hover:bg-blue-500/30 backdrop-blur-lg border border-blue-400/30 rounded-xl text-sm text-blue-200 transition-colors cursor-pointer"
-          >
-            Разгледай {focusedName}
-          </button>
-        </div>
-      )}
-
-      {/* Back button — in detail view */}
+      {/* Back button — in constellation detail view */}
       {viewingConstellation && (
         <div className="absolute bottom-6 left-6 z-10">
           <button
@@ -162,6 +135,16 @@ function App() {
       {!viewingConstellation && !focusedConstellation && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3">
           <button
+            onClick={toggleConstellations}
+            className={`px-3 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer border ${
+              showConstellations
+                ? 'bg-blue-500/20 border-blue-500/40 text-blue-400'
+                : 'bg-white/5 border-white/10 text-white/40'
+            }`}
+          >
+            Съзвездия {showConstellations ? 'ВКЛ' : 'ИЗКЛ'}
+          </button>
+          <button
             onClick={toggleOctree}
             className={`px-3 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer border ${
               showOctree
@@ -174,6 +157,7 @@ function App() {
         </div>
       )}
 
+      <StarTooltip />
       <DebugOverlay />
       {!viewingConstellation && <POIPanel />}
       <InfoPanel />

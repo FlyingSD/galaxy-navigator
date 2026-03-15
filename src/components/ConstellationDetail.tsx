@@ -1,10 +1,8 @@
-import { useMemo, useEffect, useCallback, useRef } from 'react';
-import { CameraControls, Text, Billboard } from '@react-three/drei';
-import { useThree } from '@react-three/fiber';
+import { useMemo, useEffect } from 'react';
+import { Text, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
 import { constelations } from 'three-starmap/src/data/ConstellationLines.js';
 import { stars } from '../core/starPositions';
-import { useAppStore } from '../stores/useAppStore';
 import { bvToRgb } from '../lib/starColors';
 
 // How large the constellation appears on screen
@@ -225,8 +223,6 @@ function createStarTexture(): THREE.Texture {
 
 export function ConstellationDetail({ abbr }: { abbr: string }) {
   const data = useMemo(() => extractConstellationData(abbr), [abbr]);
-  const controlsRef = useRef<CameraControls>(null);
-  const { camera } = useThree();
 
   // Star glow texture (created once)
   const starTexture = useMemo(() => createStarTexture(), []);
@@ -237,34 +233,6 @@ export function ConstellationDetail({ abbr }: { abbr: string }) {
       starTexture.dispose();
     };
   }, [starTexture]);
-
-  // Position camera facing the constellation on mount
-  useEffect(() => {
-    const controls = controlsRef.current;
-    if (!controls) return;
-    void controls.setLookAt(0, 0, 70, 0, 0, 0, false);
-  }, [abbr]);
-
-  // ESC to exit — warp back to constellation viewing position
-  const exitView = useCallback(() => {
-    const currentAbbr = useAppStore.getState().viewingConstellation;
-    useAppStore.getState().setSceneFading(true);
-    setTimeout(() => {
-      const store = useAppStore.getState();
-      store.setViewingConstellation(null);
-      if (currentAbbr) {
-        store.setReturnToConstellation(currentAbbr);
-      }
-    }, 500);
-  }, []);
-
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') exitView();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [exitView]);
 
   if (!data) return null;
 
@@ -327,17 +295,6 @@ export function ConstellationDetail({ abbr }: { abbr: string }) {
 
       {/* Subtle background stars */}
       <BackgroundStars />
-
-      {/* Orbit controls */}
-      <CameraControls
-        ref={controlsRef}
-        camera={camera}
-        makeDefault
-        minDistance={25}
-        maxDistance={180}
-        smoothTime={0.25}
-        draggingSmoothTime={0.08}
-      />
     </>
   );
 }

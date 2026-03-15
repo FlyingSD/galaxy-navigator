@@ -1,4 +1,4 @@
-export interface OctreeObject {
+interface OctreeObject {
   x: number;
   y: number;
   z: number;
@@ -128,6 +128,117 @@ export class OctreeNode {
         child.queryRadiusRecursive(px, py, pz, radius, result);
       }
     }
+  }
+
+  /**
+   * Find all objects near a ray.  Uses ray-AABB slab intersection for tree
+   * pruning, then angular distance at leaves.
+   * @param ox,oy,oz  ray origin
+   * @param dx,dy,dz  ray direction (must be normalized)
+   * @param angularThreshold  max angle in radians between ray and object direction from origin
+   */
+  queryRay(
+    ox: number,
+    oy: number,
+    oz: number,
+    dx: number,
+    dy: number,
+    dz: number,
+    angularThreshold: number,
+  ): OctreeObject[] {
+    // Linear margin: at the farthest octree extent, the angular threshold
+    // maps to this perpendicular distance.  Conservative expansion for AABB test.
+    const margin = angularThreshold * (this.half * 2);
+    const results: OctreeObject[] = [];
+    this.queryRayRecursive(ox, oy, oz, dx, dy, dz, margin, angularThreshold, results);
+    return results;
+  }
+
+  private queryRayRecursive(
+    ox: number,
+    oy: number,
+    oz: number,
+    dx: number,
+    dy: number,
+    dz: number,
+    margin: number,
+    angularThreshold: number,
+    results: OctreeObject[],
+  ): void {
+    if (!this.rayIntersectsAABB(ox, oy, oz, dx, dy, dz, margin)) return;
+
+    if (this.isLeaf) {
+      for (const obj of this.objects) {
+        // Angular distance from ray direction to object direction from ray origin
+        const rx = obj.x - ox;
+        const ry = obj.y - oy;
+        const rz = obj.z - oz;
+        const len = Math.sqrt(rx * rx + ry * ry + rz * rz);
+        if (len < 0.001) continue;
+        const invLen = 1 / len;
+        const dot = rx * invLen * dx + ry * invLen * dy + rz * invLen * dz;
+        if (dot >= Math.cos(angularThreshold)) {
+          results.push(obj);
+        }
+      }
+      return;
+    }
+
+    if (this.children) {
+      for (const child of this.children) {
+        child.queryRayRecursive(ox, oy, oz, dx, dy, dz, margin, angularThreshold, results);
+      }
+    }
+  }
+
+  /** Ray-AABB intersection (slab method) with margin expansion. */
+  private rayIntersectsAABB(
+    ox: number,
+    oy: number,
+    oz: number,
+    dx: number,
+    dy: number,
+    dz: number,
+    margin: number,
+  ): boolean {
+    const minX = this.cx - this.half - margin;
+    const maxX = this.cx + this.half + margin;
+    const minY = this.cy - this.half - margin;
+    const maxY = this.cy + this.half + margin;
+    const minZ = this.cz - this.half - margin;
+    const maxZ = this.cz + this.half + margin;
+
+    let tmin = -Infinity;
+    let tmax = Infinity;
+
+    if (Math.abs(dx) > 1e-8) {
+      const t1 = (minX - ox) / dx;
+      const t2 = (maxX - ox) / dx;
+      tmin = Math.max(tmin, Math.min(t1, t2));
+      tmax = Math.min(tmax, Math.max(t1, t2));
+    } else if (ox < minX || ox > maxX) {
+      return false;
+    }
+
+    if (Math.abs(dy) > 1e-8) {
+      const t1 = (minY - oy) / dy;
+      const t2 = (maxY - oy) / dy;
+      tmin = Math.max(tmin, Math.min(t1, t2));
+      tmax = Math.min(tmax, Math.max(t1, t2));
+    } else if (oy < minY || oy > maxY) {
+      return false;
+    }
+
+    if (Math.abs(dz) > 1e-8) {
+      const t1 = (minZ - oz) / dz;
+      const t2 = (maxZ - oz) / dz;
+      tmin = Math.max(tmin, Math.min(t1, t2));
+      tmax = Math.min(tmax, Math.max(t1, t2));
+    } else if (oz < minZ || oz > maxZ) {
+      return false;
+    }
+
+    return tmax >= Math.max(tmin, 0);
   }
 
   objectCount(): number {

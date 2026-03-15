@@ -31,3 +31,55 @@
   opacity: 1;
   transition: none;
 }
+
+/* --- Star hover reticle (targeting circle) --- */
+
+/* Focus spin: scale down from 2.5× + full rotation in 1s */
+.reticle-focus {
+  animation: reticle-focus 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-origin: center;
+}
+
+@keyframes reticle-focus {
+  0% {
+    transform: scale(2.5) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1) rotate(360deg);
+    opacity: 1;
+  }
+}
+
+/* Slow idle spin after focus completes */
+.reticle-idle {
+  animation: reticle-idle 8s linear infinite;
+}
+
+@keyframes reticle-idle {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Tooltip info fade-in from left */
+.tooltip-info-in {
+  animation: tooltip-info-in 0.35s ease-out forwards;
+}
+
+@keyframes tooltip-info-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}

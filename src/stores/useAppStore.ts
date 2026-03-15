@@ -23,28 +23,36 @@ interface AppState {
   focusedConstellation: string | null; // arrived at, showing "Explore" button
   viewingConstellation: string | null; // in detail view
   viewingStar: string | null; // in star system detail view
+  viewingStarGalaxyPos: [number, number, number] | null; // galaxy position of viewingStar
   returnToConstellation: string | null; // restore camera here after exiting detail
   sceneFading: boolean;
   showOctree: boolean;
+  showConstellations: boolean;
   webglLost: boolean;
 
   // Scene system
   activeScene: CanvasScene;
+  pendingStarSystem: string | null; // pre-mounted next star for star-to-star hops
+  pendingStarGalaxyPos: [number, number, number] | null;
 
   toggleOctree: () => void;
+  toggleConstellations: () => void;
   selectPlanet: (planet: PlanetData | null) => void;
   setCameraTarget: (position: THREE.Vector3, radius: number) => void;
   clearCameraTarget: () => void;
   setFlyTarget: (target: FlyTarget | null) => void;
   setFocusedConstellation: (abbr: string | null) => void;
   setViewingConstellation: (abbr: string | null) => void;
-  setViewingStar: (systemId: string | null) => void;
+  setViewingStar: (systemId: string | null, galaxyPos?: [number, number, number]) => void;
   setReturnToConstellation: (abbr: string | null) => void;
   setSceneFading: (fading: boolean) => void;
   setWebGLLost: (lost: boolean) => void;
 
-  // Scene swap (visibility toggle, no unmount/mount)
-  swapToStarSystem: (systemId: string) => void;
+  setPendingStarSystem: (systemId: string | null, galaxyPos?: [number, number, number]) => void;
+
+  // Scene swap
+  swapToStarSystem: (systemId: string, galaxyPosition: [number, number, number]) => void;
+  swapToConstellation: (abbr: string) => void;
   swapToGalaxy: () => void;
 }
 
@@ -58,12 +66,16 @@ export const useAppStore = create<AppState>((set) => ({
   focusedConstellation: null,
   viewingConstellation: null,
   viewingStar: null,
+  viewingStarGalaxyPos: null,
   returnToConstellation: null,
   sceneFading: false,
   showOctree: false,
+  showConstellations: true,
   webglLost: false,
 
   activeScene: { type: 'galaxy' } as CanvasScene,
+  pendingStarSystem: null,
+  pendingStarGalaxyPos: null,
 
   selectPlanet: (planet) => {
     set({ selectedPlanet: planet });
@@ -95,8 +107,18 @@ export const useAppStore = create<AppState>((set) => ({
     set({ viewingConstellation: abbr, focusedConstellation: null });
   },
 
-  setViewingStar: (systemId) => {
-    set({ viewingStar: systemId });
+  setViewingStar: (systemId, galaxyPos) => {
+    set({
+      viewingStar: systemId,
+      viewingStarGalaxyPos: galaxyPos ?? null,
+    });
+  },
+
+  setPendingStarSystem: (systemId, galaxyPos) => {
+    set({
+      pendingStarSystem: systemId,
+      pendingStarGalaxyPos: galaxyPos ?? null,
+    });
   },
 
   setReturnToConstellation: (abbr) => {
@@ -111,35 +133,24 @@ export const useAppStore = create<AppState>((set) => ({
     set((s) => ({ showOctree: !s.showOctree }));
   },
 
+  toggleConstellations: () => {
+    set((s) => ({ showConstellations: !s.showConstellations }));
+  },
+
   setWebGLLost: (lost) => {
     set({ webglLost: lost });
   },
 
-  // --- Scene swap: toggle activeScene (visibility swap, no unmount) ---
-  swapToStarSystem: (systemId) => {
-    // Save galaxy camera for return (if not already saved by CameraController)
-    const state = useAppStore.getState();
-    if (state.activeScene.type === 'galaxy' && !isGalaxyCameraSaved()) {
+  // --- Scene swap ---
+
+  swapToConstellation: (abbr) => {
+    if (!isGalaxyCameraSaved()) {
       saveGalaxyCamera();
     }
 
-    // Place camera FAR from the system along arrival direction.
-    // Then fly-to a close viewing position → approach animation.
-    const dir = lastFlightDirection.clone();
-    const hasMeaningfulDir = dir.lengthSq() > 0.01;
-
-    const farDist = 400; // start far away
-    const nearDist = 60; // end at comfortable viewing distance
-
-    if (hasMeaningfulDir) {
-      worldOffset.copy(dir).negate().multiplyScalar(farDist);
-      worldOffset.y += farDist * 0.15;
-    } else {
-      worldOffset.set(0, farDist * 0.2, farDist);
-    }
-
-    // Look toward origin (the star system)
-    const lookDir = worldOffset.clone().negate().normalize();
+    // Camera at z=80 looking face-on at the 2D constellation pattern
+    worldOffset.set(0, 0, 80);
+    const lookDir = new THREE.Vector3(0, 0, -1);
     const lookMat = new THREE.Matrix4().lookAt(
       new THREE.Vector3(),
       lookDir,
@@ -147,17 +158,93 @@ export const useAppStore = create<AppState>((set) => ({
     );
     cameraQuat.setFromRotationMatrix(lookMat);
 
-    // Compute near position (same direction, closer)
+    set({
+      activeScene: { type: 'constellation-detail', abbr },
+      viewingConstellation: abbr,
+      focusedConstellation: null,
+      selectedPlanet: null,
+      cameraTarget: null,
+      sceneFading: false,
+    });
+  },
+
+  swapToStarSystem: (systemId, galaxyPosition) => {
+    // Save galaxy camera for return (if not already saved by CameraController)
+    const state = useAppStore.getState();
+    if (state.activeScene.type === 'galaxy' && !isGalaxyCameraSaved()) {
+      saveGalaxyCamera();
+    }
+
+    const [gx, gy, gz] = galaxyPosition;
+
+    // Place camera FAR from the star system along arrival direction.
+    // worldOffset = galaxyPosition + arrivalDirection * farDist
+    const dir = lastFlightDirection.clone();
+    const hasMeaningfulDir = dir.lengthSq() > 0.01;
+
+    const farDist = 400; // start far away
+    const nearDist = 60; // end at comfortable viewing distance
+
+    if (hasMeaningfulDir) {
+      worldOffset.set(
+        gx + dir.x * farDist,
+        gy + dir.y * farDist + farDist * 0.15,
+        gz + dir.z * farDist,
+      );
+    } else {
+      worldOffset.set(gx, gy + farDist * 0.2, gz + farDist);
+    }
+
+    // Look toward the star (at galaxyPosition)
+    const lookDir = new THREE.Vector3(
+      gx - worldOffset.x,
+      gy - worldOffset.y,
+      gz - worldOffset.z,
+    ).normalize();
+    const lookMat = new THREE.Matrix4().lookAt(
+      new THREE.Vector3(),
+      lookDir,
+      new THREE.Vector3(0, 1, 0),
+    );
+    cameraQuat.setFromRotationMatrix(lookMat);
+
+    // Compute near position (same direction, closer to star)
     const nearPos = new THREE.Vector3();
     if (hasMeaningfulDir) {
-      nearPos.copy(dir).negate().multiplyScalar(nearDist);
-      nearPos.y += nearDist * 0.25;
+      nearPos.set(
+        gx + dir.x * nearDist,
+        gy + dir.y * nearDist + nearDist * 0.25,
+        gz + dir.z * nearDist,
+      );
     } else {
-      nearPos.set(0, nearDist * 0.3, nearDist);
+      nearPos.set(gx, gy + nearDist * 0.3, gz + nearDist);
+    }
+
+    // If the system isn't in any slot yet (direct swap without flight pre-mount),
+    // place it in a slot now. This handles POIPanel's fallback path.
+    const alreadyInSlot = state.viewingStar === systemId || state.pendingStarSystem === systemId;
+
+    const slotUpdates: Record<string, unknown> = {};
+    if (!alreadyInSlot) {
+      if (state.activeScene.type === 'star-detail') {
+        // Star → star without pre-mount: use inactive slot
+        const activeId = state.activeScene.systemId;
+        if (state.viewingStar !== activeId) {
+          slotUpdates.viewingStar = systemId;
+          slotUpdates.viewingStarGalaxyPos = galaxyPosition;
+        } else {
+          slotUpdates.pendingStarSystem = systemId;
+          slotUpdates.pendingStarGalaxyPos = galaxyPosition;
+        }
+      } else {
+        slotUpdates.viewingStar = systemId;
+        slotUpdates.viewingStarGalaxyPos = galaxyPosition;
+      }
     }
 
     set({
-      activeScene: { type: 'star-detail', systemId },
+      ...slotUpdates,
+      activeScene: { type: 'star-detail', systemId, galaxyPosition },
       flyTarget: {
         position: nearPos,
         label: '',
@@ -166,7 +253,6 @@ export const useAppStore = create<AppState>((set) => ({
       selectedPlanet: null,
       cameraTarget: null,
       focusedConstellation: null,
-      viewingStar: systemId,
       sceneFading: false,
     });
   },
@@ -178,6 +264,10 @@ export const useAppStore = create<AppState>((set) => ({
       selectedPlanet: null,
       cameraTarget: null,
       viewingStar: null,
+      viewingStarGalaxyPos: null,
+      viewingConstellation: null,
+      pendingStarSystem: null,
+      pendingStarGalaxyPos: null,
       sceneFading: false,
     });
   },

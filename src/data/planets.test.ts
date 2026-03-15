@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PLANETS, SUN_DATA, MOON_DATA } from './planets';
+import { PLANETS, SUN_DATA, DWARF_PLANETS } from './planets';
 
 describe('PLANETS data', () => {
   it('should have all 8 planets', () => {
@@ -21,7 +21,9 @@ describe('PLANETS data', () => {
       expect(planet.textures.high).toMatch(/^\/textures\/.+_1k\.ktx2$/);
       expect(planet.radius).toBeGreaterThan(0);
       expect(planet.distance).toBeGreaterThan(0);
-      expect(planet.orbitSpeed).toBeGreaterThan(0);
+      expect(planet.semiMajorAxisAU).toBeGreaterThan(0);
+      expect(planet.orbitalPeriodDays).toBeGreaterThan(0);
+      expect(planet.eccentricity).toBeGreaterThanOrEqual(0);
       expect(planet.tilt).toBeGreaterThanOrEqual(0);
     }
   });
@@ -47,9 +49,17 @@ describe('PLANETS data', () => {
     expect(saturn?.ring?.textures.high).toMatch(/_1k\.ktx2$/);
   });
 
-  it('Earth should have exactly 1 moon', () => {
+  it('Earth should have moons array with Moon', () => {
     const earth = PLANETS.find((p) => p.name === 'Earth');
-    expect(earth?.info.moons).toBe(1);
+    expect(earth?.moons).toHaveLength(1);
+    expect(earth?.moons[0].name).toBe('Moon');
+    expect(earth?.moons[0].nameBg).toBe('Луна');
+  });
+
+  it('Jupiter should have 4 Galilean moons', () => {
+    const jupiter = PLANETS.find((p) => p.name === 'Jupiter');
+    expect(jupiter?.moons).toHaveLength(4);
+    expect(jupiter?.moons.map((m) => m.name)).toEqual(['Io', 'Europa', 'Ganymede', 'Callisto']);
   });
 });
 
@@ -64,14 +74,16 @@ describe('SUN_DATA', () => {
   });
 });
 
-describe('MOON_DATA', () => {
-  it('should have valid properties with multi-res textures', () => {
-    expect(MOON_DATA.name).toBe('Moon');
-    expect(MOON_DATA.nameBg).toBe('Луна');
-    expect(MOON_DATA.radius).toBeGreaterThan(0);
-    expect(MOON_DATA.radius).toBeLessThan(1);
-    expect(MOON_DATA.distance).toBeGreaterThan(0);
-    expect(MOON_DATA.textures.low).toMatch(/_256\.ktx2$/);
-    expect(MOON_DATA.textures.high).toMatch(/_1k\.ktx2$/);
+describe('DWARF_PLANETS', () => {
+  it('should include Pluto and Ceres', () => {
+    const names = DWARF_PLANETS.map((d) => d.name);
+    expect(names).toContain('Pluto');
+    expect(names).toContain('Ceres');
+  });
+
+  it('Pluto should orbit beyond Neptune', () => {
+    const pluto = DWARF_PLANETS.find((d) => d.name === 'Pluto');
+    const neptune = PLANETS.find((p) => p.name === 'Neptune');
+    expect(pluto!.semiMajorAxisAU).toBeGreaterThan(neptune!.semiMajorAxisAU);
   });
 });

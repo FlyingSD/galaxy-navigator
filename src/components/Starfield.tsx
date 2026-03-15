@@ -1,14 +1,14 @@
 import { useMemo, useEffect } from 'react';
 import * as THREE from 'three';
-import { stars, STAR_COUNT } from '../core/starPositions';
+import { stars, STAR_COUNT, PARSEC_TO_UNIT } from '../core/starPositions';
 import { galaxyUniforms } from '../core/galaxyRefs';
 import { getRgbFromTemperature } from '../lib/specrend';
 import vertexShader from '../shaders/star.vert.glsl';
 import fragmentShader from '../shaders/star.frag.glsl';
 
-// Stars projected onto a celestial sphere — acts as skybox
-// Camera is always at (0,0,0) via floating origin, so no need to follow
-const SKY_RADIUS = 4500;
+// Stars at real 3D proportional positions (from starPositions.ts).
+// Inside WorldGroup — flying toward stars creates natural parallax.
+// No sphere projection — stars are scattered in 3D space.
 
 // B-V color index → effective temperature (Ballesteros 2012 formula)
 function bvToTemperature(bv: number): number {
@@ -18,19 +18,16 @@ function bvToTemperature(bv: number): number {
 export function Starfield() {
   const geometry = useMemo(() => {
     const positions = new Float32Array(STAR_COUNT * 3);
-    const sizes = new Float32Array(STAR_COUNT);
+    const absMags = new Float32Array(STAR_COUNT);
     const colors = new Float32Array(STAR_COUNT * 3);
 
     for (let i = 0; i < STAR_COUNT; i++) {
       const star = stars[i];
 
-      // Normalize direction and project onto celestial sphere
-      const dist = Math.sqrt(star.x * star.x + star.y * star.y + star.z * star.z);
-      const invDist = dist > 0.001 ? SKY_RADIUS / dist : 0;
-      positions[i * 3] = star.x * invDist;
-      positions[i * 3 + 1] = star.y * invDist;
-      positions[i * 3 + 2] = star.z * invDist;
-      sizes[i] = star.size;
+      positions[i * 3] = star.x;
+      positions[i * 3 + 1] = star.y;
+      positions[i * 3 + 2] = star.z;
+      absMags[i] = star.absMag;
 
       const temp = bvToTemperature(star.bv);
       const [r, g, b] = getRgbFromTemperature(temp);
@@ -41,8 +38,12 @@ export function Starfield() {
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geo.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+    geo.setAttribute('absMag', new THREE.BufferAttribute(absMags, 1));
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    // Explicit bounding sphere — camera is always inside it, prevents frustum cull
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 250_000);
+
     return geo;
   }, []);
 
@@ -51,6 +52,7 @@ export function Starfield() {
       new THREE.ShaderMaterial({
         uniforms: {
           u_opacity: galaxyUniforms.starOpacity,
+          u_parsecToUnit: { value: PARSEC_TO_UNIT },
         },
         vertexShader,
         fragmentShader,
@@ -58,6 +60,7 @@ export function Starfield() {
         blending: THREE.AdditiveBlending,
         depthTest: false,
         depthWrite: false,
+        toneMapped: false,
       }),
     [],
   );
@@ -69,5 +72,5 @@ export function Starfield() {
     };
   }, [geometry, material]);
 
-  return <points geometry={geometry} material={material} renderOrder={-1} />;
+  return <points geometry={geometry} material={material} renderOrder={-1} frustumCulled={false} />;
 }

@@ -1,10 +1,10 @@
 // Loads NASA exoplanet data from static JSON and merges with hand-curated star systems.
 // The JSON is fetched lazily on first access and cached.
 
-import { STAR_SYSTEMS, HR_TO_SYSTEM, type StarSystem } from './starSystems';
+import { STAR_SYSTEMS, type StarSystem } from './starSystems';
 
 /** Compact format from NASA TAP (public/data/exoplanets.json) */
-export interface NasaPlanet {
+interface NasaPlanet {
   name: string;
   mass: number | null;
   radius: number | null;
@@ -19,21 +19,39 @@ export interface NasaPlanet {
   facility: string | null;
 }
 
-export interface NasaSystem {
+export interface NasaStar {
+  name: string;
+  type: string | null;
+  temperature: number | null; // Kelvin
+  mass: number | null; // solar masses
+  radius: number | null; // solar radii
+  luminosity: number | null; // log10(solar luminosities)
+  age: number | null; // Gyr
+  logg: number | null; // log10(cm/s^2) surface gravity
+  density: number | null; // g/cm^3
+  metallicity: number | null; // [Fe/H] dex
+  rotationPeriod: number | null; // days
+  radialVelocity: number | null; // km/s
+  rotationalVelocity: number | null; // km/s (v sin i)
+  bv: number | null;
+}
+
+interface NasaSystem {
   id: string;
   name: string;
   ra: number | null; // degrees (J2000)
   dec: number | null; // degrees (J2000)
   distance: number | null;
   distanceLy: number | null;
-  star: {
-    name: string;
-    type: string | null;
-    temperature: number | null;
-    mass: number | null;
-    radius: number | null;
-    bv: number | null;
-  };
+  // Catalog identifiers
+  hd: number | null;
+  hip: number | null;
+  tic: string | null;
+  gaia: string | null;
+  // System composition
+  starCount: number | null;
+  moonCount: number | null;
+  star: NasaStar;
   planets: NasaPlanet[];
 }
 
@@ -46,6 +64,16 @@ export interface UnifiedSystem {
   dec: number | null;
   distance: number | null;
   distanceLy: number | null;
+  // Catalog identifiers
+  hd: number | null;
+  hip: number | null;
+  tic: string | null;
+  gaia: string | null;
+  // System composition
+  starCount: number | null;
+  moonCount: number | null;
+  // Detailed stellar data from NASA (null for curated-only systems)
+  nasaStar: NasaStar | null;
   stars: StarSystem['stars'];
   planets: StarSystem['planets'];
   description: string | null;
@@ -93,6 +121,13 @@ async function doLoad(): Promise<UnifiedSystem[]> {
       dec: null,
       distance: sys.distance,
       distanceLy: sys.distanceLy,
+      hd: null,
+      hip: null,
+      tic: null,
+      gaia: null,
+      starCount: sys.stars.length,
+      moonCount: null,
+      nasaStar: null,
       stars: sys.stars,
       planets: sys.planets,
       description: sys.description,
@@ -108,11 +143,16 @@ async function doLoad(): Promise<UnifiedSystem[]> {
     const curatedId = findCuratedMatch(nasa.name, curatedIds);
 
     if (curatedId) {
-      // Merge: keep curated data but add RA/Dec from NASA
+      // Merge: keep curated data but add NASA identifiers and stellar data
       const existing = unified.get(curatedId)!;
       existing.source = 'merged';
       existing.ra = nasa.ra;
       existing.dec = nasa.dec;
+      existing.hd = nasa.hd ?? null;
+      existing.hip = nasa.hip ?? null;
+      existing.tic = nasa.tic ?? null;
+      existing.gaia = nasa.gaia ?? null;
+      existing.nasaStar = nasa.star;
       continue;
     }
 
@@ -126,6 +166,13 @@ async function doLoad(): Promise<UnifiedSystem[]> {
       dec: nasa.dec,
       distance: nasa.distance,
       distanceLy: nasa.distanceLy,
+      hd: nasa.hd ?? null,
+      hip: nasa.hip ?? null,
+      tic: nasa.tic ?? null,
+      gaia: nasa.gaia ?? null,
+      starCount: nasa.starCount ?? 1,
+      moonCount: nasa.moonCount ?? null,
+      nasaStar: nasa.star,
       stars: [
         {
           name: nasa.star.name,
@@ -200,5 +247,17 @@ function findCuratedMatch(nasaName: string, curatedIds: Set<string>): string | n
   return aliases[slug] ?? null;
 }
 
-// Re-export for convenience
-export { HR_TO_SYSTEM };
+/**
+ * Register a dynamically-created system (e.g. solo star from HYG data).
+ * Added to the cache so StarDetail can find it by id.
+ * Returns the system id.
+ */
+export function registerDynamicSystem(system: UnifiedSystem): string {
+  _cache ??= [];
+  // Avoid duplicates
+  const existing = _cache.find((s) => s.id === system.id);
+  if (!existing) {
+    _cache.push(system);
+  }
+  return system.id;
+}

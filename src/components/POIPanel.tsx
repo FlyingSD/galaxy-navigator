@@ -6,6 +6,7 @@ import { PLANETS } from '../data/planets';
 import { HR_TO_SYSTEM } from '../data/starSystems';
 import { loadAllSystems, getAllSystemsCached, type UnifiedSystem } from '../data/exoplanetLoader';
 import { flyToTarget } from '../core/flyTo';
+import { PARSEC_TO_UNIT } from '../core/starPositions';
 import { useAppStore } from '../stores/useAppStore';
 
 const _pos = new THREE.Vector3();
@@ -39,16 +40,11 @@ function systemGalaxyPosition(sys: UnifiedSystem): [number, number, number] | nu
     const hy = sys.distance * cosDec * Math.sin(raRad);
     const hz = sys.distance * Math.sin(decRad);
 
-    // Log-compress distance, preserve direction (matches starPositions.ts LOG_SCALE=800)
-    const realDist = Math.sqrt(hx * hx + hy * hy + hz * hz);
-    if (realDist < 0.001) return null;
-    const logDist = Math.log10(realDist + 1) * 800;
-    const scale = logDist / realDist;
-
+    // Direct scale — no log compression (matches starPositions.ts PARSEC_TO_UNIT)
     // Remap HYG → Three.js (same as starPositions.ts)
-    const x = hy * scale; // HYG y → Three.js x
-    const y = hz * scale; // HYG z → Three.js y
-    const z = hx * scale; // HYG x → Three.js z
+    const x = hy * PARSEC_TO_UNIT; // HYG y → Three.js x
+    const y = hz * PARSEC_TO_UNIT; // HYG z → Three.js y
+    const z = hx * PARSEC_TO_UNIT; // HYG x → Three.js z
     return [x, y, z];
   }
 
@@ -145,7 +141,21 @@ export function POIPanel() {
   }, [search]);
 
   const handleConstellationClick = useCallback((center: [number, number, number], abbr: string) => {
-    _pos.set(center[0] * 0.25, center[1] * 0.25, center[2] * 0.25);
+    const store = useAppStore.getState();
+
+    // Already viewing this constellation detail → just close panel
+    if (store.viewingConstellation === abbr) {
+      setOpen(false);
+      return;
+    }
+
+    // Currently in a detail view (constellation or star) → return to galaxy first, then fly
+    if (store.activeScene.type !== 'galaxy') {
+      store.swapToGalaxy();
+    }
+
+    // Fly toward constellation with mid-flight swap
+    _pos.set(center[0] * 0.55, center[1] * 0.55, center[2] * 0.55);
     _lookAt.set(center[0], center[1], center[2]);
     flyToTarget({
       position: _pos.clone(),
@@ -158,18 +168,24 @@ export function POIPanel() {
   }, []);
 
   const handleStarClick = useCallback((position: [number, number, number], hr: number) => {
+    const store = useAppStore.getState();
     const systemId = HR_TO_SYSTEM[hr];
+
+    // Return to galaxy first if in a detail view
+    if (store.activeScene.type !== 'galaxy') {
+      store.swapToGalaxy();
+    }
 
     _pos.set(position[0], position[1], position[2]);
     const starPos = _pos.clone();
     const offset = starPos.clone().normalize().multiplyScalar(-40);
 
-    // Fly toward the star — if it has a system, mid-flight swap triggers at 70%
     flyToTarget({
       position: starPos.clone().add(offset),
       lookAt: starPos,
       label: '',
       systemId: systemId ?? undefined,
+      galaxyPosition: position,
     });
 
     setOpen(false);
@@ -177,10 +193,15 @@ export function POIPanel() {
   }, []);
 
   const handleSystemClick = useCallback((system: UnifiedSystem) => {
+    const store = useAppStore.getState();
     const galaxyPos = systemGalaxyPosition(system);
 
+    // Return to galaxy first if in a detail view
+    if (store.activeScene.type !== 'galaxy') {
+      store.swapToGalaxy();
+    }
+
     if (galaxyPos) {
-      // Fly toward the system's galaxy position, mid-flight swap at 70%
       _pos.set(galaxyPos[0], galaxyPos[1], galaxyPos[2]);
       const starPos = _pos.clone();
       const offset = starPos.clone().normalize().multiplyScalar(-40);
@@ -190,12 +211,13 @@ export function POIPanel() {
         lookAt: starPos,
         label: system.nameBg ?? system.name,
         systemId: system.id,
+        galaxyPosition: galaxyPos,
       });
     } else {
       // No position available — warp effect + direct swap
-      useAppStore.getState().setSceneFading(true);
+      store.setSceneFading(true);
       setTimeout(() => {
-        useAppStore.getState().swapToStarSystem(system.id);
+        useAppStore.getState().swapToStarSystem(system.id, [0, 0, 0]);
       }, 500);
     }
 
@@ -204,6 +226,13 @@ export function POIPanel() {
   }, []);
 
   const handlePlanetClick = useCallback((planetName: string) => {
+    const store = useAppStore.getState();
+
+    // Return to galaxy first if in a detail view
+    if (store.activeScene.type !== 'galaxy') {
+      store.swapToGalaxy();
+    }
+
     const planet = PLANETS.find((p) => p.name === planetName);
     if (planet) {
       useAppStore.getState().selectPlanet(planet);

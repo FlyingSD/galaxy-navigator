@@ -8,10 +8,14 @@ export interface FlyTarget {
   label: string;
   constellationAbbr?: string; // triggers detail view on arrival
   systemId?: string; // triggers mid-flight canvas swap to star system
+  galaxyPosition?: [number, number, number]; // star's position in galaxy coords (for star-detail placement)
   isApproach?: boolean; // arrival phase: particles decelerate (many→few), skip alignment
 }
 
-export type CanvasScene = { type: 'galaxy' } | { type: 'star-detail'; systemId: string };
+export type CanvasScene =
+  | { type: 'galaxy' }
+  | { type: 'star-detail'; systemId: string; galaxyPosition: [number, number, number] }
+  | { type: 'constellation-detail'; abbr: string };
 
 export interface POI {
   id: string;

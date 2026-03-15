@@ -1,15 +1,29 @@
 import { useRef, useMemo, useCallback } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
+import { Html, Text, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
-import { MOON_DATA, type PlanetData } from '../data/planets';
+import { type PlanetData, orbitSpeedFromPeriod } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
 import { useManagedTexture } from '../hooks/useTexture';
 import { useDisposeAll } from '../hooks/useDispose';
 import { dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
+import atmosphereVert from '../shaders/atmosphere.vert.glsl';
+import atmosphereFrag from '../shaders/atmosphere.frag.glsl';
 
 // Module-level scratch vector for getWorldPosition — avoids allocation in useFrame
 const _worldPos = new THREE.Vector3();
+
+// Per-planet atmosphere colors (Fresnel glow)
+const ATMOSPHERE_COLORS: Record<string, string> = {
+  mercury: '#8888aa',
+  venus: '#e8b862',
+  earth: '#4488ff',
+  mars: '#cc6644',
+  jupiter: '#ccaa77',
+  saturn: '#ddc488',
+  uranus: '#88ccdd',
+  neptune: '#4466cc',
+};
 
 // Texture path per planet (1k LOD — max resolution per CLAUDE.md rules)
 const PLANET_TEXTURES: Record<string, string> = {
@@ -37,6 +51,44 @@ const PLANET_COLORS: Record<string, number> = {
 
 const MOON_COLOR = 0xaaaaaa;
 
+/**
+ * Solve Kepler's equation: M = E - e*sin(E)
+ * Returns eccentric anomaly E for given mean anomaly M and eccentricity e.
+ */
+function solveKepler(M: number, e: number): number {
+  let E = M;
+  for (let i = 0; i < 10; i++) {
+    E = M + e * Math.sin(E);
+  }
+  return E;
+}
+
+/** Compute orbital position (x, z) from Keplerian elements at time t (seconds) */
+function keplerPosition(
+  t: number,
+  distance: number,
+  eccentricity: number,
+  periodDays: number,
+  meanAnomalyDeg0: number,
+): [number, number] {
+  const n = orbitSpeedFromPeriod(periodDays); // rad/s
+  const M0 = (meanAnomalyDeg0 * Math.PI) / 180;
+  const M = M0 + n * t;
+  const E = solveKepler(M, eccentricity);
+
+  // True anomaly
+  const cosE = Math.cos(E);
+  const sinE = Math.sin(E);
+  const x = distance * (cosE - eccentricity);
+  const z = distance * Math.sqrt(1 - eccentricity * eccentricity) * sinE;
+
+  return [x, z];
+}
+
+// Minimum screen pixels a planet should occupy — game design trick
+// Ensures planets are always clickable/visible regardless of zoom
+const MIN_SCREEN_PX = 8;
+
 interface PlanetProps {
   data: PlanetData;
 }
@@ -49,43 +101,62 @@ export function Planet({ data }: PlanetProps) {
 
   const groupRef = useRef<THREE.Group>(null!);
   const meshRef = useRef<THREE.Mesh>(null!);
-  const moonRef = useRef<THREE.Mesh>(null!);
+  const moonRefs = useRef<(THREE.Group | null)[]>([]);
+
   const hoveredRef = useRef(false);
 
   const fallbackColor = PLANET_COLORS[data.name.toLowerCase()] ?? 0xcccccc;
   const texturePath = PLANET_TEXTURES[data.name.toLowerCase()] ?? '';
 
-  // Load planet texture through TextureManager (LRU cache + auto dispose)
   const planetTexture = useManagedTexture(texturePath);
-
-  // Load cloud texture for Earth
   const cloudTexture = useManagedTexture(isEarth ? '/textures/earth_clouds_1k.jpg' : '');
-
-  // Load moon texture
-  const moonTexture = useManagedTexture(isEarth ? '/textures/moon_1k.jpg' : '');
-
-  // Load Saturn ring texture
   const ringTexture = useManagedTexture(
     data.ring && data.name === 'Saturn' ? '/textures/saturn_ring_1k.png' : '',
   );
 
-  // Memoized geometries
+  // Moon textures — only load if moon has a texture path
+  const moonTexturePath =
+    data.moons.length > 0 && data.moons[0].texture ? data.moons[0].texture : '';
+  const moonTexture = useManagedTexture(moonTexturePath);
+
   const planetGeo = useMemo(
     () => new THREE.SphereGeometry(data.radius, segments, segments),
     [data.radius, segments],
   );
 
-  // Planet material — texture-mapped with fallback to solid color
+  const atmosColor = ATMOSPHERE_COLORS[data.name.toLowerCase()] ?? '#222233';
+
   const planetMat = useMemo(() => {
     if (planetTexture) {
       return new THREE.MeshStandardMaterial({
         map: planetTexture,
-        roughness: 0.8,
+        roughness: 0.7,
         metalness: 0.05,
+        emissive: new THREE.Color(atmosColor),
+        emissiveIntensity: 0.08, // subtle — prevents pure black on dark side
       });
     }
     return new THREE.MeshLambertMaterial({ color: fallbackColor });
-  }, [planetTexture, fallbackColor]);
+  }, [planetTexture, fallbackColor, atmosColor]);
+
+  // Atmosphere glow material (Fresnel rim)
+  const atmosMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: atmosphereVert,
+        fragmentShader: atmosphereFrag,
+        uniforms: {
+          glowColor: { value: new THREE.Color(atmosColor) },
+          intensity: { value: 0.8 },
+          power: { value: 4.0 },
+        },
+        transparent: true,
+        side: THREE.BackSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    [atmosColor],
+  );
 
   const ringGeo = useMemo(
     () =>
@@ -110,42 +181,94 @@ export function Planet({ data }: PlanetProps) {
     });
   }, [data.ring, data.name, ringTexture]);
 
-  const moonGeo = useMemo(
-    () => (isEarth ? new THREE.SphereGeometry(MOON_DATA.radius, 16, 16) : null),
-    [isEarth],
+  // Moon geometries + materials (shared for all moons of this planet)
+  const moonGeos = useMemo(
+    () => data.moons.map((m) => new THREE.SphereGeometry(m.visualRadius, 12, 12)),
+    [data.moons],
   );
-  const moonMat = useMemo(() => {
-    if (!isEarth) return null;
-    if (moonTexture) {
-      return new THREE.MeshStandardMaterial({ map: moonTexture, roughness: 0.9 });
-    }
-    return new THREE.MeshLambertMaterial({ color: MOON_COLOR });
-  }, [isEarth, moonTexture]);
+  const moonMats = useMemo(
+    () =>
+      data.moons.map((_m, i) => {
+        if (i === 0 && moonTexture) {
+          return new THREE.MeshStandardMaterial({ map: moonTexture, roughness: 0.9 });
+        }
+        return new THREE.MeshLambertMaterial({ color: MOON_COLOR });
+      }),
+    [data.moons, moonTexture],
+  );
 
-  useDisposeAll([planetGeo, planetMat, ringGeo, ringMat, moonGeo, moonMat]);
+  useDisposeAll([planetGeo, planetMat, atmosMat, ringGeo, ringMat, ...moonGeos, ...moonMats]);
 
-  useFrame(({ clock }) => {
+  // Rotation speed: gentle visible rotation, not frantic spinning
+  // Full rotation in ~30-120 seconds depending on real period
+  const rotSpeed = useMemo(() => {
+    const periodHours = data.rotationPeriodHours;
+    // One full visual rotation = real period scaled to ~30s for fast rotators (Jupiter)
+    // and ~120s for slow ones (Venus). Clamped for sanity.
+    const visualPeriodSec = Math.max(30, Math.min(120, periodHours * 1.2));
+    return (2 * Math.PI) / visualPeriodSec;
+  }, [data.rotationPeriodHours]);
+
+  useFrame(({ clock, camera, size }) => {
     const t = clock.getElapsedTime();
 
+    // Kepler elliptical orbit
     if (groupRef.current) {
-      groupRef.current.position.x = Math.cos(t * data.orbitSpeed * 10) * data.distance;
-      groupRef.current.position.z = Math.sin(t * data.orbitSpeed * 10) * data.distance;
+      const [x, z] = keplerPosition(
+        t,
+        data.distance,
+        data.eccentricity,
+        data.orbitalPeriodDays,
+        data.meanAnomalyDeg,
+      );
+      groupRef.current.position.x = x;
+      groupRef.current.position.z = z;
 
       if (isSelected) {
-        // Use local position (not world) — CameraController needs pre-WorldGroup coords
         _worldPos.copy(groupRef.current.position);
         useAppStore.getState().setCameraTarget(_worldPos, data.radius);
       }
+
+      // Dynamic scale: ensure planet is never smaller than MIN_SCREEN_PX on screen
+      // Project planet world position to screen, compute pixel size
+      if (meshRef.current) {
+        _worldPos.copy(groupRef.current.position);
+        const dist = _worldPos.sub(camera.position).length();
+        // Approximate screen size: (radius / dist) * screenHeight / (2 * tan(fov/2))
+        const fovFactor =
+          size.height / (2 * Math.tan(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360));
+        const screenPx = (data.radius / Math.max(dist, 0.1)) * fovFactor;
+
+        if (screenPx < MIN_SCREEN_PX) {
+          const scale = MIN_SCREEN_PX / screenPx;
+          meshRef.current.scale.setScalar(scale);
+        } else {
+          meshRef.current.scale.setScalar(1);
+        }
+      }
     }
 
+    // Planet self-rotation
     if (meshRef.current) {
-      meshRef.current.rotation.y += data.rotationSpeed * 0.1;
+      meshRef.current.rotation.y += rotSpeed * 0.016; // ~60fps dt
     }
 
-    if (moonRef.current) {
-      moonRef.current.position.x = Math.cos(t * MOON_DATA.orbitSpeed * 10) * MOON_DATA.distance;
-      moonRef.current.position.z = Math.sin(t * MOON_DATA.orbitSpeed * 10) * MOON_DATA.distance;
-      moonRef.current.rotation.y += MOON_DATA.rotationSpeed * 0.1;
+    // Moon orbits around planet — clamped to min 8 seconds per orbit for readability
+    for (let i = 0; i < data.moons.length; i++) {
+      const moonGroup = moonRefs.current[i];
+      if (!moonGroup) continue;
+      const moon = data.moons[i];
+      // Clamp: fastest moon orbit = 8 real seconds
+      const clampedPeriod = Math.max(moon.orbitalPeriodDays, 1.0);
+      const [mx, mz] = keplerPosition(
+        t,
+        moon.visualOrbitRadius,
+        moon.eccentricity,
+        clampedPeriod,
+        0,
+      );
+      moonGroup.position.x = mx;
+      moonGroup.position.z = mz;
     }
   });
 
@@ -192,13 +315,28 @@ export function Planet({ data }: PlanetProps) {
         material={planetMat}
       />
 
-      {/* Earth cloud layer — slightly larger, slowly rotating */}
+      {/* Earth cloud layer */}
       {isEarth && cloudTexture && (
         <mesh rotation={[data.tilt, 0.4, 0]}>
           <sphereGeometry args={[data.radius * 1.01, segments, segments]} />
           <meshStandardMaterial map={cloudTexture} transparent opacity={0.35} depthWrite={false} />
         </mesh>
       )}
+
+      {/* Always-visible planet name — fontSize scales with distance for readability */}
+      <Billboard follow position={[0, data.radius * 1.8 + 1.5, 0]}>
+        <Text
+          fontSize={Math.max(data.radius * 2, 3)}
+          color={isSelected ? '#88ccff' : '#ccdde8'}
+          anchorX="center"
+          anchorY="bottom"
+          fillOpacity={isSelected ? 1.0 : 0.8}
+          outlineWidth={0.05}
+          outlineColor="#000000"
+        >
+          {data.nameBg}
+        </Text>
+      </Billboard>
 
       {isSelected && (
         <Html position={[0, data.radius + 0.5, 0]} center>
@@ -212,9 +350,17 @@ export function Planet({ data }: PlanetProps) {
         <mesh rotation={[Math.PI / 2 + data.tilt, 0, 0]} geometry={ringGeo} material={ringMat} />
       )}
 
-      {isEarth && moonGeo && moonMat && (
-        <mesh ref={moonRef} geometry={moonGeo} material={moonMat} />
-      )}
+      {/* Moons — each orbits the planet */}
+      {data.moons.map((moon, i) => (
+        <group
+          key={moon.name}
+          ref={(el) => {
+            moonRefs.current[i] = el;
+          }}
+        >
+          <mesh geometry={moonGeos[i]} material={moonMats[i]} />
+        </group>
+      ))}
     </group>
   );
 }

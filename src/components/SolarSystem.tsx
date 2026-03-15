@@ -11,91 +11,139 @@ import { SpaceBackdrop } from './SpaceBackdrop';
 import { ConstellationDetail } from './ConstellationDetail';
 import { StarDetail } from './StarDetail';
 import { OctreeVisualization } from './OctreeVisualization';
+import { ConstellationLines } from './ConstellationLines';
 import { WarpParticles } from './WarpParticles';
+import { SunBeacon } from './SunBeacon';
 import { PLANETS } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
 import { textureManager } from '../lib/TextureManager';
+import { worldOffset } from '../core/floatingOrigin';
+
 const GL_CONFIG = {
   powerPreference: 'high-performance' as const,
   antialias: false,
   stencil: false,
   depth: true,
   toneMapping: 4, // ACESFilmicToneMapping
-  toneMappingExposure: 1.0,
+  toneMappingExposure: 0.5,
 };
 
-/** Solar system content — Sun, planets, orbit rings */
+// Solar system visibility: hidden beyond this, beacon takes over
+const SOLAR_SYSTEM_HIDE_DIST = 350;
+
+// Per-planet orbit ring colors (subtle, tinted)
+const ORBIT_COLORS: Record<string, string> = {
+  Mercury: '#b0b0b0',
+  Venus: '#e8cda0',
+  Earth: '#4488aa',
+  Mars: '#cc6644',
+  Jupiter: '#cc9955',
+  Saturn: '#ddc488',
+  Uranus: '#66aabb',
+  Neptune: '#4466aa',
+};
+
+/** Solar system content — Sun, planets, orbit rings (hidden when far away or in star-detail) */
 function GalaxyContent() {
   const showOctree = useAppStore((s) => s.showOctree);
   const selectedPlanetName = useAppStore((s) => s.selectedPlanet?.name);
+  const solarSystemRef = useRef<THREE.Group>(null);
+
+  // Hide Sun/planets/orbits when camera is far from origin OR in star-detail
+  useFrame(() => {
+    if (!solarSystemRef.current) return;
+    const { activeScene } = useAppStore.getState();
+    solarSystemRef.current.visible =
+      activeScene.type === 'galaxy' && worldOffset.length() < SOLAR_SYSTEM_HIDE_DIST;
+  });
 
   return (
     <>
-      <ambientLight intensity={0.4} />
-      <Sun />
-      {PLANETS.map((planet) => (
-        <OrbitRing key={`orbit-${planet.name}`} distance={planet.distance} />
-      ))}
-      {PLANETS.map((planet) => {
-        const show = !selectedPlanetName || selectedPlanetName === planet.name;
-        return show ? <Planet key={planet.name} data={planet} /> : null;
-      })}
+      <group ref={solarSystemRef}>
+        <ambientLight intensity={0.3} />
+        <Sun />
+        {PLANETS.map((planet) => (
+          <OrbitRing
+            key={`orbit-${planet.name}`}
+            distance={planet.distance}
+            eccentricity={planet.eccentricity}
+            color={ORBIT_COLORS[planet.name] ?? '#555566'}
+          />
+        ))}
+        {PLANETS.map((planet) => {
+          const show = !selectedPlanetName || selectedPlanetName === planet.name;
+          return show ? <Planet key={planet.name} data={planet} /> : null;
+        })}
+      </group>
       <OctreeVisualization visible={showOctree} />
     </>
   );
 }
 
 /**
- * Scene content — both galaxy and star-detail stay mounted, swap via visible.
- * Visibility is toggled in useFrame (refs), NOT React state, so it changes
- * in the same frame as worldOffset — no 1-frame flash.
+ * Scene content — single WorldGroup, shared backdrop.
+ *
+ * SpaceBackdrop (starfield, labels, constellations) is ALWAYS visible inside WorldGroup.
+ * GalaxyContent (Sun, planets) is hidden when in star-detail.
+ * StarDetail is placed at the star's GALAXY position inside the SAME WorldGroup.
+ * This gives automatic parallax — same as flying through the galaxy.
  */
 function SceneContent() {
   const viewingConstellation = useAppStore((s) => s.viewingConstellation);
   const activeScene = useAppStore((s) => s.activeScene);
   const viewingStar = useAppStore((s) => s.viewingStar);
-  const galaxyRef = useRef<THREE.Group>(null!);
-  const starRef = useRef<THREE.Group>(null!);
-
-  // Sync visibility via useFrame — same frame as worldOffset changes.
-  // React state updates 1 frame late; refs update immediately.
-  useFrame(() => {
-    const scene = useAppStore.getState().activeScene;
-    const showGalaxy = scene.type === 'galaxy';
-    if (galaxyRef.current) galaxyRef.current.visible = showGalaxy;
-    if (starRef.current) starRef.current.visible = !showGalaxy;
-  });
-
-  // Constellation detail has its own background (2D projection)
-  if (viewingConstellation) {
-    return <ConstellationDetail abbr={viewingConstellation} />;
-  }
+  const viewingStarGalaxyPos = useAppStore((s) => s.viewingStarGalaxyPos);
+  const pendingStarSystem = useAppStore((s) => s.pendingStarSystem);
+  const pendingStarGalaxyPos = useAppStore((s) => s.pendingStarGalaxyPos);
+  const showConstellations = useAppStore((s) => s.showConstellations);
 
   const isGalaxy = activeScene.type === 'galaxy';
+  const isConstellation = activeScene.type === 'constellation-detail';
 
   return (
     <>
-      {/* Shared backdrop — labels only in galaxy view */}
-      <SpaceBackdrop
-        showSunBeacon={false}
-        showStarLabels={isGalaxy}
-        showConstellationLabels={isGalaxy}
-      />
+      {/* Constellation lines — camera-centered (outside WorldGroup), projected per frame.
+          Always visible except in constellation detail (which has its own pattern). */}
+      {showConstellations && !isConstellation && <ConstellationLines />}
 
-      {/* Galaxy — always mounted, visibility controlled by useFrame ref */}
-      <group ref={galaxyRef}>
-        <WorldGroup>
-          <GalaxyContent />
-        </WorldGroup>
-      </group>
+      <WorldGroup>
+        {/* Shared space backdrop — ALWAYS visible, same components as galaxy view.
+            Starfield, star labels, constellation labels, sun beacon, star interaction.
+            Parallax comes from WorldGroup + worldOffset, same as main canvas. */}
+        {!isConstellation && (
+          <SpaceBackdrop
+            showSunBeacon={true}
+            showStarLabels={!isConstellation}
+            showConstellationLabels={isGalaxy}
+          />
+        )}
 
-      {/* Star detail — mounted when viewingStar set, starts hidden */}
-      {viewingStar && (
-        <group ref={starRef} visible={false}>
-          <WorldGroup>
+        {/* Galaxy content — Sun, planets, orbits. Hidden when in star-detail. */}
+        <GalaxyContent />
+
+        {/* Star detail slot A — placed at star's GALAXY position.
+            WorldGroup shifts by -worldOffset → StarDetail appears at
+            (galaxyPos - worldOffset) ≈ (0,0,0) from camera. */}
+        {viewingStar && viewingStarGalaxyPos && (
+          <group position={viewingStarGalaxyPos}>
             <StarDetail systemId={viewingStar} />
-          </WorldGroup>
-        </group>
+          </group>
+        )}
+
+        {/* Star detail slot B — for star-to-star hops (double buffer) */}
+        {pendingStarSystem && pendingStarGalaxyPos && (
+          <group position={pendingStarGalaxyPos}>
+            <StarDetail systemId={pendingStarSystem} />
+          </group>
+        )}
+      </WorldGroup>
+
+      {/* Constellation detail — separate view with its own backdrop + SunBeacon */}
+      {viewingConstellation && (
+        <WorldGroup>
+          <ConstellationDetail abbr={viewingConstellation} />
+          <SunBeacon />
+        </WorldGroup>
       )}
 
       <WarpParticles />
@@ -113,15 +161,16 @@ function SceneCompiler() {
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
   const viewingStar = useAppStore((s) => s.viewingStar);
+  const pendingStarSystem = useAppStore((s) => s.pendingStarSystem);
 
   useEffect(() => {
-    if (!viewingStar) return;
+    if (!viewingStar && !pendingStarSystem) return;
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         void gl.compileAsync(scene, camera);
       });
     });
-  }, [viewingStar, gl, scene, camera]);
+  }, [viewingStar, pendingStarSystem, gl, scene, camera]);
 
   return null;
 }
@@ -145,7 +194,7 @@ export function SolarSystem() {
 
   return (
     <Canvas
-      camera={{ position: [0, 0, 0], fov: 60, near: 0.01, far: 10000 }}
+      camera={{ position: [0, 0, 0], fov: 60, near: 0.01, far: 500000 }}
       style={{ width: '100%', height: '100%' }}
       dpr={[0.5, 1]}
       gl={GL_CONFIG}
