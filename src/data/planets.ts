@@ -10,7 +10,10 @@ export interface MoonData {
   visualRadius: number;
   /** Visual orbit distance from parent planet in scene units */
   visualOrbitRadius: number;
+  /** Mean anomaly at epoch (JPL Horizons 2025-01-01) — initial orbital position */
+  meanAnomalyDeg: number;
   texture?: string;
+  textures?: { low: string; high: string };
 }
 
 export interface PlanetData {
@@ -191,7 +194,9 @@ export const PLANETS: PlanetData[] = [
         eccentricity: 0.0549,
         visualRadius: 0.27,
         visualOrbitRadius: 2.5,
+        meanAnomalyDeg: 290.783,
         texture: '/textures/moon_1k.jpg',
+        textures: { low: '/textures/moon_256.jpg', high: '/textures/moon_1k.jpg' },
       },
     ],
     info: {
@@ -236,6 +241,9 @@ export const PLANETS: PlanetData[] = [
         eccentricity: 0.0151,
         visualRadius: 0.08,
         visualOrbitRadius: 1.2,
+        meanAnomalyDeg: 342.601,
+        texture: '/textures/moons/phobos_1k.jpg',
+        textures: { low: '/textures/moons/phobos_256.jpg', high: '/textures/moons/phobos_1k.jpg' },
       },
       {
         name: 'Deimos',
@@ -246,6 +254,9 @@ export const PLANETS: PlanetData[] = [
         eccentricity: 0.0003,
         visualRadius: 0.05,
         visualOrbitRadius: 1.8,
+        meanAnomalyDeg: 273.894,
+        texture: '/textures/moons/deimos_1k.jpg',
+        textures: { low: '/textures/moons/deimos_256.jpg', high: '/textures/moons/deimos_1k.jpg' },
       },
     ],
     info: {
@@ -290,6 +301,9 @@ export const PLANETS: PlanetData[] = [
         eccentricity: 0.0041,
         visualRadius: 0.25,
         visualOrbitRadius: 4.5,
+        meanAnomalyDeg: 74.885,
+        texture: '/textures/moons/io_1k.jpg',
+        textures: { low: '/textures/moons/io_256.jpg', high: '/textures/moons/io_1k.jpg' },
       },
       {
         name: 'Europa',
@@ -300,6 +314,9 @@ export const PLANETS: PlanetData[] = [
         eccentricity: 0.0094,
         visualRadius: 0.22,
         visualOrbitRadius: 5.8,
+        meanAnomalyDeg: 40.726,
+        texture: '/textures/moons/europa_1k.jpg',
+        textures: { low: '/textures/moons/europa_256.jpg', high: '/textures/moons/europa_1k.jpg' },
       },
       {
         name: 'Ganymede',
@@ -310,6 +327,12 @@ export const PLANETS: PlanetData[] = [
         eccentricity: 0.0013,
         visualRadius: 0.3,
         visualOrbitRadius: 7.2,
+        meanAnomalyDeg: 355.725,
+        texture: '/textures/moons/ganymede_1k.jpg',
+        textures: {
+          low: '/textures/moons/ganymede_256.jpg',
+          high: '/textures/moons/ganymede_1k.jpg',
+        },
       },
       {
         name: 'Callisto',
@@ -320,6 +343,12 @@ export const PLANETS: PlanetData[] = [
         eccentricity: 0.0074,
         visualRadius: 0.28,
         visualOrbitRadius: 9.0,
+        meanAnomalyDeg: 126.02,
+        texture: '/textures/moons/callisto_1k.jpg',
+        textures: {
+          low: '/textures/moons/callisto_256.jpg',
+          high: '/textures/moons/callisto_1k.jpg',
+        },
       },
     ],
     info: {
@@ -370,6 +399,9 @@ export const PLANETS: PlanetData[] = [
         eccentricity: 0.0196,
         visualRadius: 0.08,
         visualOrbitRadius: 5.0,
+        meanAnomalyDeg: 338.67,
+        texture: '/textures/moons/mimas_1k.jpg',
+        textures: { low: '/textures/moons/mimas_256.jpg', high: '/textures/moons/mimas_1k.jpg' },
       },
       {
         name: 'Enceladus',
@@ -380,6 +412,12 @@ export const PLANETS: PlanetData[] = [
         eccentricity: 0.0047,
         visualRadius: 0.1,
         visualOrbitRadius: 5.8,
+        meanAnomalyDeg: 280.471,
+        texture: '/textures/moons/enceladus_1k.jpg',
+        textures: {
+          low: '/textures/moons/enceladus_256.jpg',
+          high: '/textures/moons/enceladus_1k.jpg',
+        },
       },
       {
         name: 'Tethys',
@@ -390,6 +428,9 @@ export const PLANETS: PlanetData[] = [
         eccentricity: 0.0001,
         visualRadius: 0.12,
         visualOrbitRadius: 6.5,
+        meanAnomalyDeg: 349.905,
+        texture: '/textures/moons/tethys_1k.jpg',
+        textures: { low: '/textures/moons/tethys_256.jpg', high: '/textures/moons/tethys_1k.jpg' },
       },
       {
         name: 'Dione',
@@ -400,6 +441,9 @@ export const PLANETS: PlanetData[] = [
         eccentricity: 0.0022,
         visualRadius: 0.12,
         visualOrbitRadius: 7.2,
+        meanAnomalyDeg: 54.37,
+        texture: '/textures/moons/dione_1k.jpg',
+        textures: { low: '/textures/moons/dione_256.jpg', high: '/textures/moons/dione_1k.jpg' },
       },
       {
         name: 'Rhea',
@@ -410,6 +454,9 @@ export const PLANETS: PlanetData[] = [
         eccentricity: 0.001,
         visualRadius: 0.15,
         visualOrbitRadius: 8.0,
+        meanAnomalyDeg: 336.035,
+        texture: '/textures/moons/rhea_1k.jpg',
+        textures: { low: '/textures/moons/rhea_256.jpg', high: '/textures/moons/rhea_1k.jpg' },
       },
       {
         name: 'Titan',
@@ -420,6 +467,9 @@ export const PLANETS: PlanetData[] = [
         eccentricity: 0.0288,
         visualRadius: 0.3,
         visualOrbitRadius: 10.0,
+        meanAnomalyDeg: 32.189,
+        texture: '/textures/moons/titan_1k.jpg',
+        textures: { low: '/textures/moons/titan_256.jpg', high: '/textures/moons/titan_1k.jpg' },
       },
       {
         name: 'Iapetus',
@@ -430,6 +480,12 @@ export const PLANETS: PlanetData[] = [
         eccentricity: 0.0283,
         visualRadius: 0.14,
         visualOrbitRadius: 13.0,
+        meanAnomalyDeg: 244.754,
+        texture: '/textures/moons/iapetus_1k.jpg',
+        textures: {
+          low: '/textures/moons/iapetus_256.jpg',
+          high: '/textures/moons/iapetus_1k.jpg',
+        },
       },
     ],
     info: {
@@ -480,6 +536,12 @@ export const PLANETS: PlanetData[] = [
         eccentricity: 0.0013,
         visualRadius: 0.08,
         visualOrbitRadius: 3.0,
+        meanAnomalyDeg: 0.065,
+        texture: '/textures/moons/miranda_1k.jpg',
+        textures: {
+          low: '/textures/moons/miranda_256.jpg',
+          high: '/textures/moons/miranda_1k.jpg',
+        },
       },
       {
         name: 'Ariel',
@@ -490,6 +552,9 @@ export const PLANETS: PlanetData[] = [
         eccentricity: 0.0012,
         visualRadius: 0.12,
         visualOrbitRadius: 4.0,
+        meanAnomalyDeg: 350.342,
+        texture: '/textures/moons/ariel_1k.jpg',
+        textures: { low: '/textures/moons/ariel_256.jpg', high: '/textures/moons/ariel_1k.jpg' },
       },
       {
         name: 'Umbriel',
@@ -500,6 +565,12 @@ export const PLANETS: PlanetData[] = [
         eccentricity: 0.0039,
         visualRadius: 0.12,
         visualOrbitRadius: 5.0,
+        meanAnomalyDeg: 14.785,
+        texture: '/textures/moons/umbriel_1k.jpg',
+        textures: {
+          low: '/textures/moons/umbriel_256.jpg',
+          high: '/textures/moons/umbriel_1k.jpg',
+        },
       },
       {
         name: 'Titania',
@@ -510,6 +581,12 @@ export const PLANETS: PlanetData[] = [
         eccentricity: 0.0011,
         visualRadius: 0.15,
         visualOrbitRadius: 6.5,
+        meanAnomalyDeg: 216.188,
+        texture: '/textures/moons/titania_1k.jpg',
+        textures: {
+          low: '/textures/moons/titania_256.jpg',
+          high: '/textures/moons/titania_1k.jpg',
+        },
       },
       {
         name: 'Oberon',
@@ -520,6 +597,9 @@ export const PLANETS: PlanetData[] = [
         eccentricity: 0.0014,
         visualRadius: 0.15,
         visualOrbitRadius: 8.0,
+        meanAnomalyDeg: 31.408,
+        texture: '/textures/moons/oberon_1k.jpg',
+        textures: { low: '/textures/moons/oberon_256.jpg', high: '/textures/moons/oberon_1k.jpg' },
       },
     ],
     info: {
@@ -564,6 +644,9 @@ export const PLANETS: PlanetData[] = [
         eccentricity: 0.0,
         visualRadius: 0.2,
         visualOrbitRadius: 4.0,
+        meanAnomalyDeg: 30.322,
+        texture: '/textures/moons/triton_1k.jpg',
+        textures: { low: '/textures/moons/triton_256.jpg', high: '/textures/moons/triton_1k.jpg' },
       },
     ],
     info: {
@@ -593,6 +676,9 @@ export interface DwarfPlanetData {
   orbitalPeriodDays: number;
   radiusKm: number;
   visualRadius: number;
+  texture?: string;
+  textures?: { low: string; high: string };
+  moons?: MoonData[];
 }
 
 export const DWARF_PLANETS: DwarfPlanetData[] = [
@@ -605,6 +691,8 @@ export const DWARF_PLANETS: DwarfPlanetData[] = [
     orbitalPeriodDays: 1680.59,
     radiusKm: 473,
     visualRadius: 0.15,
+    texture: '/textures/moons/ceres_1k.jpg',
+    textures: { low: '/textures/moons/ceres_256.jpg', high: '/textures/moons/ceres_1k.jpg' },
   },
   {
     name: 'Pluto',
@@ -615,6 +703,23 @@ export const DWARF_PLANETS: DwarfPlanetData[] = [
     orbitalPeriodDays: 89946.59,
     radiusKm: 1188.3,
     visualRadius: 0.3,
+    texture: '/textures/moons/pluto_1k.jpg',
+    textures: { low: '/textures/moons/pluto_256.jpg', high: '/textures/moons/pluto_1k.jpg' },
+    moons: [
+      {
+        name: 'Charon',
+        nameBg: 'Харон',
+        radiusKm: 606,
+        orbitRadiusKm: 19596,
+        orbitalPeriodDays: 6.39,
+        eccentricity: 0.0002,
+        visualRadius: 0.18,
+        visualOrbitRadius: 1.5,
+        meanAnomalyDeg: 23.171,
+        texture: '/textures/moons/charon_1k.jpg',
+        textures: { low: '/textures/moons/charon_256.jpg', high: '/textures/moons/charon_1k.jpg' },
+      },
+    ],
   },
   {
     name: 'Eris',

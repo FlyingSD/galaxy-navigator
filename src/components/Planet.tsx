@@ -2,10 +2,10 @@ import { useRef, useMemo, useCallback } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { Html, Text, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
-import { type PlanetData, orbitSpeedFromPeriod } from '../data/planets';
+import { type PlanetData, type MoonData, orbitSpeedFromPeriod } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
 import { useManagedTexture } from '../hooks/useTexture';
-import { useDisposeAll } from '../hooks/useDispose';
+import { useDispose, useDisposeAll } from '../hooks/useDispose';
 import { dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
 import atmosphereVert from '../shaders/atmosphere.vert.glsl';
 import atmosphereFrag from '../shaders/atmosphere.frag.glsl';
@@ -55,6 +55,30 @@ const PLANET_COLORS: Record<string, number> = {
 };
 
 const MOON_COLOR = 0xaaaaaa;
+
+/** Individual Moon component — each loads its own texture via hook */
+function MoonMesh({ moon }: { moon: MoonData }) {
+  const texPath = moon.texture ?? '';
+  const texture = useManagedTexture(texPath);
+
+  const geo = useMemo(
+    () => new THREE.SphereGeometry(moon.visualRadius, 12, 12),
+    [moon.visualRadius],
+  );
+  const mat = useMemo(() => {
+    if (texture) {
+      return new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9 });
+    }
+    return new THREE.MeshLambertMaterial({ color: MOON_COLOR });
+  }, [texture]);
+
+  // Dispose separately — useDisposeAll with inline array disposes geo
+  // when mat changes (new array ref triggers cleanup of ALL items)
+  useDispose(geo);
+  useDispose(mat);
+
+  return <mesh geometry={geo} material={mat} />;
+}
 
 /**
  * Solve Kepler's equation: M = E - e*sin(E)
@@ -127,11 +151,6 @@ export function Planet({ data }: PlanetProps) {
         ? '/textures/uranus_rings.png'
         : '';
   const ringTexture = useManagedTexture(hasRing ? ringTexturePath : '');
-
-  // Moon textures — only load if moon has a texture path
-  const moonTexturePath =
-    data.moons.length > 0 && data.moons[0].texture ? data.moons[0].texture : '';
-  const moonTexture = useManagedTexture(moonTexturePath);
 
   const planetGeo = useMemo(
     () => new THREE.SphereGeometry(data.radius, segments, segments),
@@ -221,32 +240,7 @@ export function Planet({ data }: PlanetProps) {
     });
   }, [data.ring, data.name, ringTexture]);
 
-  // Moon geometries + materials (shared for all moons of this planet)
-  const moonGeos = useMemo(
-    () => data.moons.map((m) => new THREE.SphereGeometry(m.visualRadius, 12, 12)),
-    [data.moons],
-  );
-  const moonMats = useMemo(
-    () =>
-      data.moons.map((_m, i) => {
-        if (i === 0 && moonTexture) {
-          return new THREE.MeshStandardMaterial({ map: moonTexture, roughness: 0.9 });
-        }
-        return new THREE.MeshLambertMaterial({ color: MOON_COLOR });
-      }),
-    [data.moons, moonTexture],
-  );
-
-  useDisposeAll([
-    planetGeo,
-    atmosGeo,
-    planetMat,
-    atmosMat,
-    ringGeo,
-    ringMat,
-    ...moonGeos,
-    ...moonMats,
-  ]);
+  useDisposeAll([planetGeo, atmosGeo, planetMat, atmosMat, ringGeo, ringMat]);
 
   // Rotation speed: gentle visible rotation, not frantic spinning
   // Full rotation in ~30-120 seconds depending on real period
@@ -318,16 +312,16 @@ export function Planet({ data }: PlanetProps) {
       }
     }
 
-    // Moon orbits around planet — use fixed visual speed, NOT time-scaled real period
-    // Real period is informational only; visual orbit = gentle, watchable motion
+    // Moon orbits — phase offset from JPL mean anomaly (real initial positions)
     for (let i = 0; i < data.moons.length; i++) {
       const moonGroup = moonRefs.current[i];
       if (!moonGroup) continue;
       const moon = data.moons[i];
       // Visual orbit period: 15-60 seconds (inner moons faster, outer slower)
-      // Scale by real period ratio but clamp to sane range
       const visualPeriodSec = Math.max(15, Math.min(60, moon.orbitalPeriodDays * 3));
-      const moonAngle = (t / visualPeriodSec) * Math.PI * 2;
+      // Phase offset from JPL mean anomaly at epoch 2025-01-01
+      const phaseOffset = (moon.meanAnomalyDeg * Math.PI) / 180;
+      const moonAngle = phaseOffset + (t / visualPeriodSec) * Math.PI * 2;
       const mx = moon.visualOrbitRadius * Math.cos(moonAngle);
       const mz =
         moon.visualOrbitRadius *
@@ -436,7 +430,7 @@ export function Planet({ data }: PlanetProps) {
         <mesh rotation={[Math.PI / 2 + data.tilt, 0, 0]} geometry={ringGeo} material={ringMat} />
       )}
 
-      {/* Moons — each orbits the planet */}
+      {/* Moons — each orbits the planet, loads its own texture */}
       {data.moons.map((moon, i) => (
         <group
           key={moon.name}
@@ -444,7 +438,7 @@ export function Planet({ data }: PlanetProps) {
             moonRefs.current[i] = el;
           }}
         >
-          <mesh geometry={moonGeos[i]} material={moonMats[i]} />
+          <MoonMesh moon={moon} />
         </group>
       ))}
     </group>

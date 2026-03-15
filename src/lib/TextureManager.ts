@@ -7,7 +7,7 @@ interface TextureEntry {
   lastAccess: number;
 }
 
-const MAX_TEXTURES = 16;
+const MAX_TEXTURES = 40;
 const MAX_RESOLUTION = 1024;
 
 class TextureManager {
