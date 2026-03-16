@@ -2,6 +2,7 @@ import { useRef, Suspense, useCallback, useEffect } from 'react';
 import { Canvas, useThree, useFrame, type RootState } from '@react-three/fiber';
 import type * as THREE from 'three';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
+import { Bvh } from '@react-three/drei';
 // import { Nebula } from './NebulaEffect'; // TODO: localized nebulae, not global fog
 import { Sun } from './Sun';
 import { Planet } from './Planet';
@@ -122,8 +123,10 @@ function SceneContent() {
           />
         )}
 
-        {/* Galaxy content — Sun, planets, orbits. Hidden when in star-detail. */}
-        <GalaxyContent />
+        {/* Galaxy content — Sun, planets, orbits. BVH-accelerated raycasting. */}
+        <Bvh firstHitOnly>
+          <GalaxyContent />
+        </Bvh>
 
         {/* Star detail slot A — placed at star's GALAXY position.
             WorldGroup shifts by -worldOffset → StarDetail appears at
