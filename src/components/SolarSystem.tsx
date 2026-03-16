@@ -2,6 +2,7 @@ import { useRef, Suspense, useCallback, useEffect } from 'react';
 import { Canvas, useThree, useFrame, type RootState } from '@react-three/fiber';
 import type * as THREE from 'three';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
+// import { Nebula } from './NebulaEffect'; // TODO: localized nebulae, not global fog
 import { Sun } from './Sun';
 import { Planet } from './Planet';
 import { OrbitRing } from './OrbitRing';

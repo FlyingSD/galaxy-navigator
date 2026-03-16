@@ -2,13 +2,51 @@
 
 ## Проект
 
-Интерактивен 3D explorer: от Млечния път и съзвездия → Слънчева система → повърхност на планети → държави на Земята. React 19 + TypeScript + Three.js (R3F + drei) + Vite 7 + Tailwind CSS 4.
+Интерактивен 3D explorer: от Млечния път и съзвездия → Слънчева система → повърхност на планети → държави на Земята. React 19 + TypeScript + Three.js (R3F + drei) + Vite 7 + Tailwind CSS 4. Лиценз: AGPL-3.0.
 
 ## Език
 
 - UI текстове, имена на планети/държави, факти — на **български**
 - Код (променливи, функции, коментари) — на **английски**
 - Commit messages — на английски
+
+---
+
+## СТАК — ПОЗНАВАЙ ГО ПРЕДИ ДА ПИШЕШ РЪЧНО
+
+### Задължително ползвай drei компоненти вместо ръчни решения:
+
+| Вместо ръчно...                                 | Ползвай drei                                   |
+| ----------------------------------------------- | ---------------------------------------------- |
+| Inverted sphere skybox + useFrame camera follow | `<Environment files="..." background />`       |
+| Ръчен scene.background = cubeTexture            | `<Environment files={[6 faces]} background />` |
+| Ръчен renderOrder/depthWrite за фон             | `<Environment>` го прави автоматично           |
+| Декоративни звезди                              | `<Stars>` (НЕ за реални — ползвай Starfield)   |
+| Атмосферно небе                                 | `<Sky>`                                        |
+| Плаващ обект                                    | `<Float>`                                      |
+| Светеща опашка                                  | `<Trail>`                                      |
+| Блестящи частици                                | `<Sparkles>`                                   |
+| BVH raycast acceleration                        | `<Bvh>` wrapper                                |
+| FPS мониторинг + авто DPR                       | `<PerformanceMonitor>` + `<AdaptiveDpr>`       |
+| Контур на селектиран обект                      | `<Outlines>`                                   |
+| Рендер към текстура                             | `<RenderTexture>`                              |
+| HUD overlay в 3D                                | `<Hud>`                                        |
+
+### Пълен списък инсталирани библиотеки:
+
+| Библиотека                       | Цел                           | Ползваме?                                                                                         |
+| -------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------- |
+| `three` r183                     | 3D двигател                   | Да — навсякъде                                                                                    |
+| `@react-three/fiber` v9          | React обвивка за Three.js     | Да — Canvas, useFrame, useThree                                                                   |
+| `@react-three/drei` v10          | 100+ готови R3F компонента    | **Частично** — ползваме Html/Text/Billboard/Cloud, НЕ ползваме Environment/Bvh/PerformanceMonitor |
+| `@react-three/postprocessing` v3 | Ефекти                        | Да — Bloom. Може: Vignette, GodRays, ChromaticAberration                                          |
+| `zustand` v5                     | State management              | Да — useAppStore                                                                                  |
+| `three-mesh-bvh` v0.9            | BVH raycast ускорение         | **Инсталиран, НЕ ползван** — нужен за 120K звезди                                                 |
+| `three-shadertoy-material` v1.3  | Shadertoy → Three.js material | **Инсталиран, НЕ ползван**                                                                        |
+| `three-starmap` v0.0.5           | Constellation line данни      | Да                                                                                                |
+| `vite-plugin-glsl` v1.5          | GLSL import в Vite            | Да                                                                                                |
+| `sharp` (dev)                    | Image resizing за текстури    | Да — скриптове                                                                                    |
+| `tailwindcss` v4                 | CSS за UI overlays            | Да                                                                                                |
 
 ---
 
@@ -19,284 +57,228 @@
 - Текстури се зареждат САМО когато zoom level ги изисква
 - GLB модели (ISS, JWST) се зареждат САМО при приближаване
 - При отдалечаване — `texture.dispose()`, `geometry.dispose()`, `material.dispose()`
-- Използвай `TextureManager` (LRU cache с бюджет max 8 текстури едновременно)
+- `TextureManager` (LRU cache, max 40 текстури едновременно)
 
 ### 2. LOD (Level of Detail) е задължителен
 
-- Всяка планета има 3 нива текстури: `_64.jpg`, `_256.jpg`, `_1k.jpg`
-- Sphere segments по zoom level: далеч=16, средно=32, близо=64
-- Galaxy stars: `THREE.Points` с един draw call, НЕ отделни meshes
-- Constellation lines: един `THREE.LineSegments`, НЕ отделни линии
+- Планетни текстури: `_256.jpg` (далеч), `_1k.jpg` (близо)
+- Sphere segments по zoom: далеч=16, средно=32, близо=64
+- Galaxy stars: `THREE.Points` — 1 draw call за 120K звезди
+- Constellation lines: `THREE.LineSegments` — 1 draw call
 
-### 3. Zoom Level система (0-6)
-
-```
-0: Galaxy      (>50K units)  — instanced stars, constellation lines
-1: Star Area   (500-50K)     — Alpha Centauri, близки звезди с labels
-2: Solar Sys   (100-500)     — планети като малки сфери, ниска резолюция
-3: Approach    (10-100)      — целева планета medium detail, останалите = точки
-4: Surface     (1-10)        — high detail планета, сателити, named locations
-5: Country     (0.1-1)       — GeoJSON граници, държави clickable (само Земя)
-6: Satellite   (<2 от ISS)   — ISS модел + NASA livestream iframe
-```
-
-### 4. Геометрия — строги правила
+### 3. Геометрия — строги правила
 
 - **ЗАБРАНЕНО** е `scene.clone()` за GLB модели — дублира VRAM
-- **ЗАБРАНЕНО** е да се създават нови `Vector3`/`Matrix4` в `useFrame` — reuse refs
-- Използвай `THREE.InstancedMesh` или `THREE.Points` за повтарящи се обекти (звезди, астероиди)
-- `BufferGeometry` ВИНАГИ се dispose-ва при unmount
+- **ЗАБРАНЕНО** е `new Vector3/Matrix4` в `useFrame` — module-level scratch vectors
 - `useMemo` за всяка геометрия/материал, НИКОГА inline в JSX
+- `useDispose(resource)` за отделни ресурси, НЕ `useDisposeAll([...])` с inline масив (причинява dispose при всеки re-render)
 
-### 5. Камера
-
-- Dynamic `near`/`far` planes по zoom level (предотвратява Z-fighting):
-  - Galaxy: near=10, far=200000
-  - Solar System: near=0.1, far=1000
-  - Surface: near=0.001, far=100
-- `camera.updateProjectionMatrix()` след всяка промяна
-- Fly-to анимации с lerp/bezier, НЕ teleport
-
-### 6. Canvas настройки (НЕ ПРОМЕНЯЙ без причина)
+### 4. Canvas настройки
 
 ```tsx
-dpr={1}
-gl={{ powerPreference: 'low-power', antialias: false, stencil: false, depth: true }}
+camera={{ position: [0, 0, 0], fov: 60, near: 0.01, far: 500000 }}
 ```
 
-- `antialias: false` — спестява VRAM
-- `dpr={1}` — без retina rendering
-- Ако добавяш `PerformanceMonitor` — авто-намалявай quality при FPS drop
+### 5. useFrame правила
 
-### 7. useFrame правила
-
-- НИКОГА `new THREE.Vector3()` вътре в useFrame — алокира всеки кадър → GC spikes
-- Използвай `useRef` за temporary vectors и ги reuse-вай
+- НИКОГА `new THREE.*()` вътре — module-level scratch vectors
+- `useStore.getState()` за Zustand, НЕ hook selector (re-render)
 - Проверявай `ref.current` преди достъп
-- Тежки изчисления (octree query, GeoJSON) — НЕ в useFrame, а при zoom level промяна
+- Тежки изчисления — НЕ в useFrame, а при zoom level промяна
 
 ---
 
-## ФАЙЛОВА СТРУКТУРА
+## РЕАЛНА ФАЙЛОВА СТРУКТУРА
 
 ```
 src/
-  core/           — ZoomLevelManager, TextureManager, CameraController, SceneCanvas
-  stores/         — Zustand store (appStore.ts)
-  layers/
-    galaxy/       — GalaxyStars, Constellations, StarLabel
-    solar-system/ — SolarSystemView, Sun, Planet, OrbitRing
-    planet-detail/ — PlanetSurface, CountryBorders, CountryMesh, NamedLocations
-    satellites/   — SatelliteManager, ISSModel, ISSLiveStream
-  data/           — planets.ts, stars.ts, countries.ts, locations.ts
-  ui/             — InfoPanel, CountryPanel, LiveStreamPanel, ZoomIndicator
-  shaders/        — .vert/.frag files (atmosphere, star points)
+  components/       — React/R3F компоненти
+    SolarSystem.tsx    — Root Canvas + EffectComposer (Bloom)
+    SpaceBackdrop.tsx  — Galaxy backdrop: Starfield + Nebulae + labels + constellations
+    CameraController.tsx — Free-flight camera, fly-to, scene swap
+    WorldGroup.tsx     — Floating origin wrapper
+    Planet.tsx         — Planet mesh + MoonMesh + rings + atmosphere
+    Sun.tsx            — Sun with lens flare
+    Starfield.tsx      — 120K HYG stars as Points with custom shader
+    ConstellationLines.tsx — Sky-sphere projected lines (useFrame per-frame)
+    Nebulae.tsx        — Sky layers (Milky Way + nebulae)
+    StarDetail.tsx     — Star system detail view
+    ConstellationDetail.tsx — Constellation 2D view
+    AsteroidBelt.tsx   — Instanced asteroid meshes
+    POIPanel.tsx       — Navigation/search panel
+    InfoPanel.tsx      — Planet/star info overlay
+  core/              — Engine/framework
+    starPositions.ts   — HYG catalog → 3D positions (PARSEC_TO_UNIT=200)
+    floatingOrigin.ts  — World offset for camera-relative rendering
+    Octree.ts          — Spatial index for stars
+    flyTo.ts           — Camera fly-to animation
+    galaxyRefs.ts      — Module-level shared uniforms
+  stores/
+    useAppStore.ts     — Zustand global state
+  data/
+    planets.ts         — 8 planets + 5 dwarf planets + moons (JPL orbital elements)
+    nebulae.ts         — 15 nebulae with RA/Dec/color/type
+    starSystems.ts     — 21 hand-curated star systems (Bulgarian)
+    constellationNames.ts — 88 constellations (EN + BG)
+    exoplanetLoader.ts — NASA exoplanet merge (4553 systems)
+    contentAccess.ts   — Educational content validator
+  hooks/
+    useTexture.ts      — TextureManager hook (LRU cache)
+    useDispose.ts      — GPU resource disposal on unmount
+  lib/
+    TextureManager.ts  — LRU texture cache (max 40)
+    generateSpaceSkybox.ts — Procedural nebula cubemap (space-3d port)
+    specrend.ts        — B-V color → RGB temperature
+  shaders/             — Active GLSL shaders
+    star.vert/frag     — Star point sprites (brightness, color, size)
+    atmosphere.vert/frag — Fresnel rim glow
+    gasGiant.vert/frag — Jupiter/Saturn storm animation
+    proceduralRing.vert/frag — Noise-based Saturn/Uranus rings
+    sun.vert/frag      — Sun surface
+    lensflare.frag     — Sun lens flare
+    spaceSkyboxNebula.vert/frag — Cubemap nebula generator (space-3d port)
+  shaders/cosmos/      — Cosmos Journeyer shaders (AGPL-3.0, NOT YET INTEGRATED)
+    telluricPlanetMaterial/ — Procedural rocky planet surface
+    starMaterial/      — Procedural sun
+    gasPlanetMaterial/ — Procedural gas giant
+    rings/             — Procedural ring pattern LUT
+    atmosphericScatteringFragment.glsl — Realistic atmosphere
+    oceanFragment.glsl — Ocean for Earth-like planets
+    starmapNebulaFog.glsl — Volumetric nebula (ray march, heavy)
+    blackhole.glsl     — Gravitational lensing
+    warpConeMaterial/  — Warp effect
+assets/                — Cosmos Journeyer source assets (AGPL-3.0)
+  shaders/             — Original GLSL (same as src/shaders/cosmos/)
+  utils/generators/    — TypeScript model generators (rings, planets, stars, anomalies)
+  textures/            — PBR textures (ice, rock), LUT, skybox, particles
+  models/              — asteroid.glb, asteroid2.glb, oumuamua.glb
+public/
+  textures/            — Runtime textures
+    *.jpg/ktx2          — Planet textures (1K max)
+    moons/              — 22 moon textures (NASA/USGS, 1K + 256)
+    cosmos/             — Milky Way panoramas (4K/8K JPG, EXR)
+    cosmos/skybox/      — 6-face cubemap (512x512, old)
+    nebulae/            — NASA nebula images
+  data/                — Static JSON data
+    exoplanets.json     — 4553 NASA exoplanet systems (4.4MB)
+    solar-system-orbits.json — JPL Horizons orbital elements
+    hyg_stars.json      — 119,600 stars from HYG catalog (8.3MB)
+    cosmic-objects.json — Deep sky objects descriptions (BG)
+    educational-content.json — Educational templates (BG)
+    system-facts.json   — Star system facts (BG)
+    gaia-enrichment.json — Gaia DR3 data
+    stellarium-mythology.json — Constellation mythology
+  models/              — GLB models (ISS, JWST, asteroids)
+scripts/               — Data fetch/processing scripts
+  fetch-moon-textures.mjs — Download NASA moon textures
+  fetch-solar-system.mjs  — JPL Horizons orbital data
+  fetch-exoplanets.mjs    — NASA Exoplanet Archive
+  build-hyg-stars.mjs     — Compile HYG star catalog
+  convert-to-ktx2.mjs     — Texture GPU compression
+  resize-textures.sh      — Batch texture resizing
 ```
+
+---
+
+## АРХИТЕКТУРА
+
+### Scene система
+
+```
+SolarSystem.tsx (Canvas)
+├── SpaceBackdrop (galaxy environment — renders in ALL scenes)
+│   ├── Nebulae (sky layers: Milky Way + nebula overlay)
+│   ├── Starfield (120K HYG stars as Points)
+│   ├── StarLabels + StarInteraction (clickable star names)
+│   ├── ConstellationLabels
+│   └── SunBeacon
+├── WorldGroup (floating origin)
+│   ├── Sun + SunLensFlare
+│   ├── Planet × 8 (+ MoonMesh per moon)
+│   ├── OrbitRing × 8
+│   ├── AsteroidBelt + KuiperBelt
+│   └── Satellites (ISS, JWST)
+├── ConstellationLines (sky-sphere projected, outside WorldGroup)
+├── ConstellationDetail (scene swap: 2D constellation view)
+├── StarDetail (scene swap: star system view)
+└── EffectComposer (Bloom)
+```
+
+### Scene swap
+
+Conditional render: `MainScene` ↔ `ConstellationDetail` ↔ `StarDetail`.
+Warp transition: CSS scale+blur+fade на canvas wrapper.
+
+### Координатна система
+
+- `PARSEC_TO_UNIT = 200` (1 parsec = 200 Three.js units)
+- Звезди на реални 3D позиции от HYG catalog
+- Constellation lines проектирани на sky sphere (r=450,000) всеки кадър
+- Solar system около origin (0,0,0), Neptune ≈ 160 units
+- Free-flight: scroll = fly forward/backward, drag = rotate
+
+---
 
 ## КОНВЕНЦИИ ЗА КОД
 
 ### TypeScript
 
-- **strict mode** — вече е включен, НЕ го изключвай
-- `any` е забранен — използвай конкретни типове или `unknown`
-- Interfaces за props, type aliases за unions/utility types
-- Всеки компонент експортва named export (не default), освен App.tsx
+- **strict mode** — НЕ изключвай
+- `any` е забранен — конкретни типове или `unknown`
+- Interfaces за props, type aliases за unions
+- Named exports (не default), освен App.tsx
 
-### React / R3F
+### React / R3F / drei
 
 - Функционални компоненти САМО
-- `React.memo()` за компоненти, които получават стабилни props
-- `useCallback` / `useMemo` за handlers и тежки изчисления
-- `<Suspense>` обвивка около всеки lazy-loaded 3D layer
-- Conditional rendering по zoom level — НЕ рендерирай невидими layers
-
-### Стилове
-
-- Tailwind CSS за UI overlays (InfoPanel, CountryPanel)
-- НЕ използвай inline styles в 3D компоненти
-- CSS анимации в `App.css`, Tailwind utility classes навсякъде другаде
+- **Ползвай drei** преди да пишеш ръчно (Environment, Bvh, Stars, Float, Trail, etc.)
+- `useMemo` за геометрия/материал, `useCallback` за handlers
+- `<Suspense>` обвивка около lazy-loaded layers
+- Conditional rendering по zoom level — НЕ `visible={false}`
 
 ### State Management
 
-- **Zustand** за глобален state (zoom level, selection, camera state)
-- Прост ref-based store (`cameraStore`) е OK за per-frame data (позиция на камера)
-- НЕ слагай per-frame данни в Zustand — причинява re-render
+- **Zustand** за глобален state (zoom, selection, camera state)
+- `useStore.getState()` в useFrame, НЕ hook selector
+- Per-frame данни в ref, НЕ в Zustand
 
 ### Imports
 
 - Групирай: 1) React/hooks, 2) R3F/drei, 3) THREE, 4) stores/data, 5) components
 - `import type` за type-only imports
-- НЕ дублирай imports от един модул — обединявай: `import { PLANETS, type PlanetData } from '...'`
-
-### Тестове (Vitest)
-
-- Всяка нова utility функция или data модул ТРЯБВА да има `.test.ts` файл
-- Тест файлове: до source файла — `planets.ts` → `planets.test.ts`
-- 3D компоненти (R3F) НЕ се тестват с unit tests — те се тестват визуално
-- Тествай: data validation, store logic, utility functions, calculations
-- `npm run test` — еднократно, `npm run test:watch` — при разработка
+- Обединявай: `import { PLANETS, type PlanetData } from '...'`
 
 ### Quality Scripts
 
 ```bash
-npm run check        # Пълен pipeline: tsc → eslint → prettier → knip → vitest
-npm run lint         # Само eslint
-npm run format       # Prettier format всичко
-npm run format:check # Prettier проверка без write
-npm run test         # Vitest run
-npm run test:watch   # Vitest watch mode
-npm run test:coverage # Vitest с coverage report
+npm run dev          # Vite dev server
+npm run check        # tsc → eslint → prettier → knip → vitest
+npm run lint         # ESLint
+npm run format       # Prettier format
+npm run test         # Vitest
 npm run knip         # Unused code/deps detection
 ```
 
 ---
 
-## БИБЛИОТЕКИ
-
-| Библиотека          | Цел                                                              | Статус                |
-| ------------------- | ---------------------------------------------------------------- | --------------------- |
-| `three-starmap`     | Реални звездни позиции + constellation lines                     | Инсталирана           |
-| `vite-plugin-glsl`  | GLSL shader imports                                              | Инсталирана           |
-| `zustand`           | Global state management                                          | Да се добави          |
-| `d3-geo`            | GeoJSON → сферични координати за държави                         | Да се добави          |
-| `three-mesh-bvh`    | BVH/octree за ефективен ray casting и culling                    | Да се добави          |
-| `3d-tiles-renderer` | NASA 3D Tiles — LOD terrain streaming, LRU cache, R3F компоненти | Да се добави (Фаза 2) |
-| `topojson-client`   | Декомпресия на TopoJSON за държави                               | Да се добави          |
-| `@tweenjs/tween.js` | Camera fly-to анимации                                           | Да се добави          |
-
-## ФАЗИ НА РАЗРАБОТКА
-
-1. **Стабилизация** — Zustand store, TextureManager, fix VRAM leaks, WebGL context loss handling
-2. **Zoom система** — ZoomLevelManager, dynamic near/far, conditional rendering по layers
-3. **Galaxy** — HYG star catalog, instanced Points, constellation lines, named stars
-4. **Planet Surface** — high-poly Earth, displacement map, GeoJSON граници, clickable държави
-5. **Сателити** — LOD-aware loading, ISS livestream iframe
-6. **Polish** — bezier camera paths, atmosphere shaders, minimap
-
----
-
-## РЕСУРСИ И ИЗТОЧНИЦИ
-
-### 3D модели (NASA, безплатни, attribution "NASA")
-
-- **NASA 3D Resources**: https://nasa3d.arc.nasa.gov — 227+ GLB модели
-- **NASA 3D Resources GitHub**: https://github.com/nasa/NASA-3D-Resources
-- Ключови модели: ISS, JWST, Parker Solar Probe, Voyager, Juno, Cassini, Curiosity, Perseverance, Hubble, Bennu, Vesta
-
-### 3D Tiles Renderer (LOD streaming)
-
-- **3DTilesRendererJS**: https://github.com/NASA-AMMOS/3DTilesRendererJS
-- Има **R3F компоненти** — директна интеграция
-- Поддържа: Google Globe Tiles (Земя), Cesium Moon/Mars terrain, GeoJSON overlay
-- Вграден LRU cache + priority queue за VRAM management
-- Използвай за zoom level 4-5 (планетарни терени), НЕ за galaxy/solar system нива
-
-### Текстури
-
-- **Solar System Scope**: https://www.solarsystemscope.com/textures/ — планетни текстури CC BY 4.0 (текущите ни текстури са оттам)
-
-### Звезди и съзвездия
-
-- **three-starmap**: npm пакет (вече инсталиран) — реални звездни позиции + constellation lines
-
-### Безплатни API-та (без ключ)
-
-| API              | URL                                         | Какво дава                                        |
-| ---------------- | ------------------------------------------- | ------------------------------------------------- |
-| REST Countries   | https://restcountries.com                   | Данни за държави (население, столица, флаг, площ) |
-| Where the ISS At | https://wheretheiss.at/w/developer          | ISS позиция в реално време (lat/lon/alt)          |
-| Open-Meteo       | https://open-meteo.com                      | Метео данни по координати                         |
-| USGS Earthquakes | https://earthquake.usgs.gov/fdsnws/event/1/ | Земетресения в реално време                       |
-| NASA APOD        | https://api.nasa.gov (DEMO_KEY)             | Astronomy Picture of the Day                      |
-
-### API правила
-
-- Всички API-та са безплатни и БЕЗ ключ (APOD ползва DEMO_KEY)
-- Fetch-вай при събитие (клик на държава, отваряне на панел), НЕ на интервал
-- Кеширай отговорите в Zustand store — НЕ fetch-вай едни и същи данни повторно
-- ISS позиция: poll на 5 секунди САМО когато zoom level >= 4 и Earth е активна
-- При fetch error — показвай cached/static данни, НЕ чупи UI-а
-
----
-
----
-
 ## GIT WORKFLOW
-
-### Branches
 
 ```
 main              — стабилна версия, НИКОГА директен push
-develop           — интеграционен branch, тук се мърджват features
+develop           — интеграционен branch
 feature/<name>    — нова функционалност (от develop)
 fix/<name>        — bug fix (от develop)
-hotfix/<name>     — спешен fix (от main, мърджва се в main И develop)
 ```
 
-### Правила
-
-- Всеки feature/fix е в **отделен branch**
-- Branch naming: `feature/zoom-level-system`, `feature/galaxy-stars`, `fix/vram-leak`
-- Commit messages на английски, кратко и ясно: `feat:`, `fix:`, `refactor:`, `chore:`
-- **НЕ push-вай директно в `main`** — винаги през PR от `develop`
-- Мърджвай feature → develop с **squash merge** (чиста история)
-- Мърджвай develop → main с **merge commit** (запазва milestone)
-- Изтривай branch след merge
-
-### Feature branch workflow
-
-```bash
-# 1. Създай feature branch от develop
-git checkout develop
-git pull origin develop
-git checkout -b feature/my-feature
-
-# 2. Работи, комитвай
-git add <files>
-git commit -m "feat: add zoom level manager"
-
-# 3. Push и PR
-git push -u origin feature/my-feature
-# → Създай PR: feature/my-feature → develop
-
-# 4. След одобрение — squash merge в develop
-# 5. Изтрий feature branch
-```
-
-### Commit message формат
-
-```
-feat: add galaxy star instancing
-fix: dispose textures on zoom level change
-refactor: extract TextureManager to core/
-chore: add zustand dependency
-docs: update CLAUDE.md with git workflow
-perf: reduce sphere segments at overview distance
-```
-
-### Планирани feature branches (по фази)
-
-```
-feature/stabilize-zustand-store       — Фаза 1
-feature/texture-manager               — Фаза 1
-feature/webgl-context-recovery        — Фаза 1
-feature/zoom-level-system             — Фаза 2
-feature/3d-tiles-integration          — Фаза 2
-feature/galaxy-stars                  — Фаза 3
-feature/constellations                — Фаза 3
-feature/planet-surface-detail         — Фаза 4
-feature/earth-countries               — Фаза 4
-feature/satellites-iss-livestream     — Фаза 5
-feature/camera-animations             — Фаза 6
-feature/atmosphere-shaders            — Фаза 6
-```
+Commit format: `feat:`, `fix:`, `refactor:`, `chore:`, `perf:`, `docs:`
 
 ---
 
 ## ВАЖНО
 
-- При blackscreen → ПЪРВО провери VRAM usage, НЕ добавяй нови features
-- Тествай на `powerPreference: 'low-power'` винаги
+- При blackscreen → ПЪРВО провери VRAM usage
 - Всеки нов 3D компонент ТРЯБВА да има dispose логика
-- Max texture resolution: 1K (1024x1024) — НИКОГА 2K/4K за този проект
-- `3DTilesRendererJS` да се ползва за планетарни терени при zoom level 4-5, НЕ за далечни нива
+- Max texture: 1K (1024x1024), 4K само за skybox
+- `useDispose(resource)` поотделно, НЕ `useDisposeAll([inline array])`
+- Cosmos Journeyer шейдъри (assets/, src/shaders/cosmos/) са AGPL-3.0
+- Проектът ще бъде AGPL лиценз

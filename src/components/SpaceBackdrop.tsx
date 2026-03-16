@@ -1,5 +1,6 @@
 // import { MilkyWayBackground } from './MilkyWayBackground';
 import { Starfield } from './Starfield';
+import { Nebulae } from './Nebulae';
 import { StarLabels } from './StarLabels';
 import { ConstellationLabels } from './ConstellationLabels';
 import { StarInteraction } from './StarInteraction';
@@ -31,6 +32,7 @@ export function SpaceBackdrop({
     <>
       {/* <MilkyWayBackground /> */}
       <Starfield />
+      <Nebulae />
       {showStarLabels && <StarLabels />}
       {showStarLabels && <StarInteraction />}
       {showConstellations && showConstellationLabels && <ConstellationLabels />}
