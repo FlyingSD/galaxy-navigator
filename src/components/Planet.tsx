@@ -11,9 +11,42 @@ import atmosphereVert from '../shaders/atmosphere.vert.glsl';
 import atmosphereFrag from '../shaders/atmosphere.frag.glsl';
 import gasGiantVert from '../shaders/gasGiant.vert.glsl';
 import gasGiantFrag from '../shaders/gasGiant.frag.glsl';
+import proceduralRingVert from '../shaders/proceduralRing.vert.glsl';
+import proceduralRingFrag from '../shaders/proceduralRing.frag.glsl';
 
 // Gas giants use texture + animated storm shader
 const GAS_GIANTS = new Set(['jupiter', 'saturn']);
+
+// Procedural ring parameters per planet (Cosmos Journeyer-style seeds)
+// Real radii in km used as frequency scale; seed determines unique pattern
+const RING_SEEDS: Record<
+  string,
+  {
+    seed: number;
+    frequency: number;
+    iceAlbedo: [number, number, number];
+    dustAlbedo: [number, number, number];
+    innerRadiusKm: number;
+    outerRadiusKm: number;
+  }
+> = {
+  saturn: {
+    seed: 6.99,
+    frequency: 10.0,
+    iceAlbedo: [0.93, 0.92, 0.9],
+    dustAlbedo: [0.52, 0.45, 0.35],
+    innerRadiusKm: 74500, // D ring inner edge
+    outerRadiusKm: 140200, // F ring outer edge
+  },
+  uranus: {
+    seed: 7.99,
+    frequency: 80.0, // high frequency = many narrow bands with gaps
+    iceAlbedo: [0.07, 0.07, 0.08], // very dark — albedo ~0.05 (darkest rings in solar system)
+    dustAlbedo: [0.04, 0.03, 0.03], // carbon-rich dark particles
+    innerRadiusKm: 41837, // 6 ring
+    outerRadiusKm: 51149, // epsilon ring
+  },
+};
 
 // Module-level scratch vector for getWorldPosition — avoids allocation in useFrame
 const _worldPos = new THREE.Vector3();
@@ -224,6 +257,25 @@ export function Planet({ data }: PlanetProps) {
   );
   const ringMat = useMemo(() => {
     if (!data.ring) return null;
+    const ringConfig = RING_SEEDS[data.name.toLowerCase()];
+    if (ringConfig) {
+      return new THREE.ShaderMaterial({
+        vertexShader: proceduralRingVert,
+        fragmentShader: proceduralRingFrag,
+        uniforms: {
+          u_seed: { value: ringConfig.seed },
+          u_frequency: { value: ringConfig.frequency },
+          u_iceAlbedo: { value: new THREE.Vector3(...ringConfig.iceAlbedo) },
+          u_dustAlbedo: { value: new THREE.Vector3(...ringConfig.dustAlbedo) },
+          u_innerRadius: { value: ringConfig.innerRadiusKm },
+          u_outerRadius: { value: ringConfig.outerRadiusKm },
+          u_sunDirection: { value: new THREE.Vector3(0, 0.3, 1).normalize() },
+        },
+        transparent: true,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+    }
     if (ringTexture) {
       return new THREE.MeshLambertMaterial({
         map: ringTexture,
