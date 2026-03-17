@@ -5,6 +5,7 @@ import { BRIGHT_STARS } from '../data/brightStars';
 import { PLANETS } from '../data/planets';
 import { HR_TO_SYSTEM } from '../data/starSystems';
 import { loadAllSystems, getAllSystemsCached, type UnifiedSystem } from '../data/exoplanetLoader';
+import { SPACECRAFT, getSpacecraftWorldPosition } from './Satellites';
 import { flyToTarget } from '../core/flyTo';
 import { PARSEC_TO_UNIT } from '../core/starPositions';
 import { useAppStore } from '../stores/useAppStore';
@@ -57,7 +58,7 @@ function systemGalaxyPosition(sys: UnifiedSystem): [number, number, number] | nu
   return null;
 }
 
-type Tab = 'constellations' | 'stars' | 'systems' | 'planets';
+type Tab = 'constellations' | 'stars' | 'systems' | 'planets' | 'spacecraft';
 type SystemFilter = 'all' | 'habitable' | 'multi' | 'nearby';
 
 const MAX_VISIBLE = 50; // max items shown in list (performance)
@@ -241,6 +242,22 @@ export function POIPanel() {
     setSearch('');
   }, []);
 
+  const handleSpacecraftClick = useCallback((index: number) => {
+    const store = useAppStore.getState();
+    if (store.activeScene.type !== 'galaxy') {
+      store.swapToGalaxy();
+    }
+
+    const sc = SPACECRAFT[index];
+    // Get current position using R3F clock (approximate with performance.now)
+    const elapsed = performance.now() / 1000;
+    const pos = getSpacecraftWorldPosition(sc, elapsed);
+    store.selectPlanet(null);
+    store.setCameraTarget(pos.clone(), 0.07);
+    setOpen(false);
+    setSearch('');
+  }, []);
+
   const handleSunClick = useCallback(() => {
     _pos.set(0, 5, 20);
     flyToTarget({
@@ -251,15 +268,33 @@ export function POIPanel() {
     setSearch('');
   }, []);
 
+  const cameraFar = useAppStore((s) => s.cameraFar);
+  const setCameraFar = useAppStore((s) => s.setCameraFar);
+
   return (
     <div className="absolute bottom-6 right-6 z-10">
-      {/* Toggle button */}
-      <button
-        onClick={() => setOpen(!open)}
-        className="px-4 py-2 bg-white/10 hover:bg-white/20 backdrop-blur border border-white/20 rounded-lg text-sm text-white/80 transition-colors cursor-pointer"
-      >
-        {open ? 'Затвори' : 'Навигация'}
-      </button>
+      {/* Toggle button + far slider */}
+      <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 px-3 py-1.5 bg-white/10 backdrop-blur border border-white/20 rounded-lg">
+          <span className="text-[10px] text-white/40 whitespace-nowrap">Видимост</span>
+          <input
+            type="range"
+            min={1000}
+            max={200000}
+            step={1000}
+            value={cameraFar}
+            onChange={(e) => setCameraFar(Number(e.target.value))}
+            className="w-20 h-1 accent-blue-400 cursor-pointer"
+          />
+          <span className="text-[10px] text-white/50 w-10 text-right">{(cameraFar / 1000).toFixed(0)}K</span>
+        </div>
+        <button
+          onClick={() => setOpen(!open)}
+          className="px-4 py-2 bg-white/10 hover:bg-white/20 backdrop-blur border border-white/20 rounded-lg text-sm text-white/80 transition-colors cursor-pointer"
+        >
+          {open ? 'Затвори' : 'Навигация'}
+        </button>
+      </div>
 
       {/* Panel */}
       {open && (
@@ -289,6 +324,9 @@ export function POIPanel() {
             </TabButton>
             <TabButton active={tab === 'planets'} onClick={() => setTab('planets')}>
               Планети
+            </TabButton>
+            <TabButton active={tab === 'spacecraft'} onClick={() => setTab('spacecraft')}>
+              Сонди
             </TabButton>
           </div>
 
@@ -369,6 +407,21 @@ export function POIPanel() {
               </>
             )}
 
+            {tab === 'spacecraft' && (
+              <div className="space-y-0.5">
+                {SPACECRAFT.map((sc, i) => (
+                  <button
+                    key={sc.nameBg}
+                    onClick={() => handleSpacecraftClick(i)}
+                    className="w-full text-left px-2 py-1.5 text-xs text-white/70 hover:text-white hover:bg-white/10 rounded transition-colors cursor-pointer flex justify-between"
+                  >
+                    <span>{sc.nameBg}</span>
+                    <span className="text-white/30 text-[10px]">{sc.parentBody === 'Sun' ? 'Слънце' : sc.parentBody}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
             {tab === 'planets' && (
               <div className="space-y-0.5">
                 <button
@@ -376,6 +429,24 @@ export function POIPanel() {
                   className="w-full text-left px-2 py-1.5 text-xs text-yellow-400/80 hover:text-yellow-300 hover:bg-white/10 rounded transition-colors cursor-pointer"
                 >
                   Слънце
+                </button>
+                <button
+                  onClick={() => {
+                    // Sgr A* at galactic center: RA≈17h45m, Dec≈-29°, dist≈8178 pc
+                    const d = Math.log10(8178 + 1) * 800;
+                    const ra = (17.76 / 24) * Math.PI * 2;
+                    const dec = (-29 / 180) * Math.PI;
+                    const pos: [number, number, number] = [
+                      d * Math.cos(dec) * Math.cos(ra),
+                      d * Math.sin(dec),
+                      d * Math.cos(dec) * Math.sin(ra),
+                    ];
+                    useAppStore.getState().swapToStarSystem('sagittarius-a', pos);
+                    setOpen(false);
+                  }}
+                  className="w-full text-left px-2 py-1.5 text-xs text-purple-400/80 hover:text-purple-300 hover:bg-white/10 rounded transition-colors cursor-pointer"
+                >
+                  ★ Стрелец А* (черна дупка)
                 </button>
                 {PLANETS.map((planet) => (
                   <button

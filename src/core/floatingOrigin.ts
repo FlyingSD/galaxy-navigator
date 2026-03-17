@@ -50,9 +50,25 @@ export function isGalaxyCameraSaved(): boolean {
 // --- Flight direction at swap moment ---
 export const lastFlightDirection = new THREE.Vector3(0, 0, -1);
 
-// --- Flight state for warp particles ---
-// Written by CameraController, read by WarpParticles
-export const flightState = { intensity: 0 };
+// --- Flight state for warp particles + HUD telemetry ---
+// Written by CameraController every frame, read by WarpParticles + WarpTelemetry
+export const flightState = {
+  intensity: 0,
+
+  // Telemetry — updated by CameraController during flight
+  /** 0→1 flight progress */
+  progress: 0,
+  /** Total distance in Three.js units */
+  totalDistance: 0,
+  /** Distance remaining in Three.js units */
+  remainingDistance: 0,
+  /** Current speed in units/sec (instantaneous) */
+  speed: 0,
+  /** Destination label (Bulgarian) */
+  destinationLabel: '',
+  /** Whether a flight is actively happening */
+  active: false,
+};
 
 // Flight orientation — fixed at flight start, tunnel stays aligned to this
 export const flightQuat = new THREE.Quaternion();

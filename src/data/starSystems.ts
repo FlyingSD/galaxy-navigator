@@ -804,6 +804,29 @@ export const STAR_SYSTEMS: Record<string, StarSystem> = {
     description:
       'Бяло-син свръхгигант в Лебед, една от най-ярките звезди в Млечния път (абсолютна величина ~−8,4). Прототип на алфа Лебед променливите звезди. Въпреки огромното разстояние (~2600 св. г.), е видим с просто око.',
   },
+  'sagittarius-a': {
+    id: 'sagittarius-a',
+    name: 'Sagittarius A*',
+    nameBg: 'Стрелец А*',
+    distance: 8178, // ~8.2 kpc
+    distanceLy: 26673,
+    stars: [
+      {
+        name: 'Sagittarius A*',
+        nameBg: 'Стрелец А*',
+        type: 'Black Hole',
+        temperature: 0,
+        mass: 4_000_000, // 4 million solar masses
+        radius: 17.7, // Schwarzschild radius in solar radii
+        bv: 0,
+      },
+    ],
+    planets: [],
+    description:
+      'Супермасивна черна дупка в центъра на Млечния път. ' +
+      'Маса 4 милиона слънчеви маси. Радиус на Шварцшилд: 12.4 милиона км. ' +
+      'Открита чрез движението на звезди в орбита около нея.',
+  },
 };
 
 // Map HR numbers to star system IDs for quick lookup

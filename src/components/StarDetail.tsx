@@ -1,23 +1,98 @@
-import { useMemo, useEffect, useCallback, useRef } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { Text, Billboard } from '@react-three/drei';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useAppStore } from '../stores/useAppStore';
-import { type StarSystemStar, type Exoplanet } from '../data/starSystems';
-import { getAllSystemsCached, type UnifiedSystem } from '../data/exoplanetLoader';
+import { STAR_SYSTEMS, type StarSystemStar, type Exoplanet } from '../data/starSystems';
+import { getAllSystemsCached, loadAllSystems, type UnifiedSystem } from '../data/exoplanetLoader';
 import { bvToRgb } from '../lib/starColors';
-import { getPlanetVisualProfile, type PlanetVisualProfile } from '../lib/planetClassifier';
 import { spectralDescription } from '../lib/stellarPhysics';
+import {
+  classifyExoplanet,
+  genGasUniforms,
+  genRockyUniforms,
+  type GasUniforms,
+  type RockyUniforms,
+} from '../lib/exoplanetClassifier';
+import { generateNoiseTexture3D } from '../lib/noiseTextureGenerator';
 import { worldOffset, cameraQuat, dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
+import { BlackHole } from './BlackHole';
+import { starLUT } from '../lib/starLUT';
 
 // GLSL shaders (CosmosJourneyer, AGPLv3, adapted for Three.js)
+import starVert from '../shaders/sun.vert.glsl';
+import starFrag from '../shaders/sun.frag.glsl';
 import gasPlanetVert from '../shaders/gasPlanet.vert.glsl';
 import gasPlanetFrag from '../shaders/gasPlanet.frag.glsl';
 import rockyPlanetVert from '../shaders/rockyPlanet.vert.glsl';
 import rockyPlanetFrag from '../shaders/rockyPlanet.frag.glsl';
+// atmosphere.vert/frag.glsl causes flicker during scene swap — not used here
+// Fresnel atmosphere works in Planet.tsx because it's always mounted (no swap)
 
 // Module-level scratch vector — reused in useFrame for world position
 const _worldPos = new THREE.Vector3();
+
+// Template materials compiled once — cloned per instance to share GL programs.
+// Three.js reuses the compiled WebGL program for clones of the same template.
+const _starTemplate = new THREE.ShaderMaterial({
+  uniforms: {
+    starColor: { value: new THREE.Vector3(1, 0.9, 0.7) },
+    time: { value: 0 },
+    lut: { value: starLUT },
+  },
+  vertexShader: starVert,
+  fragmentShader: starFrag,
+  toneMapped: false,
+});
+
+const _defaultNoiseTex = generateNoiseTexture3D(4); // tiny 4×4×4 fallback
+
+const _gasPlanetTemplate = new THREE.ShaderMaterial({
+  vertexShader: gasPlanetVert,
+  fragmentShader: gasPlanetFrag,
+  uniforms: {
+    u_starPosition: { value: new THREE.Vector3() },
+    u_starColor: { value: new THREE.Vector3(1, 0.95, 0.9) },
+    u_color1: { value: new THREE.Vector3() },
+    u_color2: { value: new THREE.Vector3() },
+    u_color3: { value: new THREE.Vector3() },
+    u_colorSharpness: { value: 6.0 },
+    u_time: { value: 0 },
+    u_rotOff: { value: 0 },
+    u_seed: { value: 0 },
+    u_thermalStr: { value: 0 },
+    u_thermalColor: { value: new THREE.Vector3() },
+    u_atmosDens: { value: 0.2 },
+    u_atmosColor: { value: new THREE.Vector3(0.3, 0.4, 0.7) },
+  },
+});
+
+const _rockyPlanetTemplate = new THREE.ShaderMaterial({
+  vertexShader: rockyPlanetVert,
+  fragmentShader: rockyPlanetFrag,
+  uniforms: {
+    u_starPosition: { value: new THREE.Vector3() },
+    u_starColor: { value: new THREE.Vector3(1, 0.95, 0.9) },
+    u_time: { value: 0 },
+    u_rotOff: { value: 0 },
+    u_noiseStr: { value: 0.2 },
+    u_terrScale: { value: 0.8 },
+    u_cloudDens: { value: 0 },
+    u_cloudScale: { value: 1.0 },
+    u_cloudSpeed: { value: 1.5 },
+    u_atmosDens: { value: 0.1 },
+    u_atmosColor: { value: new THREE.Vector3(0.3, 0.4, 0.7) },
+    u_thermalStr: { value: 0 },
+    u_thermalColor: { value: new THREE.Vector3() },
+    u_waterDeep: { value: new THREE.Vector3() },
+    u_waterSurf: { value: new THREE.Vector3() },
+    u_sand: { value: new THREE.Vector3() },
+    u_vegetation: { value: new THREE.Vector3() },
+    u_rock: { value: new THREE.Vector3() },
+    u_ice: { value: new THREE.Vector3() },
+    u_noiseMap: { value: _defaultNoiseTex },
+  },
+});
 
 // Which exoplanet is being followed (module-level, like Planet.tsx pattern)
 let _selectedExoplanet: string | null = null;
@@ -139,11 +214,56 @@ function findPlanetHost(system: UnifiedSystem): StarSystemStar {
 }
 
 // --- Main component ---
+/**
+ * Build a minimal UnifiedSystem from curated STAR_SYSTEMS data.
+ * Used as immediate fallback when the full NASA cache isn't loaded yet.
+ */
+function curatedToUnified(id: string): UnifiedSystem | null {
+  const sys = STAR_SYSTEMS[id];
+  if (!sys) return null;
+  return {
+    id: sys.id,
+    name: sys.name,
+    nameBg: sys.nameBg,
+    ra: null,
+    dec: null,
+    distance: sys.distance,
+    distanceLy: sys.distanceLy,
+    hd: null,
+    hip: null,
+    tic: null,
+    gaia: null,
+    starCount: sys.stars.length,
+    moonCount: null,
+    nasaStar: null,
+    stars: sys.stars,
+    planets: sys.planets,
+    description: sys.description,
+    planetCount: sys.planets.length,
+    hasHabitable: sys.planets.some((p) => p.habitable),
+    source: 'curated',
+  };
+}
+
+/** Resolve system from cache or curated data (pure function, no hooks) */
+function resolveSystem(systemId: string): UnifiedSystem | null {
+  const cached = getAllSystemsCached();
+  if (cached) return cached.find((s) => s.id === systemId) ?? null;
+  return curatedToUnified(systemId);
+}
+
 export function StarDetail({ systemId }: { systemId: string }) {
-  // Look up system from loaded cache
-  const system = useMemo(() => {
-    const all = getAllSystemsCached();
-    return all?.find((s) => s.id === systemId) ?? null;
+  // Sync lookup — correct on mount AND on systemId change (React re-creates state via key)
+  const [system, setSystem] = useState(() => resolveSystem(systemId));
+
+  // Async path: if cache not loaded yet, fetch NASA data then update
+  useEffect(() => {
+    if (getAllSystemsCached()) return; // cache ready — useState initializer got it
+    let cancelled = false;
+    void loadAllSystems().then(() => {
+      if (!cancelled) setSystem(resolveSystem(systemId));
+    });
+    return () => { cancelled = true; };
   }, [systemId]);
 
   const glowTexture = useMemo(() => createGlowTexture(), []);
@@ -204,6 +324,11 @@ export function StarDetail({ systemId }: { systemId: string }) {
     return max;
   }, [hostLayout]);
 
+  // Fix 6: Clear planet selection when switching systems
+  useEffect(() => {
+    _selectedExoplanet = null;
+  }, [systemId]);
+
   // Camera setup — only for DIRECT swaps (no fly-to, e.g. Systems tab click).
   // Mid-flight arrivals already have the camera positioned by CameraController/store.
   useEffect(() => {
@@ -254,8 +379,12 @@ export function StarDetail({ systemId }: { systemId: string }) {
       {/* Ambient light — enough so dark-side planets remain visible */}
       <ambientLight intensity={0.25} />
 
-      {/* === HOST STAR at origin (like our Sun) === */}
-      <HostStarMesh star={hostStar} glowTexture={glowTexture} layout={hostLayout} />
+      {/* === HOST STAR or BLACK HOLE at origin === */}
+      {hostStar.type?.toLowerCase().includes('black hole') ? (
+        <BlackHole radius={Math.max(hostLayout.starSize * 3, 8)} />
+      ) : (
+        <HostStarMesh star={hostStar} glowTexture={glowTexture} layout={hostLayout} />
+      )}
 
       {/* === PLANETS orbiting host star (like our planets) === */}
       {hostPlanets.map((planet) => (
@@ -267,6 +396,9 @@ export function StarDetail({ systemId }: { systemId: string }) {
           visualOrbit={
             hostLayout.orbitRadii.get(planet.name) ?? visualOrbitRadius(planet.orbitRadius)
           }
+          stTeff={system.nasaStar?.temperature ?? hostStar.temperature}
+          stMet={system.nasaStar?.metallicity ?? 0}
+          stLum={system.nasaStar?.luminosity ?? 0}
         />
       ))}
 
@@ -295,6 +427,9 @@ export function StarDetail({ systemId }: { systemId: string }) {
             visualOrbit={
               comp.layout.orbitRadii.get(planet.name) ?? visualOrbitRadius(planet.orbitRadius)
             }
+            stTeff={comp.star.temperature}
+            stMet={0}
+            stLum={Math.log10(Math.pow(comp.star.radius / 1.0, 2) * Math.pow(comp.star.temperature / 5778, 4))}
           />
         );
       })}
@@ -319,7 +454,7 @@ export function StarDetail({ systemId }: { systemId: string }) {
           outlineWidth={0.02}
           outlineColor="#000"
         >
-          {system.distanceLy !== null
+          {system.distanceLy != null
             ? `${system.distanceLy.toFixed(2)} светлинни години от Слънцето`
             : 'Разстояние неизвестно'}
         </Text>
@@ -385,7 +520,7 @@ export function StarDetail({ systemId }: { systemId: string }) {
   );
 }
 
-// === HOST STAR — the "Sun" of this system ===
+// === HOST STAR — the "Sun" of this system, procedural plasma surface ===
 function HostStarMesh({
   star,
   glowTexture,
@@ -401,9 +536,29 @@ function HostStarMesh({
   const meshSize = layout.starSize;
   const glowSize = layout.glowSize;
 
-  useFrame(() => {
+  const geometry = useMemo(() => new THREE.SphereGeometry(meshSize, 48, 48), [meshSize]);
+
+  const material = useMemo(() => {
+    const mat = _starTemplate.clone();
+    mat.uniforms = {
+      starColor: { value: new THREE.Vector3(color.r, color.g, color.b) },
+      time: { value: 0 },
+      lut: { value: starLUT },
+    };
+    return mat;
+  }, [color]);
+
+  useEffect(() => {
+    return () => {
+      geometry.dispose();
+      material.dispose();
+    };
+  }, [geometry, material]);
+
+  useFrame((_, dt) => {
     if (meshRef.current) {
-      meshRef.current.rotation.y += 0.002;
+      const mat = meshRef.current.material as THREE.ShaderMaterial;
+      mat.uniforms.time.value += dt;
     }
   });
 
@@ -413,11 +568,8 @@ function HostStarMesh({
       <pointLight color={color} intensity={80} distance={200} decay={1.5} />
       <pointLight color={color} intensity={20} distance={100} decay={2} />
 
-      {/* Star mesh */}
-      <mesh ref={meshRef}>
-        <sphereGeometry args={[meshSize, 32, 32]} />
-        <meshBasicMaterial color={color} toneMapped={false} />
-      </mesh>
+      {/* Procedural star mesh */}
+      <mesh ref={meshRef} geometry={geometry} material={material} />
 
       {/* Glow */}
       <sprite scale={[glowSize, glowSize, 1]}>
@@ -453,14 +605,16 @@ function HostStarMesh({
           outlineWidth={0.02}
           outlineColor="#000000"
         >
-          {star.type} · {star.temperature.toLocaleString()} K · {star.mass}M☉
+          {star.type}
+          {star.temperature > 0 ? ` · ${star.temperature.toLocaleString()} K` : ''}
+          {' · '}{star.mass}M☉
         </Text>
       </Billboard>
     </group>
   );
 }
 
-// === COMPANION STARS — visible in the sky ===
+// === COMPANION STARS — visible in the sky, procedural plasma surface ===
 function CompanionStarMesh({
   star,
   position,
@@ -483,18 +637,39 @@ function CompanionStarMesh({
   const meshSize = layout.starSize > 0 ? Math.min(baseSize, layout.starSize) : baseSize;
   const glowSize = meshSize * 8;
 
-  useFrame(() => {
+  const segments = isFar ? 24 : 32;
+  const geometry = useMemo(
+    () => new THREE.SphereGeometry(meshSize, segments, segments),
+    [meshSize, segments],
+  );
+
+  const material = useMemo(() => {
+    const mat = _starTemplate.clone();
+    mat.uniforms = {
+      starColor: { value: new THREE.Vector3(color.r, color.g, color.b) },
+      time: { value: 0 },
+      lut: { value: starLUT },
+    };
+    return mat;
+  }, [color]);
+
+  useEffect(() => {
+    return () => {
+      geometry.dispose();
+      material.dispose();
+    };
+  }, [geometry, material]);
+
+  useFrame((_, dt) => {
     if (meshRef.current) {
-      meshRef.current.rotation.y += 0.003;
+      const mat = meshRef.current.material as THREE.ShaderMaterial;
+      mat.uniforms.time.value += dt;
     }
   });
 
   return (
     <group position={position}>
-      <mesh ref={meshRef}>
-        <sphereGeometry args={[meshSize, 32, 32]} />
-        <meshBasicMaterial color={color} toneMapped={false} />
-      </mesh>
+      <mesh ref={meshRef} geometry={geometry} material={material} />
 
       <sprite scale={[glowSize, glowSize, 1]}>
         <spriteMaterial
@@ -550,154 +725,145 @@ function CompanionStarMesh({
   );
 }
 
-// === GAS PLANET SPHERE — procedural cloud bands via ShaderMaterial ===
+// === GAS PLANET SPHERE — Sudarsky classification + thermal glow ===
 function GasPlanetSphere({
   size,
-  profile,
+  gasU,
   meshRef,
   inclination,
+  starPosition,
 }: {
   size: number;
-  profile: PlanetVisualProfile;
+  gasU: GasUniforms;
   meshRef: React.RefObject<THREE.Mesh>;
   inclination: number;
+  starPosition: [number, number, number];
 }) {
-  const palette = profile.gasPalette!;
-  const seed = useMemo(() => {
-    // Deterministic seed from palette colors
-    return palette.color1[0] * 1000 + palette.color2[1] * 100 + palette.color3[2] * 10;
-  }, [palette]);
-
-  const uniforms = useMemo(
-    () => ({
-      u_starPosition: { value: new THREE.Vector3(0, 0, 0) },
-      u_starColor: { value: new THREE.Vector3(1, 0.95, 0.9) },
-      u_color1: { value: new THREE.Vector3(...palette.color1) },
-      u_color2: { value: new THREE.Vector3(...palette.color2) },
-      u_color3: { value: new THREE.Vector3(...palette.color3) },
-      u_colorSharpness: { value: palette.sharpness },
+  const geometry = useMemo(() => new THREE.SphereGeometry(size, 32, 32), [size]);
+  const material = useMemo(() => {
+    const mat = _gasPlanetTemplate.clone();
+    mat.uniforms = {
+      u_starPosition: { value: new THREE.Vector3(...starPosition) },
+      u_starColor: { value: new THREE.Vector3(...gasU.sunColor) },
+      u_color1: { value: new THREE.Vector3(...gasU.c1) },
+      u_color2: { value: new THREE.Vector3(...gasU.c2) },
+      u_color3: { value: new THREE.Vector3(...gasU.c3) },
+      u_colorSharpness: { value: gasU.sharpness },
       u_time: { value: 0 },
-      u_seed: { value: seed },
-    }),
-    [palette, seed],
-  );
+      u_rotOff: { value: gasU.rotOff },
+      u_seed: { value: gasU.seed },
+      u_thermalStr: { value: gasU.thermalStrength },
+      u_thermalColor: { value: new THREE.Vector3(...gasU.thermalGlowColor) },
+      u_atmosDens: { value: gasU.atmosDens },
+      u_atmosColor: { value: new THREE.Vector3(...gasU.atmosColor) },
+    };
+    return mat;
+  }, [gasU, starPosition]);
 
-  const uniformsRef = useRef(uniforms);
   useEffect(() => {
-    uniformsRef.current = uniforms;
-  }, [uniforms]);
+    return () => {
+      geometry.dispose();
+      material.dispose();
+    };
+  }, [geometry, material]);
 
   useFrame(({ clock }) => {
-    uniformsRef.current.u_time.value = clock.getElapsedTime();
+    const m = meshRef.current;
+    if (m) (m.material as THREE.ShaderMaterial).uniforms.u_time.value = clock.getElapsedTime();
   });
 
   return (
-    <mesh ref={meshRef} rotation={[inclination, 0, 0]}>
-      <sphereGeometry args={[size, 32, 32]} />
-      <shaderMaterial
-        vertexShader={gasPlanetVert}
-        fragmentShader={gasPlanetFrag}
-        uniforms={uniforms}
-      />
-    </mesh>
+    <mesh ref={meshRef} rotation={[inclination, 0, 0]} geometry={geometry} material={material} />
   );
 }
 
-// Planet type enum matching GLSL uniform
-const ROCKY_TYPE_MAP: Record<string, number> = {
-  rocky: 0,
-  earthlike: 1,
-  lava: 2,
-  icy: 3,
-  desert: 4,
-};
-
-// Default color palettes per rocky planet type
-const ROCKY_PALETTES: Record<
-  string,
-  { c1: [number, number, number]; c2: [number, number, number]; polar: [number, number, number] }
-> = {
-  rocky: { c1: [0.35, 0.3, 0.25], c2: [0.55, 0.5, 0.45], polar: [0.7, 0.7, 0.7] },
-  earthlike: { c1: [0.15, 0.35, 0.12], c2: [0.45, 0.55, 0.25], polar: [0.9, 0.95, 1.0] },
-  lava: { c1: [0.12, 0.08, 0.06], c2: [0.8, 0.2, 0.05], polar: [0.3, 0.15, 0.1] },
-  icy: { c1: [0.7, 0.8, 0.9], c2: [0.5, 0.6, 0.8], polar: [0.95, 0.97, 1.0] },
-  desert: { c1: [0.7, 0.55, 0.3], c2: [0.85, 0.65, 0.35], polar: [0.6, 0.5, 0.35] },
-};
-
-// === ROCKY PLANET SPHERE — procedural noise-based surface ===
+// === ROCKY PLANET SPHERE — 6-layer altitude blending + clouds + thermal ===
 function RockyPlanetSphere({
   size,
-  profile,
+  rockyU,
   meshRef,
   inclination,
+  starPosition,
 }: {
   size: number;
-  profile: PlanetVisualProfile;
+  rockyU: RockyUniforms;
   meshRef: React.RefObject<THREE.Mesh>;
   inclination: number;
+  starPosition: [number, number, number];
 }) {
-  const palette = ROCKY_PALETTES[profile.type] ?? ROCKY_PALETTES.rocky;
-  const planetTypeId = ROCKY_TYPE_MAP[profile.type] ?? 0;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const noiseTex = useMemo(() => generateNoiseTexture3D(), []);
 
-  // Deterministic seed from tint values
-  const seed = useMemo(
-    () =>
-      profile.tint[0] * 1000 +
-      profile.tint[1] * 100 +
-      profile.tint[2] * 10 +
-      profile.uvOffset * 500,
-    [profile.tint, profile.uvOffset],
-  );
+  const geometry = useMemo(() => new THREE.SphereGeometry(size, 32, 32), [size]);
+  const material = useMemo(() => {
+    const mat = _rockyPlanetTemplate.clone();
+    mat.uniforms = {
+      u_starPosition: { value: new THREE.Vector3(...starPosition) },
+      u_starColor: { value: new THREE.Vector3(...rockyU.sunColor) },
+      u_time: { value: 0 },
+      u_rotOff: { value: rockyU.rotOff },
+      u_noiseStr: { value: rockyU.noiseStr },
+      u_terrScale: { value: rockyU.terrScale },
+      u_cloudDens: { value: rockyU.cloudDens },
+      u_cloudScale: { value: rockyU.cloudScale },
+      u_cloudSpeed: { value: 1.5 },
+      u_atmosDens: { value: rockyU.atmosDens },
+      u_atmosColor: { value: new THREE.Vector3(...rockyU.atmosColor) },
+      u_thermalStr: { value: rockyU.thermalStrength },
+      u_thermalColor: { value: new THREE.Vector3(...rockyU.thermalGlowColor) },
+      u_waterDeep: { value: new THREE.Vector3(...rockyU.waterDeep) },
+      u_waterSurf: { value: new THREE.Vector3(...rockyU.waterSurf) },
+      u_sand: { value: new THREE.Vector3(...rockyU.sand) },
+      u_vegetation: { value: new THREE.Vector3(...rockyU.vegetation) },
+      u_rock: { value: new THREE.Vector3(...rockyU.rock) },
+      u_ice: { value: new THREE.Vector3(...rockyU.ice) },
+      u_noiseMap: { value: noiseTex },
+    };
+    return mat;
+  }, [rockyU, starPosition, noiseTex]);
 
-  const uniforms = useMemo(
-    () => ({
-      u_starPosition: { value: new THREE.Vector3(0, 0, 0) },
-      u_starColor: { value: new THREE.Vector3(1, 0.95, 0.9) },
-      u_seed: { value: seed },
-      u_planetType: { value: planetTypeId },
-      u_baseColor1: {
-        value: new THREE.Vector3(
-          palette.c1[0] * profile.tint[0],
-          palette.c1[1] * profile.tint[1],
-          palette.c1[2] * profile.tint[2],
-        ),
-      },
-      u_baseColor2: {
-        value: new THREE.Vector3(
-          palette.c2[0] * profile.tint[0],
-          palette.c2[1] * profile.tint[1],
-          palette.c2[2] * profile.tint[2],
-        ),
-      },
-      u_polarColor: { value: new THREE.Vector3(...palette.polar) },
-    }),
-    [seed, planetTypeId, palette, profile.tint],
-  );
+  useEffect(() => {
+    return () => {
+      geometry.dispose();
+      material.dispose();
+      noiseTex.dispose();
+    };
+  }, [geometry, material, noiseTex]);
+
+  useFrame(({ clock }) => {
+    const m = meshRef.current;
+    if (m) (m.material as THREE.ShaderMaterial).uniforms.u_time.value = clock.getElapsedTime();
+  });
 
   return (
-    <mesh ref={meshRef} rotation={[inclination, 0, 0]}>
-      <sphereGeometry args={[size, 32, 32]} />
-      <shaderMaterial
-        vertexShader={rockyPlanetVert}
-        fragmentShader={rockyPlanetFrag}
-        uniforms={uniforms}
-      />
-    </mesh>
+    <mesh ref={meshRef} rotation={[inclination, 0, 0]} geometry={geometry} material={material} />
   );
 }
 
-// === ATMOSPHERE GLOW — simple rim effect ===
-function AtmosphereGlow({ size, color }: { size: number; color: [number, number, number] }) {
+// === ATMOSPHERE GLOW — flat BackSide glow ===
+// Fresnel shader causes flicker during scene swap (shader compilation stall).
+// Using meshBasicMaterial with additive blending as GPU-safe alternative.
+function AtmosphereGlow({
+  size,
+  color,
+  intensity = 0.8,
+}: {
+  size: number;
+  color: [number, number, number];
+  intensity?: number;
+  power?: number;
+}) {
   const glowColor = useMemo(() => new THREE.Color(color[0], color[1], color[2]), [color]);
   return (
     <mesh>
-      <sphereGeometry args={[size * 1.08, 24, 24]} />
+      <sphereGeometry args={[size * 1.08, 16, 16]} />
       <meshBasicMaterial
         color={glowColor}
         transparent
-        opacity={0.12}
+        opacity={intensity * 0.15}
         side={THREE.BackSide}
         depthWrite={false}
+        blending={THREE.AdditiveBlending}
       />
     </mesh>
   );
@@ -709,11 +875,17 @@ function ExoplanetMesh({
   hostPosition,
   visualSize,
   visualOrbit,
+  stTeff,
+  stMet,
+  stLum,
 }: {
   planet: Exoplanet;
   hostPosition: [number, number, number];
   visualSize: number;
   visualOrbit: number;
+  stTeff: number;
+  stMet: number;
+  stLum: number;
 }) {
   const groupRef = useRef<THREE.Group>(null!);
   const meshRef = useRef<THREE.Mesh>(null!);
@@ -722,8 +894,16 @@ function ExoplanetMesh({
   const size = visualSize;
   const orbitRadius = visualOrbit;
 
-  // Visual profile: determines texture/shader/tint per planet
-  const profile = useMemo(() => getPlanetVisualProfile(planet), [planet]);
+  // Science-based classification + uniform generation
+  const cls = useMemo(() => classifyExoplanet(planet, stLum), [planet, stLum]);
+  const gasU = useMemo(
+    () => cls.isGas ? genGasUniforms(planet, cls, stTeff, stMet, stLum) : null,
+    [planet, cls, stTeff, stMet, stLum],
+  );
+  const rockyU = useMemo(
+    () => !cls.isGas ? genRockyUniforms(planet, cls, stTeff, stMet, stLum) : null,
+    [planet, cls, stTeff, stMet, stLum],
+  );
 
   // Amplified orbital inclination for visual effect.
   // Transit systems have all inclinations ~89-90° (nearly identical, all same sign).
@@ -861,25 +1041,33 @@ function ExoplanetMesh({
           <meshBasicMaterial visible={false} />
         </mesh>
 
-        {/* Visible planet — textured or procedural based on visual profile */}
-        {profile.gasPalette ? (
+        {/* Visible planet — gas or rocky shader based on classification */}
+        {gasU ? (
           <GasPlanetSphere
             size={size}
-            profile={profile}
+            gasU={gasU}
             meshRef={meshRef}
             inclination={inclination}
+            starPosition={hostPosition}
           />
-        ) : (
+        ) : rockyU ? (
           <RockyPlanetSphere
             size={size}
-            profile={profile}
+            rockyU={rockyU}
             meshRef={meshRef}
             inclination={inclination}
+            starPosition={hostPosition}
+          />
+        ) : null}
+
+        {/* Atmosphere glow */}
+        {(gasU || rockyU) && (
+          <AtmosphereGlow
+            size={size}
+            color={gasU?.atmosColor ?? rockyU?.atmosColor ?? [0.5, 0.5, 0.5]}
+            intensity={gasU?.atmosDens ?? rockyU?.atmosDens ?? 0.2}
           />
         )}
-
-        {/* Atmosphere glow for planets with atmosphere */}
-        {profile.hasAtmosphere && <AtmosphereGlow size={size} color={profile.atmosphereColor} />}
 
         {/* Always-visible label */}
         <Billboard follow>

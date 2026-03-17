@@ -1,23 +1,26 @@
 // Planet visual classifier — determines rendering approach per exoplanet
 // Uses real NASA data (mass, radius, temperature, habitability) to classify
-// Adapted from CosmosJourneyer procedural generation (AGPLv3)
+// All planet types use procedural shaders (gas → gasPlanet.glsl, rocky → rockyPlanet.glsl)
+// Classification based on Fulton gap, Chen & Kipping (2017), and CJ generation logic (AGPLv3)
 
 import type { Exoplanet } from '../data/starSystems';
 import { createRng, randRange } from './seededRandom';
 
 /**
- * Visual type determines which shader/material to use.
- * - 'gasGiant': procedural cloud bands (CosmosJourneyer gas planet shader)
- * - 'iceGiant': blue-tinted gas shader with less banding
- * - 'rocky': texture-mapped from HuggingFace collection (cratered/grey)
- * - 'earthlike': texture-mapped (blue/green, may have clouds)
- * - 'lava': texture-mapped (red/orange volcanic)
- * - 'icy': texture-mapped (white/blue frozen)
- * - 'desert': texture-mapped (tan/brown)
+ * Visual type determines which procedural shader to use.
+ * - 'gasGiant': procedural cloud bands (gasPlanet shader) — Jupiter/Saturn analogs
+ * - 'iceGiant': blue-tinted gas shader — Neptune/Uranus analogs
+ * - 'miniNeptune': smaller gas envelope — sub-Neptune worlds (2-4 R⊕)
+ * - 'rocky': procedural noise surface (rockyPlanet shader, type 0)
+ * - 'earthlike': procedural continents + oceans (rockyPlanet shader, type 1)
+ * - 'lava': procedural cracks + emissive (rockyPlanet shader, type 2)
+ * - 'icy': procedural fractures (rockyPlanet shader, type 3)
+ * - 'desert': procedural dunes (rockyPlanet shader, type 4)
  */
 export type PlanetVisualType =
   | 'gasGiant'
   | 'iceGiant'
+  | 'miniNeptune'
   | 'rocky'
   | 'earthlike'
   | 'lava'
@@ -26,140 +29,119 @@ export type PlanetVisualType =
 
 export interface PlanetVisualProfile {
   type: PlanetVisualType;
-  /** For gas/ice giants: 3 HSV-derived RGB colors for cloud bands */
+  /** Deterministic seed from planet name — unique per planet */
+  seed: number;
+  /** For gas/ice/miniNeptune: 3 HSV-derived RGB colors for cloud bands */
   gasPalette?: {
     color1: [number, number, number];
     color2: [number, number, number];
     color3: [number, number, number];
     sharpness: number;
   };
-  /** For textured planets: path to texture file */
-  texturePath?: string;
+  /** For rocky types: procedural surface colors derived from NASA data */
+  rockyPalette?: {
+    c1: [number, number, number];
+    c2: [number, number, number];
+    polar: [number, number, number];
+  };
   /** Color tint multiplier for variation */
   tint: [number, number, number];
   /** UV offset for texture variation (0-1) */
   uvOffset: number;
   /** Whether to show atmosphere glow */
   hasAtmosphere: boolean;
-  /** Atmosphere color */
+  /** Atmosphere color (RGB 0-1) */
   atmosphereColor: [number, number, number];
+  /** Fresnel glow intensity (0-1) */
+  atmosphereIntensity: number;
+  /** Fresnel power (higher = thinner rim) */
+  atmospherePower: number;
 }
-
-// --- Texture pools by type ---
-// HuggingFace textures classified by filename keywords
-const HF_BASE = '/textures/exoplanets/hf/';
-const NASA_BASE = '/textures/exoplanets/';
-
-// Pre-classified HuggingFace texture indices by visual type
-const TEXTURE_POOLS: Record<string, string[]> = {
-  gasGiant: [
-    '006_A_vast_yellowish_gas_giant_with_noticeable_bands_',
-    '015_A_gaseous_planet_with_twirling_storms_most_promin',
-    '018_A_large_gas_planet_with_aqua-blue_clouds_and_high_',
-    '025_The_surface_of_a_gas_giant_marked_with_prominent_',
-  ].map((f) => `${HF_BASE}${f}.jpg`),
-
-  iceGiant: [
-    '016_A_planet_with_a_light_blue_methane_atmosphere_that',
-    '021_A_planet_with_a_light_blue_methane_atmosphere_that',
-    '002_A_planet_with_distinctive_ring_system_and_a_pale',
-  ].map((f) => `${HF_BASE}${f}.jpg`),
-
-  rocky: [
-    '004_A_celestial_body_showcasing_a_dense_array_of_crate',
-    '005_a_distressed_terrain_with_heavy_cratering_and_scar',
-    '010_A_dark_grey_moon_heavily_scarred_with_craters_ch',
-    '013_a_slightly_elongated_celestial_body_with_moderate_',
-    '014_A_moon_showing_impact_cratering_and_a_moderately_d',
-    '017_An_outer_celestial_object_with_deep_craters_and_gr',
-    '022_a_nocturnally_cold_and_grey_surface_featuring_a_se',
-    '027_A_dusty_and_rocky_celestial_object_featuring_a_lar',
-  ].map((f) => `${HF_BASE}${f}.jpg`),
-
-  earthlike: [
-    '029_a_celestial_object_with_extensive_blue_water_bodie',
-    `${NASA_BASE}Kepler-22_b`,
-    `${NASA_BASE}Kepler-452_b`,
-    `${NASA_BASE}Proxima_Cen_b`,
-  ].map((f) => (f.endsWith('.jpg') ? f : `${f}.jpg`)),
-
-  lava: [
-    '011_A_slowly_rotating_celestial_object_exhibiting_a_pi',
-    '028_A_planet_with_a_predominantly_red_surface_scatter',
-    '009_a_moon_with_a_smooth_orangish_surface_covered_in_l',
-  ].map((f) => `${HF_BASE}${f}.jpg`),
-
-  icy: [
-    '000_A_distant_celestial_object_with_an_icy_crust_disp',
-    '001_A_dwarf_planet_with_a_reddish_surface_covered_in_',
-    '019_A_dwarf_planet_with_a_light_pink_and_brown_surface',
-    '020_A_large_celestial_object_with_a_mostly_frozen_wate',
-    '024_a_terrain_filled_with_icy_stretches_disrupted_with',
-    '026_a_smooth_and_plain_looking_celestial_body_with_a_',
-  ].map((f) => `${HF_BASE}${f}.jpg`),
-
-  desert: [
-    '008_A_celestial_body_speckled_with_an_array_of_multico',
-    '012_a_dwarf_planet_with_a_surface_obscured_by_a_tenuou',
-    '023_a_planet_surface_dominated_by_an_uneven_terrain_wi',
-  ].map((f) => `${HF_BASE}${f}.jpg`),
-
-  // NASA named exoplanet textures
-  namedExoplanets: [
-    `${NASA_BASE}GJ_504_b.jpg`,
-    `${NASA_BASE}HD_189733_b.jpg`,
-    `${NASA_BASE}HAT-P-11_b.jpg`,
-    `${NASA_BASE}Kepler-7_b.jpg`,
-    `${NASA_BASE}OGLE-2005-BLG-390L_b.jpg`,
-    `${NASA_BASE}YZ_Cet_d.jpg`,
-  ],
-};
 
 /**
  * Deterministic seed from planet name.
+ * Uses FNV-1a for better bit avalanche — small name changes produce very different seeds.
  */
 function planetSeed(name: string): number {
-  let hash = 0;
+  let hash = 0x811c9dc5; // FNV offset basis
   for (let i = 0; i < name.length; i++) {
-    hash = (hash * 31 + name.charCodeAt(i)) | 0;
+    hash ^= name.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193); // FNV prime
   }
-  return Math.abs(hash);
+  return (hash >>> 0); // unsigned 32-bit
 }
 
 /**
- * Classify an exoplanet into a visual type based on physical properties.
+ * Classify an exoplanet using the Fulton radius gap and mass-radius diagram.
+ *
+ * Key boundaries (empirical, from Kepler statistics):
+ * - Fulton gap: ~1.5-2.0 R⊕ — divides rocky super-Earths from sub-Neptunes
+ * - Sub-Neptune to Neptune: ~4 R⊕ or ~10 M⊕
+ * - Neptune to gas giant: ~6 R⊕ or ~50 M⊕ (approximate Jupiter/Saturn transition)
+ *
+ * Temperature thresholds based on equilibrium temperature physics:
+ * - >1500K: lava (dayside molten, e.g. 55 Cancri e)
+ * - >1000K: hot gas (hot Jupiters, ultra-hot sub-Neptunes)
+ * - 200-400K: habitable zone range
+ * - <150K: ice giant regime (methane clouds dominate)
+ * - <100K: icy world (solid surface frozen)
  */
 function classifyPlanet(planet: Exoplanet): PlanetVisualType {
   const { mass, radius, habitable } = planet;
   const eqTemp = planet.eqTemp ?? estimateTemp(planet.orbitRadius);
 
+  // Habitable flag from NASA → always earthlike
   if (habitable) return 'earthlike';
 
-  // Gas giants: mass > 50 Earth masses OR radius > 6 Earth radii
-  if (mass > 50 || radius > 6) {
-    // Ice giant if cooler
+  // === GAS ENVELOPE WORLDS (radius > Fulton gap OR mass > ~10 M⊕) ===
+
+  // Full gas giant: Jupiter/Saturn class
+  if (radius > 6 || mass > 50) {
     if (eqTemp < 150) return 'iceGiant';
     return 'gasGiant';
   }
 
-  // Hot rocky / lava worlds: close to star, high temp
-  if (eqTemp > 1200) return 'lava';
+  // Sub-Neptune / mini-Neptune: volatile-rich envelope
+  // Fulton gap ~1.7 R⊕ — above this, planets retain H/He envelopes
+  // Also catch by mass: >10 M⊕ with moderate radius = dense sub-Neptune
+  if (radius > 2.0 || (mass > 10 && radius > 1.5)) {
+    if (eqTemp < 150) return 'iceGiant';
+    return 'miniNeptune';
+  }
 
-  // Icy worlds: far from star, cold
+  // === ROCKY SURFACE WORLDS (below Fulton gap) ===
+
+  // Ultra-hot: dayside molten rock
+  if (eqTemp > 1500) return 'lava';
+
+  // Hot rocky: lava with partially solidified surface
+  if (eqTemp > 1000 && radius < 1.8) return 'lava';
+
+  // Frozen worlds
+  if (eqTemp < 150) return 'icy';
+
+  // Cold rocky (Mars-like)
   if (eqTemp < 200) return 'icy';
 
-  // Desert: warm but not extreme, larger than Earth
-  if (eqTemp > 400 && mass > 2) return 'desert';
+  // Habitable zone candidates by temperature (even without NASA flag)
+  if (eqTemp >= 200 && eqTemp <= 350 && mass < 5 && radius < 1.8) return 'earthlike';
 
-  // Earth-like candidates: moderate temp, reasonable mass
-  if (eqTemp >= 200 && eqTemp <= 400 && mass < 5) return 'earthlike';
+  // Warm super-Earths: desert worlds
+  if (eqTemp > 350 && mass > 1.5) return 'desert';
+
+  // Warm but small: rocky
+  if (eqTemp > 350) return 'rocky';
+
+  // Moderate temperature, larger: desert
+  if (mass > 3) return 'desert';
 
   // Default: rocky
   return 'rocky';
 }
 
 function estimateTemp(orbitRadiusAU: number): number {
-  // Very rough estimate: T ≈ 280 / sqrt(AU)
+  // T_eq ≈ 280K * (L/L☉)^0.25 / sqrt(a/AU)
+  // Assuming solar luminosity host star
   if (orbitRadiusAU <= 0) return 300;
   return 280 / Math.sqrt(orbitRadiusAU);
 }
@@ -198,6 +180,153 @@ function hsvToRgb(h: number, s: number, v: number): [number, number, number] {
 }
 
 /**
+ * Temperature-driven gas giant color palette.
+ * Based on real atmospheric chemistry:
+ * - >1500K (ultra-hot Jupiter): dark grey/blue — TiO/VO absorption, no clouds
+ * - 1000-1500K (hot Jupiter): dark reddish — silicate clouds, iron rain
+ * - 500-1000K (warm Jupiter): brown-orange — chromium clouds, alkali metals
+ * - 250-500K (Jupiter-like): amber/tan bands — NH3 + NH4SH clouds
+ * - 100-250K (cool gas giant): pale yellow-white — ammonia ice clouds
+ * - <100K (ice giant): blue-cyan — methane absorption, H2 Rayleigh scattering
+ */
+function gasColorPalette(
+  eqTemp: number,
+  rng: (step: number) => number,
+): { color1: [number, number, number]; color2: [number, number, number]; color3: [number, number, number]; sharpness: number } {
+  let hue1: number, hue2: number, sat1: number, sat2: number, val1: number, val2: number;
+
+  if (eqTemp > 1500) {
+    // Ultra-hot: dark blue-grey, almost featureless
+    hue1 = randRange(220, 260, rng, 70);
+    sat1 = randRange(0.1, 0.3, rng, 73);
+    val1 = randRange(0.3, 0.5, rng, 74);
+    hue2 = randRange(0, 40, rng, 72);
+    sat2 = randRange(0.1, 0.2, rng, 75);
+    val2 = randRange(0.1, 0.2, rng, 76);
+  } else if (eqTemp > 1000) {
+    // Hot Jupiter: deep red/crimson + dark bands
+    hue1 = randRange(0, 20, rng, 70);
+    sat1 = randRange(0.5, 0.8, rng, 73);
+    val1 = randRange(0.4, 0.6, rng, 74);
+    hue2 = randRange(15, 40, rng, 72);
+    sat2 = randRange(0.4, 0.7, rng, 75);
+    val2 = randRange(0.1, 0.2, rng, 76);
+  } else if (eqTemp > 500) {
+    // Warm: brown-orange bands (like Jupiter)
+    hue1 = randRange(20, 45, rng, 70);
+    sat1 = randRange(0.5, 0.85, rng, 73);
+    val1 = randRange(0.65, 0.85, rng, 74);
+    hue2 = randRange(30, 55, rng, 72);
+    sat2 = randRange(0.3, 0.6, rng, 75);
+    val2 = randRange(0.15, 0.3, rng, 76);
+  } else if (eqTemp > 250) {
+    // Jupiter-like: amber/tan + cream
+    hue1 = randRange(30, 50, rng, 70);
+    sat1 = randRange(0.4, 0.7, rng, 73);
+    val1 = randRange(0.7, 0.9, rng, 74);
+    hue2 = randRange(35, 60, rng, 72);
+    sat2 = randRange(0.2, 0.5, rng, 75);
+    val2 = randRange(0.05, 0.2, rng, 76);
+  } else if (eqTemp > 100) {
+    // Cool: pale yellow-white ammonia clouds
+    hue1 = randRange(40, 65, rng, 70);
+    sat1 = randRange(0.2, 0.45, rng, 73);
+    val1 = randRange(0.8, 0.95, rng, 74);
+    hue2 = randRange(50, 80, rng, 72);
+    sat2 = randRange(0.1, 0.3, rng, 75);
+    val2 = randRange(0.05, 0.15, rng, 76);
+  } else {
+    // Ice giant: blue-cyan methane
+    hue1 = randRange(190, 230, rng, 70);
+    sat1 = randRange(0.4, 0.75, rng, 73);
+    val1 = randRange(0.6, 0.85, rng, 74);
+    hue2 = randRange(200, 250, rng, 72);
+    sat2 = randRange(0.3, 0.6, rng, 75);
+    val2 = randRange(0.1, 0.25, rng, 76);
+  }
+
+  const color1 = hsvToRgb(hue1 % 360, sat1, val1);
+  const color2 = hsvToRgb(hue2 % 360, sat2, val2);
+  const color3 = hsvToRgb(
+    (hue1 + 180) % 360,
+    randRange(0.3, 0.7, rng, 77),
+    randRange(0.5, 0.8, rng, 78),
+  );
+
+  // Sharpness: hotter = smoother (fewer distinct bands), cooler = sharper bands
+  const sharpness = eqTemp > 1000
+    ? randRange(2.0, 4.0, rng, 80)
+    : randRange(4.0, 8.0, rng, 80);
+
+  return { color1, color2, color3, sharpness };
+}
+
+/**
+ * Temperature-driven rocky planet color palette.
+ * Each planet gets unique colors from its seed + physical properties.
+ *
+ * Rocky types by temperature:
+ * - Lava (>1000K): dark basalt + glowing orange/red cracks
+ * - Desert (400-1000K): tan/ochre/rust, varied by seed
+ * - Earthlike (200-350K): green/brown land + blue ocean hint
+ * - Icy (<200K): white/blue/grey ice + dark fractures
+ * - Rocky (default): grey/brown cratered, Mercury-like
+ */
+function rockyColorPalette(
+  type: PlanetVisualType,
+  eqTemp: number,
+  rng: (step: number) => number,
+): { c1: [number, number, number]; c2: [number, number, number]; polar: [number, number, number] } {
+  switch (type) {
+    case 'lava': {
+      // Dark basalt ground + hot crack color varies by temperature
+      const heatFactor = Math.min(1, (eqTemp - 1000) / 2000); // 0 at 1000K, 1 at 3000K
+      return {
+        c1: [0.08 + rng(110) * 0.06, 0.05 + rng(111) * 0.04, 0.03 + rng(112) * 0.03],
+        c2: [0.7 + heatFactor * 0.3, 0.15 + rng(113) * 0.15, 0.02 + rng(114) * 0.05],
+        polar: [0.2 + rng(115) * 0.15, 0.08 + rng(116) * 0.1, 0.05],
+      };
+    }
+    case 'earthlike': {
+      // Land hue varies: some greener, some browner
+      const greenShift = rng(110) * 0.2;
+      return {
+        c1: [0.1 + rng(111) * 0.1, 0.25 + greenShift, 0.08 + rng(112) * 0.08],
+        c2: [0.35 + rng(113) * 0.15, 0.4 + greenShift * 0.5, 0.15 + rng(114) * 0.15],
+        polar: [0.85 + rng(115) * 0.1, 0.9 + rng(116) * 0.08, 0.95 + rng(117) * 0.05],
+      };
+    }
+    case 'desert': {
+      // Warm hues: tan → ochre → rust, varied per seed
+      const warmth = rng(110); // 0=pale tan, 1=deep rust
+      return {
+        c1: [0.55 + warmth * 0.25, 0.4 + rng(111) * 0.15, 0.2 + rng(112) * 0.12],
+        c2: [0.7 + warmth * 0.15, 0.5 + rng(113) * 0.15, 0.25 + rng(114) * 0.1],
+        polar: [0.5 + rng(115) * 0.15, 0.4 + rng(116) * 0.1, 0.25 + rng(117) * 0.1],
+      };
+    }
+    case 'icy': {
+      // Cool palette: blue-white to grey
+      const blueShift = rng(110) * 0.15;
+      return {
+        c1: [0.6 + rng(111) * 0.15, 0.7 + rng(112) * 0.12, 0.8 + blueShift],
+        c2: [0.4 + rng(113) * 0.15, 0.5 + rng(114) * 0.12, 0.7 + blueShift],
+        polar: [0.9 + rng(115) * 0.08, 0.93 + rng(116) * 0.05, 0.97 + rng(117) * 0.03],
+      };
+    }
+    default: {
+      // Rocky: grey-brown, Mercury/Moon-like, varies by temperature
+      const warmFactor = Math.min(1, eqTemp / 600); // warmer = slightly more brown
+      return {
+        c1: [0.25 + rng(110) * 0.15 + warmFactor * 0.1, 0.22 + rng(111) * 0.12, 0.18 + rng(112) * 0.1],
+        c2: [0.4 + rng(113) * 0.2 + warmFactor * 0.1, 0.38 + rng(114) * 0.15, 0.32 + rng(115) * 0.12],
+        polar: [0.6 + rng(116) * 0.15, 0.6 + rng(117) * 0.12, 0.6 + rng(118) * 0.1],
+      };
+    }
+  }
+}
+
+/**
  * Generate a complete visual profile for an exoplanet.
  * Deterministic — same planet always gets same visuals.
  */
@@ -205,72 +334,106 @@ export function getPlanetVisualProfile(planet: Exoplanet): PlanetVisualProfile {
   const seed = planetSeed(planet.name);
   const rng = createRng(seed);
   const type = classifyPlanet(planet);
+  const eqTemp = planet.eqTemp ?? estimateTemp(planet.orbitRadius);
 
-  // Check for named NASA textures first
-  const normalizedName = planet.name.replace(/\s+/g, '_');
-  const namedTexture = TEXTURE_POOLS.namedExoplanets.find((p) => p.includes(normalizedName));
+  // Gas/Ice/miniNeptune giants use procedural gas shader
+  if (type === 'gasGiant' || type === 'iceGiant' || type === 'miniNeptune') {
+    const palette = gasColorPalette(eqTemp, rng);
 
-  if (namedTexture) {
+    // Atmosphere appearance by type
+    let atmoColor: [number, number, number];
+    let atmoIntensity: number;
+    let atmoPower: number;
+
+    if (type === 'iceGiant') {
+      atmoColor = [0.3, 0.55, 0.9];
+      atmoIntensity = 1.0;
+      atmoPower = 3.0;
+    } else if (type === 'miniNeptune') {
+      // Thicker visible atmosphere, slightly hazy
+      atmoColor = eqTemp > 600
+        ? [0.7, 0.5, 0.3]   // warm haze
+        : [0.5, 0.6, 0.8];  // cool blue-grey
+      atmoIntensity = 0.9;
+      atmoPower = 3.5;
+    } else {
+      // Gas giant — subtle warm glow
+      atmoColor = eqTemp > 1000
+        ? [0.9, 0.4, 0.2]   // hot Jupiter red glow
+        : [0.8, 0.65, 0.4]; // Jupiter-like warm
+      atmoIntensity = 0.7;
+      atmoPower = 4.0;
+    }
+
     return {
       type,
-      texturePath: namedTexture,
-      tint: [1, 1, 1],
-      uvOffset: 0,
-      hasAtmosphere: type === 'earthlike' || type === 'gasGiant',
-      atmosphereColor: type === 'earthlike' ? [0.4, 0.6, 1.0] : [0.8, 0.7, 0.5],
-    };
-  }
-
-  // Gas/Ice giants use procedural shader
-  if (type === 'gasGiant' || type === 'iceGiant') {
-    const hue1 =
-      type === 'iceGiant'
-        ? randRange(180, 240, rng, 70) // blue-cyan range
-        : randRange(10, 60, rng, 70); // orange-brown range
-    const hue2 = randRange(0, 360, rng, 72);
-    const divergence = -180;
-
-    return {
-      type,
-      gasPalette: {
-        color1: hsvToRgb(hue1 % 360, randRange(0.4, 0.9, rng, 73), randRange(0.7, 0.9, rng, 74)),
-        color2: hsvToRgb(hue2 % 360, randRange(0.6, 0.9, rng, 75), randRange(0.0, 0.3, rng, 76)),
-        color3: hsvToRgb(
-          (hue1 + divergence) % 360,
-          randRange(0.4, 0.9, rng, 77),
-          randRange(0.7, 0.9, rng, 78),
-        ),
-        sharpness: randRange(4.0, 8.0, rng, 80),
-      },
+      seed,
+      gasPalette: palette,
       tint: [1, 1, 1],
       uvOffset: 0,
       hasAtmosphere: true,
-      atmosphereColor: type === 'iceGiant' ? [0.4, 0.6, 0.9] : [0.8, 0.6, 0.4],
+      atmosphereColor: atmoColor,
+      atmosphereIntensity: atmoIntensity,
+      atmospherePower: atmoPower,
     };
   }
 
-  // Textured planets: pick from pool with deterministic index + tint
-  const pool = TEXTURE_POOLS[type] ?? TEXTURE_POOLS.rocky;
-  const textureIndex = Math.abs(seed) % pool.length;
-
-  // Slight color tint for variation
-  const tintR = 0.85 + rng(90) * 0.3;
-  const tintG = 0.85 + rng(91) * 0.3;
-  const tintB = 0.85 + rng(92) * 0.3;
-
-  // UV offset so same texture looks different
+  // === Rocky types — per-planet unique colors from NASA data + seeded RNG ===
+  const tintR = 0.8 + rng(90) * 0.4;
+  const tintG = 0.8 + rng(91) * 0.4;
+  const tintB = 0.8 + rng(92) * 0.4;
   const uvOffset = rng(95);
 
-  const hasAtmo = type === 'earthlike' || (type === 'desert' && rng(100) > 0.5);
-  const atmoColor: [number, number, number] =
-    type === 'earthlike' ? [0.4, 0.6, 1.0] : type === 'lava' ? [1.0, 0.3, 0.1] : [0.6, 0.6, 0.8];
+  // Generate unique rocky palette per planet from temperature + seeded variation
+  const rockyPalette = rockyColorPalette(type, eqTemp, rng);
+
+  // Atmosphere properties per rocky type
+  let hasAtmo: boolean;
+  let atmoColor: [number, number, number];
+  let atmoIntensity: number;
+  let atmoPower: number;
+
+  switch (type) {
+    case 'earthlike':
+      hasAtmo = true;
+      atmoColor = [0.4, 0.6, 1.0];
+      atmoIntensity = 1.0;
+      atmoPower = 3.0;
+      break;
+    case 'desert':
+      hasAtmo = rng(100) > 0.3;
+      atmoColor = [0.8, 0.65, 0.4];
+      atmoIntensity = 0.5;
+      atmoPower = 5.0;
+      break;
+    case 'lava':
+      hasAtmo = true;
+      atmoColor = [1.0, 0.35, 0.1];
+      atmoIntensity = 0.6;
+      atmoPower = 4.0;
+      break;
+    case 'icy':
+      hasAtmo = rng(100) > 0.6;
+      atmoColor = [0.6, 0.7, 0.9];
+      atmoIntensity = 0.4;
+      atmoPower = 5.0;
+      break;
+    default:
+      hasAtmo = false;
+      atmoColor = [0.5, 0.5, 0.5];
+      atmoIntensity = 0.3;
+      atmoPower = 6.0;
+  }
 
   return {
     type,
-    texturePath: pool[textureIndex],
+    seed,
+    rockyPalette,
     tint: [tintR, tintG, tintB],
     uvOffset,
     hasAtmosphere: hasAtmo,
     atmosphereColor: atmoColor,
+    atmosphereIntensity: atmoIntensity,
+    atmospherePower: atmoPower,
   };
 }

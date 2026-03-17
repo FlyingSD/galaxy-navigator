@@ -1,178 +1,147 @@
-// Rocky/telluric planet fragment shader — orbit-distance procedural surface
-// Simplified from CosmosJourneyer telluricPlanetMaterial (AGPLv3)
-// No texture lookups — pure noise-based coloring by planet type
+// Rocky/telluric planet — mesh-based adaptation of standalone ray-marched renderer
+// Original: jsulpis procedural (GPL-3.0), adapted for Three.js SphereGeometry
+// Noise from per-planet 3D texture (sampler3D), 6-layer altitude blending, clouds
 
 precision highp float;
-
-#define PI 3.1415926535897932384626433832795
+precision mediump sampler3D;
 
 varying vec3 vPositionW;
 varying vec3 vNormalW;
 varying vec3 vUnitSamplePoint;
-varying vec3 vPosition;
 
 uniform vec3 u_starPosition;
-uniform vec3 u_starColor;
-uniform float u_seed;
+uniform vec3 u_starColor;    // sun/star color for lighting tint
 
-// Planet type: 0=rocky, 1=earthlike, 2=lava, 3=icy, 4=desert
-uniform int u_planetType;
+uniform float u_time;
+uniform float u_rotOff;      // rotation offset (deterministic per planet)
 
-// Base colors per type (set from JS)
-uniform vec3 u_baseColor1;   // primary surface color
-uniform vec3 u_baseColor2;   // secondary surface color (variation)
-uniform vec3 u_polarColor;   // polar/ice cap color
+// Terrain
+uniform float u_noiseStr;    // noise strength (terrain amplitude)
+uniform float u_terrScale;   // terrain frequency scale
 
-// ---- Simplex 3D noise (compact version) ----
-vec3 mod289v3(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
-vec4 mod289v4(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
-vec4 perm(vec4 x) { return mod289v4(((x * 34.0) + 10.0) * x); }
+// Clouds
+uniform float u_cloudDens;   // cloud density 0-1
+uniform float u_cloudScale;  // cloud noise frequency
+uniform float u_cloudSpeed;  // cloud animation speed
 
-float snoise3(vec3 v) {
-  const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
-  const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+// Atmosphere
+uniform float u_atmosDens;   // atmosphere density for rim glow
+uniform vec3 u_atmosColor;   // atmosphere rim color
 
-  vec3 i = floor(v + dot(v, C.yyy));
-  vec3 x0 = v - i + dot(i, C.xxx);
+// Thermal
+uniform float u_thermalStr;  // thermal glow strength (lava worlds)
+uniform vec3 u_thermalColor; // blackbody glow color
 
-  vec3 g = step(x0.yzx, x0.xyz);
-  vec3 l = 1.0 - g;
-  vec3 i1 = min(g.xyz, l.zxy);
-  vec3 i2 = max(g.xyz, l.zxy);
+// 6 altitude color layers (from genRockyUniforms)
+uniform vec3 u_waterDeep;
+uniform vec3 u_waterSurf;
+uniform vec3 u_sand;
+uniform vec3 u_vegetation;
+uniform vec3 u_rock;
+uniform vec3 u_ice;
 
-  vec3 x1 = x0 - i1 + C.xxx;
-  vec3 x2 = x0 - i2 + C.yyy;
-  vec3 x3 = x0 - D.yyy;
+// Per-planet 3D noise texture (32^3 R8, unique random data)
+uniform sampler3D u_noiseMap;
 
-  i = mod289v3(i);
-  vec4 p = perm(perm(perm(
-    i.z + vec4(0.0, i1.z, i2.z, 1.0)) +
-    i.y + vec4(0.0, i1.y, i2.y, 1.0)) +
-    i.x + vec4(0.0, i1.x, i2.x, 1.0));
+// === Constants (from standalone, exact values) ===
+#define RS 0.1
+#define WL 0.0
+#define SL 0.028
+#define TL 0.03
+#define RL 0.1
+#define IL 0.15
+#define T  0.02
+#define PI 3.14159265358979
 
-  float n_ = 0.142857142857;
-  vec3 ns = n_ * D.wyz - D.xzx;
-  vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
-  vec4 x_ = floor(j * ns.z);
-  vec4 y_ = floor(j - 7.0 * x_);
-  vec4 x = x_ * ns.x + ns.yyyy;
-  vec4 y = y_ * ns.x + ns.yyyy;
-  vec4 h = 1.0 - abs(x) - abs(y);
-  vec4 b0 = vec4(x.xy, y.xy);
-  vec4 b1 = vec4(x.zw, y.zw);
-  vec4 s0 = floor(b0) * 2.0 + 1.0;
-  vec4 s1 = floor(b1) * 2.0 + 1.0;
-  vec4 sh = -step(h, vec4(0.0));
-  vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
-  vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
-  vec3 p0 = vec3(a0.xy, h.x);
-  vec3 p1 = vec3(a0.zw, h.y);
-  vec3 p2 = vec3(a1.xy, h.z);
-  vec3 p3 = vec3(a1.zw, h.w);
-  vec4 norm = 1.79284291400159 - 0.85373472095314 *
-    vec4(dot(p0, p0), dot(p1, p1), dot(p2, p2), dot(p3, p3));
-  p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
-  vec4 m = max(0.6 - vec4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0);
-  m = m * m;
-  return 42.0 * dot(m * m, vec4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
+// === Noise from 3D texture (doslovно from standalone) ===
+float ns(vec3 p) {
+  return texture(u_noiseMap, p * 0.05).r;
 }
 
-// FBM (fractal Brownian motion)
-float fbm(vec3 p, int octaves) {
-  float value = 0.0;
-  float amplitude = 0.5;
-  float frequency = 1.0;
-  for (int i = 0; i < 4; i++) {
-    if (i >= octaves) break;
-    value += amplitude * snoise3(p * frequency);
-    frequency *= 2.0;
-    amplitude *= 0.5;
+// FBM — exact copy from standalone (quality hardcoded to 6 octaves for mesh)
+float fbm(vec3 p, int oc, float pe, float la, float ex) {
+  float a = 0.5, f = 3.0, t = 0.0, n = 0.0;
+  for (int i = 0; i < 6; i++) {
+    if (i >= oc) break;
+    t += ns(p * f) * a;
+    n += a;
+    a *= pe;
+    f *= la;
   }
-  return value;
+  t /= n;
+  t = t * 0.8 + 0.1;
+  return pow(t, ex);
+}
+
+// Rotation matrix — exact copy
+mat3 rotY(float a) {
+  float c = cos(a), s = sin(a);
+  return mat3(c, 0, s, 0, 1, 0, -s, 0, c);
+}
+
+// Domain-warped FBM for clouds — exact copy
+float dwF(vec3 p, int o, float pe, float la, float ex) {
+  vec3 off = vec3(
+    fbm(p, o, pe, la, ex),
+    fbm(p + vec3(43.235, 23.112, 0.0), o, pe, la, ex),
+    0.0
+  );
+  return fbm(p + off, 2, pe, la, ex);
+}
+
+// Planet noise (terrain height) — exact copy of pN from standalone
+float pN(vec3 p) {
+  float f = fbm(p * u_terrScale, 6, 0.5, 2.0, 5.0) * u_noiseStr;
+  return mix(f / 3.0 + u_noiseStr / 50.0, f, smoothstep(SL, SL + T / 2.0, f * 5.0));
+}
+
+// Remap helper
+float rm(float v, float a, float b, float c, float d) {
+  return mix(c, d, (v - a) / (b - a));
 }
 
 void main() {
   vec3 normalW = normalize(vNormalW);
-  vec3 samplePt = vUnitSamplePoint;
-
-  // Seed offset for uniqueness
-  vec3 seedOffset = vec3(mod(u_seed, 100.0), mod(u_seed * 0.37, 100.0), mod(u_seed * 0.71, 100.0));
-
-  // Surface noise layers
-  float continents = fbm(samplePt * 2.0 + seedOffset, 4) * 0.5 + 0.5;
-  float detail = fbm(samplePt * 8.0 + seedOffset * 2.0, 3) * 0.5 + 0.5;
-  float craters = 1.0 - smoothstep(0.6, 0.7, snoise3(samplePt * 12.0 + seedOffset * 3.0) * 0.5 + 0.5);
-
-  // Latitude (for polar caps)
-  float latitude = abs(samplePt.y);
-
-  // Mix colors based on planet type
-  vec3 albedo;
-
-  if (u_planetType == 0) {
-    // Rocky: grey-brown with craters
-    float mix1 = continents * 0.7 + detail * 0.3;
-    albedo = mix(u_baseColor1, u_baseColor2, mix1);
-    albedo *= 0.8 + craters * 0.2; // crater darkening
-  }
-  else if (u_planetType == 1) {
-    // Earthlike: oceans + continents + ice caps
-    float ocean = smoothstep(0.45, 0.5, continents);
-    vec3 oceanColor = vec3(0.05, 0.12, 0.35);
-    vec3 landColor = mix(u_baseColor1, u_baseColor2, detail);
-    albedo = mix(oceanColor, landColor, ocean);
-    // Ice caps
-    float iceCap = smoothstep(0.65, 0.85, latitude);
-    albedo = mix(albedo, u_polarColor, iceCap);
-  }
-  else if (u_planetType == 2) {
-    // Lava: dark rock with glowing cracks
-    float cracks = smoothstep(0.4, 0.5, fbm(samplePt * 6.0 + seedOffset, 3) * 0.5 + 0.5);
-    albedo = mix(u_baseColor1, u_baseColor2, cracks);
-    // Emissive glow in cracks
-    albedo += vec3(1.0, 0.3, 0.05) * cracks * 0.5;
-  }
-  else if (u_planetType == 3) {
-    // Icy: white-blue with fracture lines
-    float fractures = smoothstep(0.55, 0.6, snoise3(samplePt * 10.0 + seedOffset) * 0.5 + 0.5);
-    albedo = mix(u_baseColor1, u_baseColor2, continents * 0.3 + fractures * 0.3);
-    albedo = mix(albedo, u_polarColor, 0.3 + latitude * 0.3);
-  }
-  else {
-    // Desert: tan-orange with dunes
-    float dunes = fbm(samplePt * 5.0 + seedOffset, 3) * 0.5 + 0.5;
-    albedo = mix(u_baseColor1, u_baseColor2, dunes);
-    // Darker at poles
-    albedo = mix(albedo, albedo * 0.6, smoothstep(0.6, 0.9, latitude));
-  }
-
-  // Bump mapping from noise (perturb normal)
-  float bump = fbm(samplePt * 10.0 + seedOffset, 2);
-  vec3 bumpedNormal = normalize(normalW + vec3(bump * 0.15));
-
-  // PBR lighting (simplified)
-  vec3 lightDir = normalize(u_starPosition - vPositionW);
   vec3 viewDir = normalize(cameraPosition - vPositionW);
-  vec3 H = normalize(viewDir + lightDir);
-  float NdotL = max(dot(bumpedNormal, lightDir), 0.0);
-  float NdotH = max(dot(bumpedNormal, H), 0.0);
+  vec3 sunDir = normalize(u_starPosition - vPositionW);
 
-  // GGX specular (roughness ~0.7)
-  float a = 0.49; // 0.7^2 ^2
-  float denom = NdotH * NdotH * (a - 1.0) + 1.0;
-  float D = a / (PI * denom * denom);
+  // === ROTATION (same as standalone PR macro) ===
+  vec3 rc = rotY(u_time * RS + u_rotOff) * vUnitSamplePoint;
 
-  vec3 diffuse = albedo / PI;
-  vec3 specular = vec3(D * 0.03);
-  vec3 Lo = (diffuse + specular) * u_starColor * NdotL;
+  // === TERRAIN ALTITUDE (exact pN + alt formula) ===
+  float alt = 5.0 * pN(rc);
 
-  // Ambient so dark side isn't pure black
-  Lo += albedo * 0.05;
+  // === 6-LAYER COLOR BLENDING (exact from standalone iP function) ===
+  vec3 c = mix(u_waterDeep, u_waterSurf, smoothstep(WL, WL + T, alt));
+  c = mix(c, u_sand, smoothstep(SL, SL + T / 2.0, alt));
+  c = mix(c, u_vegetation, smoothstep(TL, TL + T, alt));
+  c = mix(c, u_rock, smoothstep(RL, RL + T, alt));
+  c = mix(c, u_ice, smoothstep(IL, IL + T, alt));
 
-  // Lava emissive addition
-  if (u_planetType == 2) {
-    float cracks = smoothstep(0.4, 0.5, fbm(samplePt * 6.0 + seedOffset, 3) * 0.5 + 0.5);
-    Lo += vec3(1.0, 0.2, 0.02) * cracks * 0.3 * (1.0 - NdotL * 0.5);
+  // === CLOUDS (exact from standalone iP function) ===
+  vec3 cc = (rc + vec3(u_time * 0.008 * u_cloudSpeed)) * u_cloudScale;
+  float cd = rm(dwF(cc, 3, 0.3, 5.0, u_cloudScale), -1.0, 1.0, 0.0, 1.0);
+  float ct = 1.0 - u_cloudDens * 0.5;
+  cd *= smoothstep(ct, ct + 0.1, cd);
+  cd *= smoothstep(RL, (RL + TL) / 2.0, alt);
+  c = mix(c, vec3(1.0), cd);
+
+  // === LIGHTING (exact from standalone rad function) ===
+  float NdL = pow(clamp(dot(normalW, sunDir), 0.0, 1.0), 2.0);
+
+  // Diffuse + ambient
+  vec3 Lo = c * (0.02 + NdL * u_starColor);
+
+  // Specular (water highlight — exact from standalone)
+  float waterMask = smoothstep(SL + T, SL, alt);
+  vec3 rf = normalize(reflect(-sunDir, normalW));
+  float ph = pow(max(0.0, dot(viewDir, rf)), 10.0) * 0.2;
+  Lo += waterMask * vec3(ph);
+
+  // === THERMAL EMISSION (lava worlds) ===
+  if (u_thermalStr > 0.0) {
+    float lavaGlow = smoothstep(SL, WL, alt); // glow in low-altitude areas
+    Lo += u_thermalColor * u_thermalStr * lavaGlow * (0.5 + 0.5 * (1.0 - NdL));
   }
 
   gl_FragColor = vec4(Lo, 1.0);

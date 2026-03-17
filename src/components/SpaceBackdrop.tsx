@@ -1,41 +1,30 @@
-// import { MilkyWayBackground } from './MilkyWayBackground';
 import { Starfield } from './Starfield';
-import { Nebulae } from './Nebulae';
+import { GaiaStarfield } from './GaiaStarfield';
+import { ProceduralGalaxy } from './ProceduralGalaxy';
 import { StarLabels } from './StarLabels';
-import { ConstellationLabels } from './ConstellationLabels';
-import { StarInteraction } from './StarInteraction';
 import { SunBeacon } from './SunBeacon';
-import { useAppStore } from '../stores/useAppStore';
 
 interface SpaceBackdropProps {
   /** Show the Sun beacon point (useful when away from solar system) */
   showSunBeacon?: boolean;
   /** Show clickable star labels */
   showStarLabels?: boolean;
-  /** Show clickable constellation labels */
-  showConstellationLabels?: boolean;
 }
 
 /**
- * Shared cosmic environment — the galaxy backdrop visible from any scene.
- * Renders starfield, constellation lines, labels, and background.
- * Each scene composes this with its own local content (planets, star systems, etc.)
+ * World-positioned backdrop elements — real 3D positions, inside the world group.
+ * Sky-shell elements (MilkyWay, AmbientStars) are mounted separately outside the world group.
  */
 export function SpaceBackdrop({
   showSunBeacon = true,
   showStarLabels = true,
-  showConstellationLabels = true,
 }: SpaceBackdropProps) {
-  const showConstellations = useAppStore((s) => s.showConstellations);
-
   return (
     <>
-      {/* <MilkyWayBackground /> */}
       <Starfield />
-      <Nebulae />
+      <GaiaStarfield />
+      <ProceduralGalaxy />
       {showStarLabels && <StarLabels />}
-      {showStarLabels && <StarInteraction />}
-      {showConstellations && showConstellationLabels && <ConstellationLabels />}
       {showSunBeacon && <SunBeacon />}
     </>
   );
