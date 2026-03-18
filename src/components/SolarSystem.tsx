@@ -1,131 +1,223 @@
-import { Suspense, useCallback, useRef, useEffect } from 'react';
-import { Canvas, type RootState } from '@react-three/fiber';
+import { useRef, Suspense, useCallback, useEffect } from 'react';
+import { Canvas, useThree, useFrame, type RootState } from '@react-three/fiber';
 import type * as THREE from 'three';
+import { EffectComposer, Bloom } from '@react-three/postprocessing';
+import { Bvh } from '@react-three/drei';
+// import { Nebula } from './NebulaEffect'; // TODO: localized nebulae, not global fog
 import { Sun } from './Sun';
 import { Planet } from './Planet';
 import { OrbitRing } from './OrbitRing';
 import { CameraController } from './CameraController';
+import { WorldGroup } from './WorldGroup';
 import { SpaceBackdrop } from './SpaceBackdrop';
-import { AmbientStars } from './AmbientStars';
-import { MilkyWayBackground } from './MilkyWayBackground';
 import { ConstellationDetail } from './ConstellationDetail';
 import { StarDetail } from './StarDetail';
 import { OctreeVisualization } from './OctreeVisualization';
+import { ConstellationLines } from './ConstellationLines';
+import { WarpParticles } from './WarpParticles';
+import { SunBeacon } from './SunBeacon';
+import { SunLensFlare } from './SunLensFlare';
 import { PLANETS } from '../data/planets';
+import { AsteroidBelt } from './AsteroidBelt';
+import { Satellites } from './Satellites';
+import { Oumuamua } from './Oumuamua';
 import { useAppStore } from '../stores/useAppStore';
 import { textureManager } from '../lib/TextureManager';
-import { CANVAS_NEAR, CANVAS_FAR } from '../core/scaleConstants';
-import { setWorldGroupRef } from '../core/worldGroupRef';
+import { worldOffset } from '../core/floatingOrigin';
 
-/** Solar system content — Sun, planets, orbit rings */
-function MainSceneContent() {
+const GL_CONFIG = {
+  powerPreference: 'high-performance' as const,
+  antialias: false,
+  stencil: false,
+  depth: true,
+  toneMapping: 4, // ACESFilmicToneMapping
+  toneMappingExposure: 0.5,
+};
+
+// Solar system visibility: hidden beyond this, beacon takes over
+const SOLAR_SYSTEM_HIDE_DIST = 350;
+
+// Per-planet orbit ring colors (subtle, tinted)
+const ORBIT_COLORS: Record<string, string> = {
+  Mercury: '#b0b0b0',
+  Venus: '#e8cda0',
+  Earth: '#4488aa',
+  Mars: '#cc6644',
+  Jupiter: '#cc9955',
+  Saturn: '#ddc488',
+  Uranus: '#66aabb',
+  Neptune: '#4466aa',
+};
+
+/** Solar system content — Sun, planets, orbit rings (hidden when far away or in star-detail) */
+function GalaxyContent() {
   const showOctree = useAppStore((s) => s.showOctree);
   const selectedPlanetName = useAppStore((s) => s.selectedPlanet?.name);
+  const solarSystemRef = useRef<THREE.Group>(null);
+
+  // Hide Sun/planets/orbits when camera is far from origin OR in star-detail
+  useFrame(() => {
+    if (!solarSystemRef.current) return;
+    const { activeScene } = useAppStore.getState();
+    solarSystemRef.current.visible =
+      activeScene.type === 'galaxy' && worldOffset.length() < SOLAR_SYSTEM_HIDE_DIST;
+  });
 
   return (
     <>
-      <ambientLight intensity={0.4} />
-      <Sun />
-      {PLANETS.map((planet) => (
-        <OrbitRing key={`orbit-${planet.name}`} distance={planet.distance} />
-      ))}
-      {PLANETS.map((planet) => {
-        const show = !selectedPlanetName || selectedPlanetName === planet.name;
-        return show ? <Planet key={planet.name} data={planet} /> : null;
-      })}
+      <group ref={solarSystemRef}>
+        <ambientLight intensity={0.3} />
+        <Sun />
+        {PLANETS.map((planet) => (
+          <OrbitRing
+            key={`orbit-${planet.name}`}
+            distance={planet.distance}
+            eccentricity={planet.eccentricity}
+            color={ORBIT_COLORS[planet.name] ?? '#555566'}
+          />
+        ))}
+        {PLANETS.map((planet) => {
+          const show = !selectedPlanetName || selectedPlanetName === planet.name;
+          return show ? <Planet key={planet.name} data={planet} /> : null;
+        })}
+        <AsteroidBelt />
+        <Satellites />
+        <Oumuamua />
+      </group>
       <OctreeVisualization visible={showOctree} />
     </>
   );
 }
 
 /**
- * Sky shell — elements that always surround the camera.
- * Mounted OUTSIDE the world group so floating origin doesn't shift them.
+ * Scene content — single WorldGroup, shared backdrop.
+ *
+ * SpaceBackdrop (starfield, labels, constellations) is ALWAYS visible inside WorldGroup.
+ * GalaxyContent (Sun, planets) is hidden when in star-detail.
+ * StarDetail is placed at the star's GALAXY position inside the SAME WorldGroup.
+ * This gives automatic parallax — same as flying through the galaxy.
  */
-function SkyShell() {
+function SceneContent() {
+  const viewingConstellation = useAppStore((s) => s.viewingConstellation);
+  const activeScene = useAppStore((s) => s.activeScene);
+  const viewingStar = useAppStore((s) => s.viewingStar);
+  const viewingStarGalaxyPos = useAppStore((s) => s.viewingStarGalaxyPos);
+  const pendingStarSystem = useAppStore((s) => s.pendingStarSystem);
+  const pendingStarGalaxyPos = useAppStore((s) => s.pendingStarGalaxyPos);
+  const showConstellations = useAppStore((s) => s.showConstellations);
+
+  const isConstellation = activeScene.type === 'constellation-detail';
+
   return (
     <>
-      <MilkyWayBackground />
-      <AmbientStars />
+      {/* Constellation lines — camera-centered (outside WorldGroup), projected per frame.
+          Always visible except in constellation detail (which has its own pattern). */}
+      {showConstellations && !isConstellation && <ConstellationLines />}
+
+      <WorldGroup>
+        {/* Shared space backdrop — ALWAYS visible, same components as galaxy view.
+            Starfield, star labels, constellation labels, sun beacon, star interaction.
+            Parallax comes from WorldGroup + worldOffset, same as main canvas. */}
+        {!isConstellation && (
+          <SpaceBackdrop
+            showSunBeacon={true}
+            showStarLabels={!isConstellation}
+          />
+        )}
+
+        {/* Galaxy content — Sun, planets, orbits. BVH-accelerated raycasting. */}
+        <Bvh firstHitOnly>
+          <GalaxyContent />
+        </Bvh>
+
+        {/* Star detail slot A — placed at star's GALAXY position.
+            WorldGroup shifts by -worldOffset → StarDetail appears at
+            (galaxyPos - worldOffset) ≈ (0,0,0) from camera. */}
+        {viewingStar && viewingStarGalaxyPos && (
+          <group position={viewingStarGalaxyPos}>
+            <StarDetail key={viewingStar} systemId={viewingStar} />
+          </group>
+        )}
+
+        {/* Star detail slot B — for star-to-star hops (double buffer) */}
+        {pendingStarSystem && pendingStarGalaxyPos && (
+          <group position={pendingStarGalaxyPos}>
+            <StarDetail key={pendingStarSystem} systemId={pendingStarSystem} />
+          </group>
+        )}
+      </WorldGroup>
+
+      {/* Constellation detail — separate view with its own backdrop + SunBeacon */}
+      {viewingConstellation && (
+        <WorldGroup>
+          <ConstellationDetail abbr={viewingConstellation} />
+          <SunBeacon />
+        </WorldGroup>
+      )}
+
+      <WarpParticles />
     </>
   );
 }
 
 /**
- * Scene dispatcher.
- * World content (real 3D positions) → inside world group (floating origin).
- * Sky shell (MilkyWay, constellations, ambient) → outside world group (follows camera).
- * CameraController → outside world group.
+ * Pre-compiles shaders when a new star system mounts (invisible).
+ * compile() uses traverse() (not traverseVisible), so visible={false}
+ * groups still get their shaders compiled.
  */
-function Scene() {
-  const viewingConstellation = useAppStore((s) => s.viewingConstellation);
+function SceneCompiler() {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
   const viewingStar = useAppStore((s) => s.viewingStar);
-  const worldGroupRef = useRef<THREE.Group>(null);
+  const pendingStarSystem = useAppStore((s) => s.pendingStarSystem);
 
   useEffect(() => {
-    setWorldGroupRef(worldGroupRef.current);
-    return () => setWorldGroupRef(null);
-  }, []);
+    if (!viewingStar && !pendingStarSystem) return;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        void gl.compileAsync(scene, camera);
+      });
+    });
+  }, [viewingStar, pendingStarSystem, gl, scene, camera]);
 
-  if (viewingConstellation) {
-    return (
-      <>
-        <group ref={worldGroupRef}>
-          <ConstellationDetail abbr={viewingConstellation} />
-        </group>
-        <SkyShell />
-        <CameraController />
-      </>
-    );
-  }
-
-  return (
-    <>
-      <group ref={worldGroupRef}>
-        <SpaceBackdrop showSunBeacon={!!viewingStar} />
-        {viewingStar ? <StarDetail systemId={viewingStar} /> : <MainSceneContent />}
-      </group>
-      <SkyShell />
-      <CameraController />
-    </>
-  );
+  return null;
 }
 
+/** Single Canvas — one WebGL context, seamless transitions */
 export function SolarSystem() {
   const handleCreated = useCallback((state: RootState) => {
     textureManager.initKTX2(state.gl);
 
     const canvas = state.gl.domElement;
-
     const onLost = (e: Event) => {
       e.preventDefault();
       useAppStore.getState().setWebGLLost(true);
     };
-
     const onRestored = () => {
       useAppStore.getState().setWebGLLost(false);
     };
-
     canvas.addEventListener('webglcontextlost', onLost);
     canvas.addEventListener('webglcontextrestored', onRestored);
   }, []);
 
   return (
     <Canvas
-      camera={{ position: [0, 30, 80], fov: 60, near: CANVAS_NEAR, far: CANVAS_FAR }}
+      camera={{ position: [0, 0, 0], fov: 60, near: 0.01, far: 500000 }}
       style={{ width: '100%', height: '100%' }}
       dpr={[0.5, 1]}
-      gl={{
-        powerPreference: 'high-performance',
-        antialias: false,
-        stencil: false,
-        depth: true,
-      }}
+      gl={GL_CONFIG}
       onCreated={handleCreated}
     >
+      <CameraController />
+      <SceneCompiler />
       <Suspense fallback={null}>
-        <Scene />
+        <SceneContent />
       </Suspense>
+      <SunLensFlare />
+      <EffectComposer>
+        <Bloom intensity={1.5} luminanceThreshold={0.6} luminanceSmoothing={0.3} mipmapBlur />
+      </EffectComposer>
     </Canvas>
   );
 }

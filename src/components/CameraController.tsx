@@ -1,430 +1,581 @@
 import { useRef, useEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { CameraControls } from '@react-three/drei';
 import * as THREE from 'three';
-
-// camera-controls ACTION enum values (avoid direct import that causes WebGL issues)
-const ACTION_NONE = 0;
-const ACTION_DOLLY = 8;
-const ACTION_ROTATE = 1; // left-button rotate (used to disable in viewing)
 import { useAppStore } from '../stores/useAppStore';
-import { cameraTelemetry } from '../core/galaxyRefs';
-import { setCameraControlsRef } from '../core/cameraRef';
+import {
+  worldOffset,
+  cameraQuat,
+  lastFlightDirection,
+  saveGalaxyCamera,
+  isGalaxyCameraSaved,
+  dragState,
+  flightState,
+  flightQuat,
+} from '../core/floatingOrigin';
 import { sCurve } from '../core/sCurve';
-import { MAX_CAMERA_DIST } from '../core/scaleConstants';
-import { floatingOrigin } from '../core/FloatingOrigin';
-import { getWorldGroupRef } from '../core/worldGroupRef';
-import { computeConstellationCenters } from '../data/constellationNames';
+import { debugLog } from '../core/debugLog';
 import type { CameraState } from '../core/types';
 
-// Rebase camera to origin when it drifts beyond this distance (Float32 precision guard)
-const REBASE_THRESHOLD = 100;
-
-// Pre-compute constellation centers for camera restore
-const constellationCentersMap = new Map<string, [number, number, number]>();
-for (const c of computeConstellationCenters()) {
-  constellationCentersMap.set(c.abbr, c.center);
-}
-
-// Module-level scratch vectors — zero allocations in useFrame
-const _delta = new THREE.Vector3();
+// Scratch vectors — zero allocations in useFrame
 const _forward = new THREE.Vector3();
-const _camPos = new THREE.Vector3();
-const _camTarget = new THREE.Vector3();
-
-// Scratch vectors for flight interpolation
+const _right = new THREE.Vector3();
+const _up = new THREE.Vector3();
+const _euler = new THREE.Euler();
 const _flightStart = new THREE.Vector3();
 const _flightEnd = new THREE.Vector3();
 const _flightCurrent = new THREE.Vector3();
+const _lookStart = new THREE.Quaternion();
+const _lookEnd = new THREE.Quaternion();
+const _lookDir = new THREE.Vector3();
+const _tmpMat = new THREE.Matrix4();
+const _sceneOrigin = new THREE.Vector3();
+const _orbitTarget = new THREE.Vector3();
+const _blendQuat = new THREE.Quaternion();
 
-// Scratch vectors for look-at interpolation during flight
-const _lookStart = new THREE.Vector3();
-const _lookEnd = new THREE.Vector3();
-const _lookCurrent = new THREE.Vector3();
+/** Distance from camera to the current scene's center (not world origin).
+ *  Galaxy → origin (0,0,0). Star-detail → star's galaxyPosition. */
+function localDistance(): number {
+  const scene = useAppStore.getState().activeScene;
+  if (scene.type === 'star-detail') {
+    _sceneOrigin.set(...scene.galaxyPosition);
+  } else {
+    _sceneOrigin.set(0, 0, 0);
+  }
+  return _sceneOrigin.distanceTo(worldOffset);
+}
 
-// Viewing mode look-at target (persists between frames)
-const _viewLookAt = new THREE.Vector3();
+// Mouse rotation sensitivity
+const ROTATE_SPEED = 0.003;
+// Q/E roll speed (radians per second)
+const ROLL_SPEED = 1.5;
+// WASD movement speed (scene units per second, scaled by distance)
+const MOVE_SPEED = 15;
+
+// Alignment phase: camera rotates to face target before moving
+const ALIGN_DURATION = 0.6; // seconds
 
 export function CameraController() {
-  const controlsRef = useRef<CameraControls>(null);
-  const cameraState = useRef<CameraState>('idle');
-  const isDragging = useRef(false);
-  const lastTarget = useRef(new THREE.Vector3());
   const { camera } = useThree();
+  const cameraState = useRef<CameraState>('idle');
+
+  // Mouse state
+  const isPointerDown = useRef(false);
+  const lastPointerX = useRef(0);
+  const lastPointerY = useRef(0);
+
+  // Key state for Q/E roll
+  const keysDown = useRef(new Set<string>());
 
   // Flight animation refs
   const flightProgress = useRef(0);
   const flightDuration = useRef(2.0);
   const flightStartPos = useRef(new THREE.Vector3());
   const flightEndPos = useRef(new THREE.Vector3());
-  const flightStartLookAt = useRef(new THREE.Vector3());
-  const flightLookAt = useRef<THREE.Vector3 | null>(null);
+  const flightStartQuat = useRef(new THREE.Quaternion());
+  const flightEndQuat = useRef(new THREE.Quaternion());
 
-  // Track pointer drag state
+  // Alignment phase refs
+  const alignProgress = useRef(0);
+  const alignStartQuat = useRef(new THREE.Quaternion());
+  const alignEndQuat = useRef(new THREE.Quaternion());
+
+  // Pause phase ref (dramatic beat before warp)
+  const pauseProgress = useRef(0);
+
+  // Planet follow state — orbit camera (spherical coords around target)
+  const followInitialized = useRef(false);
+  const followDistance = useRef(10);
+  const followTheta = useRef(0.8);  // horizontal angle (radians)
+  const followPhi = useRef(0.4);    // vertical angle (radians, 0=top, PI=bottom)
+  const followBlend = useRef(0);    // 0→1 smooth transition into orbit
+  const followStartPos = useRef(new THREE.Vector3());
+  const followStartQuat = useRef(new THREE.Quaternion());
+
+  // Keep camera at origin and apply quaternion each frame
+  useEffect(() => {
+    camera.position.set(0, 0, 0);
+    camera.quaternion.copy(cameraQuat);
+  }, [camera]);
+
+  // Input handlers
   useEffect(() => {
     const canvas = document.querySelector('canvas');
     if (!canvas) return;
 
-    const onDown = () => {
-      isDragging.current = true;
-    };
-    const onUp = () => {
-      isDragging.current = false;
-    };
-
-    canvas.addEventListener('pointerdown', onDown);
-    window.addEventListener('pointerup', onUp);
-    return () => {
-      canvas.removeEventListener('pointerdown', onDown);
-      window.removeEventListener('pointerup', onUp);
-    };
-  }, []);
-
-  // Configure controls + wheel + keyboard — ALL in one useEffect
-  useEffect(() => {
-    const controls = controlsRef.current;
-    if (!controls) return () => {};
-    setCameraControlsRef(controls);
-
-    controls.minDistance = 0;
-    controls.maxDistance = Infinity;
-    controls.dollyToCursor = false;
-    controls.infinityDolly = false;
-
-    // Smooth damping
-    controls.smoothTime = 0.25;
-    controls.draggingSmoothTime = 0.08;
-    controls.truckSpeed = 4.0;
-    controls.azimuthRotateSpeed = 1.5;
-    controls.polarRotateSpeed = 1.5;
-
-    // DISABLE default scroll zoom — we override it with fly-through
-    controls.mouseButtons.wheel = ACTION_NONE;
-    controls.touches.three = ACTION_NONE;
-
-    // Restore camera to constellation position after returning from detail — free flight
-    const store = useAppStore.getState();
-    if (store.returnToConstellation) {
-      const center = constellationCentersMap.get(store.returnToConstellation);
-      if (center) {
-        const px = center[0] * 0.55;
-        const py = center[1] * 0.55;
-        const pz = center[2] * 0.55;
-        void controls.setLookAt(px, py, pz, center[0], center[1], center[2], false);
+    // --- Mouse drag: rotate camera (left OR right button) ---
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button === 0 || e.button === 2) {
+        isPointerDown.current = true;
+        lastPointerX.current = e.clientX;
+        lastPointerY.current = e.clientY;
+        dragState.distance = 0; // reset drag tracking
       }
-      cameraState.current = 'idle';
-      store.setReturnToConstellation(null);
-      store.setFocusedConstellation(null);
-    }
-
-    const canvas = document.querySelector('canvas');
-    if (!canvas) return () => setCameraControlsRef(null);
-
-    // Switch to viewing mode controls — zoom only, no orbit
-    const _enterViewingMode = (lookAt: THREE.Vector3) => {
-      controls.mouseButtons.wheel = ACTION_DOLLY; // scroll = zoom
-      controls.mouseButtons.left = ACTION_NONE; // disable orbit drag
-      controls.mouseButtons.right = ACTION_NONE; // disable pan
-      controls.touches.one = ACTION_NONE; // disable touch orbit
-      controls.touches.two = ACTION_DOLLY; // pinch = zoom
-      controls.minDistance = 50;
-      controls.maxDistance = 400;
-      void controls.setTarget(lookAt.x, lookAt.y, lookAt.z, false);
     };
 
-    // Switch back to free flight controls
-    const exitViewingMode = () => {
-      controls.mouseButtons.wheel = ACTION_NONE; // our custom fly-through
-      controls.mouseButtons.left = ACTION_ROTATE; // restore orbit
-      controls.mouseButtons.right = 2; // restore pan (TRUCK=2)
-      controls.touches.one = ACTION_ROTATE; // restore touch orbit
-      controls.touches.two = ACTION_DOLLY;
-      controls.minDistance = 0;
-      controls.maxDistance = Infinity;
+    // Prevent context menu on right-click (we use it for rotation)
+    const onContextMenu = (e: Event) => e.preventDefault();
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!isPointerDown.current) return;
+
+      const dx = e.clientX - lastPointerX.current;
+      const dy = e.clientY - lastPointerY.current;
+      lastPointerX.current = e.clientX;
+      lastPointerY.current = e.clientY;
+
+      // Accumulate drag distance (used by Billboard click handlers)
+      dragState.distance += Math.abs(dx) + Math.abs(dy);
+
+      if (followInitialized.current) {
+        // Orbit camera: drag changes spherical angles around target
+        followTheta.current -= dx * ROTATE_SPEED;
+        followPhi.current = Math.max(0.1, Math.min(Math.PI - 0.1, followPhi.current - dy * ROTATE_SPEED));
+      } else {
+        // Free camera: rotate quaternion — yaw around world Y, pitch around local X
+        _euler.set(-dy * ROTATE_SPEED, -dx * ROTATE_SPEED, 0, 'YXZ');
+        const dq = new THREE.Quaternion().setFromEuler(_euler);
+        cameraQuat.multiply(dq);
+        cameraQuat.normalize();
+      }
     };
 
-    // --- Wheel: fly forward/backward (only in idle mode) ---
-    const handleWheel = (e: WheelEvent) => {
-      // In viewing mode, let CameraControls handle dolly natively
-      if (cameraState.current === 'viewing') return;
+    const onPointerUp = () => {
+      isPointerDown.current = false;
+    };
 
+    // --- Scroll: fly forward/backward (or zoom when following planet) ---
+    const onWheel = (e: WheelEvent) => {
       e.preventDefault();
 
-      camera.getWorldDirection(_forward);
-      controls.getPosition(_camPos);
-      controls.getTarget(_camTarget);
-
-      // Normalize deltaY (Windows = ±100+, Mac = ±1-3) then scale
-      const raw = Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 150);
-      // Adaptive speed: slow near planets, fast in deep space
-      const distFromOrigin = _camPos.length();
-      const speedScale = Math.max(1, Math.min(distFromOrigin * 0.02, 60));
-      let speed = raw * -0.15 * speedScale;
-
-      // Soft boundary: resist outward movement past limit
-      if (distFromOrigin > MAX_CAMERA_DIST && speed > 0) {
-        const fade = 1 - Math.min((distFromOrigin - MAX_CAMERA_DIST) / 500, 1);
-        speed *= fade;
+      // Planet follow mode: scroll = zoom in/out around planet
+      const store = useAppStore.getState();
+      if (store.cameraTarget && followInitialized.current) {
+        const zoomDelta = Math.sign(e.deltaY) * 0.15;
+        const r = store.cameraTarget.radius;
+        const minDist = Math.max(r * 2.5, 0.05); // close-up for spacecraft, safe for planets
+        const maxDist = store.cameraTarget.radius * 20 + 50;
+        followDistance.current = Math.max(minDist, Math.min(maxDist, followDistance.current * (1 + zoomDelta)));
+        return;
       }
 
-      _camPos.addScaledVector(_forward, speed);
-      _camTarget.addScaledVector(_forward, speed);
+      // Get forward direction from camera quaternion
+      _forward.set(0, 0, -1).applyQuaternion(cameraQuat);
 
-      // Use false (no transition) to avoid bounce from mid-transition reads
-      void controls.setLookAt(
-        _camPos.x,
-        _camPos.y,
-        _camPos.z,
-        _camTarget.x,
-        _camTarget.y,
-        _camTarget.z,
-        false,
-      );
+      // Adaptive speed: local distance from scene center (star-detail uses star pos, galaxy uses origin)
+      const distLocal = localDistance();
+      const speedScale = Math.max(1, Math.min(distLocal * 0.002, 50));
+      const raw = Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 150);
+      let speed = raw * -0.05 * speedScale;
+
+      // Exponential dampening beyond star field — rubber band effect
+      const SOFT_LIMIT = 250_000;
+      const HARD_LIMIT = 400_000;
+      if (distLocal > SOFT_LIMIT) {
+        const excess = (distLocal - SOFT_LIMIT) / 50_000;
+        speed *= Math.exp(-excess * 3);
+      }
+
+      // Move world offset
+      worldOffset.addScaledVector(_forward, speed);
+
+      // Safety net — absolute maximum distance
+      const newDist = worldOffset.length();
+      if (newDist > HARD_LIMIT) {
+        worldOffset.multiplyScalar(HARD_LIMIT / newDist);
+      }
     };
 
-    // --- Keyboard: ESC ---
-    // If CameraController has something active to clear, it handles ESC
-    // and stops propagation so parent scene handlers don't fire.
-    // If already idle → propagation continues → parent can exit scene.
-    const handleKeyDown = (e: KeyboardEvent) => {
+    // --- Keyboard (use e.code for layout-independent physical keys) ---
+    const onKeyDown = (e: KeyboardEvent) => {
+      keysDown.current.add(e.code);
+
+      // Prevent Space from scrolling the page
+      if (e.code === 'Space') e.preventDefault();
+
       if (e.key === 'Escape') {
         const store = useAppStore.getState();
         let handled = false;
 
-        if (store.selectedPlanet) {
-          store.selectPlanet(null);
-          handled = true;
-        }
-        if (store.cameraTarget) {
-          store.clearCameraTarget();
-          handled = true;
-        }
-        if (store.flyTarget) {
+        // Priority 1: Cancel active flight
+        if (
+          cameraState.current === 'flying' ||
+          cameraState.current === 'aligning' ||
+          cameraState.current === 'pausing'
+        ) {
+          cameraState.current = 'idle';
+          flightState.intensity = 0;
           store.setFlyTarget(null);
           handled = true;
         }
-        if (store.focusedConstellation) {
+        // Priority 2: Release planet follow (clear both together)
+        else if (store.selectedPlanet || store.cameraTarget) {
+          store.selectPlanet(null);
+          store.clearCameraTarget();
+          handled = true;
+        }
+        // Priority 3: Clear constellation focus
+        else if (store.focusedConstellation) {
           store.setFocusedConstellation(null);
           handled = true;
         }
-
-        if (cameraState.current === 'viewing' || cameraState.current === 'flying') {
-          exitViewingMode();
+        // Priority 4: Exit detail view → back to galaxy
+        else if (store.activeScene.type === 'constellation-detail') {
+          store.swapToGalaxy();
+          handled = true;
+        } else if (store.activeScene.type === 'star-detail') {
+          store.swapToGalaxy();
           handled = true;
         }
 
-        cameraState.current = 'idle';
-
-        // Stop propagation only if we handled something —
-        // allows parent scene ESC handlers to fire when camera is idle
         if (handled) {
           e.stopImmediatePropagation();
         }
       }
     };
 
-    canvas.addEventListener('wheel', handleWheel, { passive: false });
-    window.addEventListener('keydown', handleKeyDown);
+    const onKeyUp = (e: KeyboardEvent) => {
+      keysDown.current.delete(e.code);
+    };
+
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('contextmenu', onContextMenu);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
 
     return () => {
-      canvas.removeEventListener('wheel', handleWheel);
-      window.removeEventListener('keydown', handleKeyDown);
-      setCameraControlsRef(null);
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('contextmenu', onContextMenu);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('wheel', onWheel);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
     };
-  }, [camera]);
+  }, []);
 
-  useFrame((state, dt) => {
-    const controls = controlsRef.current;
-    if (!controls) return;
+  useFrame((_state, dt) => {
+    const { flyTarget, setFlyTarget, cameraTarget } = useAppStore.getState();
 
-    const { cameraTarget, flyTarget, setFlyTarget } = useAppStore.getState();
+    // --- Init: prepare flight data when a new flyTarget arrives ---
+    // Approach fly-tos skip alignment+pause (camera already facing the right way)
+    const isInitReady =
+      cameraState.current !== 'flying' &&
+      cameraState.current !== 'aligning' &&
+      cameraState.current !== 'pausing';
 
-    // --- S-curve flight animation ---
-    if (flyTarget && (cameraState.current === 'idle' || cameraState.current === 'viewing')) {
-      // Exit viewing mode if starting a new flight
-      if (cameraState.current === 'viewing') {
-        controls.mouseButtons.wheel = ACTION_NONE;
-        controls.mouseButtons.left = ACTION_ROTATE;
-        controls.mouseButtons.right = 2; // TRUCK
-        controls.touches.one = ACTION_ROTATE;
-        controls.minDistance = 0;
-        controls.maxDistance = Infinity;
+    if (flyTarget && isInitReady) {
+      // Pre-save galaxy camera BEFORE flight starts (for correct return position)
+      if (flyTarget.systemId && !isGalaxyCameraSaved()) {
+        const { activeScene } = useAppStore.getState();
+        if (activeScene.type === 'galaxy') {
+          saveGalaxyCamera();
+        }
       }
 
-      const cam = state.camera;
+      // Prepare flight data
       flightProgress.current = 0;
-      flightStartPos.current.copy(cam.position);
+      flightStartPos.current.copy(worldOffset);
       flightEndPos.current.copy(flyTarget.position);
-      flightLookAt.current = flyTarget.lookAt ?? null;
+      flightStartQuat.current.copy(cameraQuat);
 
-      // Save current look-at so we can interpolate smoothly (no snap)
-      controls.getTarget(flightStartLookAt.current);
+      // Compute end orientation (look at the target from end position)
+      if (flyTarget.lookAt) {
+        _lookDir.copy(flyTarget.lookAt).sub(flyTarget.position).normalize();
+      } else {
+        _lookDir.copy(flyTarget.position).negate().normalize();
+      }
+      _tmpMat.lookAt(new THREE.Vector3(), _lookDir, new THREE.Vector3(0, 1, 0));
+      flightEndQuat.current.setFromRotationMatrix(_tmpMat);
 
       const distance = flightStartPos.current.distanceTo(flightEndPos.current);
-      const raw = Math.log10(distance + 1) * 2.5;
-      flightDuration.current = Math.max(1.0, Math.min(8.0, raw));
+      // Longer flights for immersive warp: 4s (close) → 18s (far galaxy hops)
+      const raw = Math.log10(distance + 1) * 4.5;
+      flightDuration.current = Math.max(4.0, Math.min(18.0, raw));
 
-      cameraState.current = 'flying';
+      // Approach flights skip alignment+pause — straight to flying with deceleration
+      const label = flyTarget.label ?? flyTarget.systemId ?? 'target';
+      if (flyTarget.isApproach) {
+        flightState.intensity = 1; // start at full warp, will ramp down
+        flightQuat.copy(cameraQuat); // tunnel aligned to current camera direction
+        cameraState.current = 'flying';
+        debugLog(`approach → ${label} (${flightDuration.current.toFixed(1)}s)`);
+      } else {
+        // Normal flight: first align camera toward target
+        _lookDir.copy(flyTarget.position).sub(worldOffset).normalize();
+        _tmpMat.lookAt(new THREE.Vector3(), _lookDir, new THREE.Vector3(0, 1, 0));
+        alignStartQuat.current.copy(cameraQuat);
+        alignEndQuat.current.setFromRotationMatrix(_tmpMat);
+        flightQuat.setFromRotationMatrix(_tmpMat); // tunnel aligned to flight direction
+        alignProgress.current = 0;
+        cameraState.current = 'aligning';
+        debugLog(`aligning → ${label} (${flightDuration.current.toFixed(1)}s)`);
+      }
     }
 
+    // --- Phase 1: Alignment — slerp camera to face target, no movement ---
+    if (cameraState.current === 'aligning' && flyTarget) {
+      alignProgress.current += dt / ALIGN_DURATION;
+      const at = Math.min(alignProgress.current, 1);
+      const eased = sCurve(at);
+
+      // Rotate camera toward target direction (no movement)
+      if (!isPointerDown.current) {
+        _lookStart.copy(alignStartQuat.current);
+        _lookEnd.copy(alignEndQuat.current);
+        cameraQuat.slerpQuaternions(_lookStart, _lookEnd, eased);
+      }
+
+      // Alignment done → pause before warp
+      if (at >= 1) {
+        flightStartQuat.current.copy(cameraQuat);
+        pauseProgress.current = 0;
+        cameraState.current = 'pausing';
+        debugLog('pausing (0.6s)');
+      }
+    }
+
+    // --- Phase 2: Pause — dramatic beat before warp jump (0.6s) ---
+    if (cameraState.current === 'pausing' && flyTarget) {
+      pauseProgress.current += dt / ALIGN_DURATION;
+      if (pauseProgress.current >= 1) {
+        cameraState.current = 'flying';
+        debugLog('flying (warp)');
+      }
+    }
+
+    // --- Phase 2: Flying — move toward target ---
     if (cameraState.current === 'flying' && flyTarget) {
       flightProgress.current += dt / flightDuration.current;
       const t = Math.min(flightProgress.current, 1);
       const eased = sCurve(t);
 
-      // Interpolate camera position
+      // Warp particle intensity curve depends on flight type:
+      // Normal (departure): 0→1→0 (ramp up, cruise, ramp down)
+      // Approach (arrival):  1→0   (decelerate from warp)
+      if (flyTarget.isApproach) {
+        flightState.intensity = sCurve(1 - t);
+      } else if (t < 0.3) {
+        flightState.intensity = sCurve(t / 0.3);
+      } else if (t > 0.8) {
+        flightState.intensity = sCurve((1 - t) / 0.2);
+      } else {
+        flightState.intensity = 1;
+      }
+
+      // Interpolate world offset (= camera virtual position)
       _flightStart.copy(flightStartPos.current);
       _flightEnd.copy(flightEndPos.current);
       _flightCurrent.lerpVectors(_flightStart, _flightEnd, eased);
+      worldOffset.copy(_flightCurrent);
 
-      // Interpolate look-at: smoothly turn from where we were looking → destination
-      const finalLook = flyTarget.lookAt ?? flyTarget.position;
-      _lookStart.copy(flightStartLookAt.current);
-      _lookEnd.copy(finalLook);
-      _lookCurrent.lerpVectors(_lookStart, _lookEnd, eased);
-
-      void controls.setLookAt(
-        _flightCurrent.x,
-        _flightCurrent.y,
-        _flightCurrent.z,
-        _lookCurrent.x,
-        _lookCurrent.y,
-        _lookCurrent.z,
-        false,
-      );
-
-      if (t >= 1) {
-        if (flyTarget.constellationAbbr && flyTarget.lookAt) {
-          // Constellation landing → viewing mode (zoom only, no orbit)
-          _viewLookAt.copy(flyTarget.lookAt);
-          cameraState.current = 'viewing';
-
-          controls.mouseButtons.wheel = ACTION_DOLLY;
-          controls.mouseButtons.left = ACTION_NONE;
-          controls.mouseButtons.right = ACTION_NONE;
-          controls.touches.one = ACTION_NONE;
-          controls.touches.two = ACTION_DOLLY;
-          controls.minDistance = 50;
-          controls.maxDistance = 400;
-          void controls.setTarget(_viewLookAt.x, _viewLookAt.y, _viewLookAt.z, false);
-
-          useAppStore.getState().setFocusedConstellation(flyTarget.constellationAbbr);
-          setFlyTarget(null);
-        } else {
-          // Star/other landing → idle (free flight resumes)
-          cameraState.current = 'idle';
-          setFlyTarget(null);
-        }
-      }
-    }
-
-    // --- Viewing mode: nothing to do, CameraControls handles orbit+dolly ---
-
-    // --- Planet-following logic ---
-    if (cameraTarget) {
-      const tp = cameraTarget.position;
-
-      if (cameraState.current === 'orbiting' && lastTarget.current.distanceTo(tp) > 3) {
-        cameraState.current = 'flying';
+      // Interpolate camera rotation (slerp) — only if NOT dragging
+      // User can look around freely during flight (like a passenger)
+      if (!isPointerDown.current) {
+        _lookStart.copy(flightStartQuat.current);
+        _lookEnd.copy(flightEndQuat.current);
+        cameraQuat.slerpQuaternions(_lookStart, _lookEnd, eased);
       }
 
-      if (cameraState.current === 'idle' || cameraState.current === 'viewing') {
-        // Exit viewing mode for planet selection
-        if (cameraState.current === 'viewing') {
-          controls.mouseButtons.wheel = ACTION_NONE;
-          controls.mouseButtons.left = ACTION_ROTATE;
-          controls.mouseButtons.right = 2; // TRUCK
-          controls.touches.one = ACTION_ROTATE;
-          controls.minDistance = 0;
-          controls.maxDistance = Infinity;
-        }
-        cameraState.current = 'flying';
-      }
+      // Scene swap via visibility toggle (no unmount/mount = no flash)
+      // Check activeScene (not viewingStar) — viewingStar is set early for pre-mount
+      if (flyTarget.systemId) {
+        const store = useAppStore.getState();
+        const alreadyActive =
+          store.activeScene.type === 'star-detail' &&
+          store.activeScene.systemId === flyTarget.systemId;
 
-      if (cameraState.current === 'flying' && !flyTarget) {
-        const offset = cameraTarget.radius * 4 + 2;
-        const px = tp.x + offset * 0.5;
-        const py = tp.y + offset * 0.4;
-        const pz = tp.z + offset * 0.7;
+        if (!alreadyActive) {
+          // Pre-mount StarDetail invisible for shader pre-compilation
+          if (t >= 0.3) {
+            const alreadyMounted =
+              store.viewingStar === flyTarget.systemId ||
+              store.pendingStarSystem === flyTarget.systemId;
 
-        void controls.setLookAt(px, py, pz, tp.x, tp.y, tp.z, true);
-        cameraState.current = 'orbiting';
-      } else if (cameraState.current === 'orbiting') {
-        if (!isDragging.current) {
-          _delta.subVectors(tp, lastTarget.current);
-          if (_delta.lengthSq() > 0.0001) {
-            const cam = state.camera;
-            void controls.setTarget(tp.x, tp.y, tp.z, false);
-            const p = cam.position;
-            void controls.setPosition(p.x + _delta.x, p.y + _delta.y, p.z + _delta.z, false);
+            if (!alreadyMounted) {
+              const gp = flyTarget.galaxyPosition ?? ([0, 0, 0] as [number, number, number]);
+              if (store.activeScene.type === 'galaxy') {
+                // Galaxy → star: mount in primary slot
+                store.setViewingStar(flyTarget.systemId, gp);
+                debugLog(`pre-mount → ${flyTarget.systemId}`);
+              } else if (store.activeScene.type === 'star-detail') {
+                // Star → star: mount in the inactive slot (double-buffer)
+                const activeId = store.activeScene.systemId;
+                if (store.viewingStar !== activeId) {
+                  store.setViewingStar(flyTarget.systemId, gp);
+                  debugLog(`pre-mount (viewing) → ${flyTarget.systemId}`);
+                } else {
+                  store.setPendingStarSystem(flyTarget.systemId, gp);
+                  debugLog(`pre-mount (pending) → ${flyTarget.systemId}`);
+                }
+              }
+            }
+          }
+
+          // Swap to star-detail scene
+          if (t >= 0.5) {
+            lastFlightDirection.copy(flyTarget.position).sub(flightStartPos.current).normalize();
+            const gp = flyTarget.galaxyPosition ?? ([0, 0, 0] as [number, number, number]);
+            debugLog(`swap → star-detail ${flyTarget.systemId}`);
+            store.swapToStarSystem(flyTarget.systemId, gp);
+            cameraState.current = 'idle';
+            // Sync camera NOW — swapToStarSystem changed worldOffset/cameraQuat
+            // Without this, camera renders 1 frame with old orientation + new world position
+            camera.position.set(0, 0, 0);
+            camera.quaternion.copy(cameraQuat);
+            return;
           }
         }
       }
 
-      lastTarget.current.copy(tp);
-    } else if (cameraState.current === 'orbiting') {
-      // Planet deselected while orbiting — just go idle, stay where you are
-      cameraState.current = 'idle';
-    }
+      // Constellation swap — same mechanism as star systems
+      if (flyTarget.constellationAbbr) {
+        const store = useAppStore.getState();
+        const alreadyActive =
+          store.activeScene.type === 'constellation-detail' &&
+          store.activeScene.abbr === flyTarget.constellationAbbr;
 
-    // --- Floating origin rebase ---
-    // Only rebase when idle or viewing (not during flight/orbit/drag)
-    // to avoid fighting CameraControls' internal damping state.
-    const cam = state.camera;
-    const worldGroup = getWorldGroupRef();
+        if (!alreadyActive) {
+          // Pre-mount at t=0.3
+          if (t >= 0.3 && store.viewingConstellation !== flyTarget.constellationAbbr) {
+            store.setViewingConstellation(flyTarget.constellationAbbr);
+            debugLog(`pre-mount → constellation ${flyTarget.constellationAbbr}`);
+          }
 
-    if (worldGroup) {
-      const canRebase =
-        !isDragging.current &&
-        cameraState.current !== 'flying' &&
-        cameraState.current !== 'orbiting';
-
-      if (canRebase) {
-        controls.getPosition(_camPos);
-
-        if (_camPos.length() > REBASE_THRESHOLD) {
-          // Accumulate camera displacement into floating origin (Float64)
-          floatingOrigin.realPosition.x += _camPos.x;
-          floatingOrigin.realPosition.y += _camPos.y;
-          floatingOrigin.realPosition.z += _camPos.z;
-
-          // Target relative to camera (preserve look direction)
-          controls.getTarget(_camTarget);
-          _camTarget.sub(_camPos);
-
-          // Reset camera to origin — instant, flush damping
-          void controls.setPosition(0, 0, 0, false);
-          void controls.setTarget(_camTarget.x, _camTarget.y, _camTarget.z, false);
-          // Flush CameraControls internal interpolation so it doesn't fight the reset
-          controls.update(0);
+          // Swap at t=0.5
+          if (t >= 0.5) {
+            debugLog(`swap → constellation-detail ${flyTarget.constellationAbbr}`);
+            store.swapToConstellation(flyTarget.constellationAbbr);
+            setFlyTarget(null);
+            flightState.intensity = 0;
+            cameraState.current = 'idle';
+            camera.position.set(0, 0, 0);
+            camera.quaternion.copy(cameraQuat);
+            return;
+          }
         }
       }
 
-      // Always move world group to match floating origin
-      floatingOrigin.update(worldGroup);
+      if (t >= 1) {
+        debugLog('arrived (idle)');
+        setFlyTarget(null);
+        cameraState.current = 'idle';
+        flightState.intensity = 0;
+      }
     }
 
-    // Dynamic far plane from store
-    const storeFar = useAppStore.getState().cameraFar;
-    if (cam.far !== storeFar) {
-      cam.far = storeFar;
-      cam.updateProjectionMatrix();
+    // --- Planet follow (orbit camera locked on planet) ---
+    if (cameraTarget && cameraState.current === 'idle') {
+      const tp = cameraTarget.position;
+      const r = cameraTarget.radius;
+      const orbitDist = r >= 0.3 ? r * 4 + 2 : r * 3;
+
+      if (!followInitialized.current) {
+        followDistance.current = orbitDist;
+        followBlend.current = 0;
+        // Save current camera state for smooth transition
+        followStartPos.current.copy(worldOffset);
+        followStartQuat.current.copy(cameraQuat);
+        // Initialize spherical angles from current camera→planet direction
+        _lookDir.copy(worldOffset).sub(tp);
+        if (_lookDir.lengthSq() < 0.001) _lookDir.set(0.5, 0.4, 0.7);
+        followTheta.current = Math.atan2(_lookDir.x, _lookDir.z);
+        followPhi.current = Math.acos(Math.max(-1, Math.min(1, _lookDir.y / _lookDir.length())));
+        followInitialized.current = true;
+      }
+
+      // Target orbit position from spherical coords
+      const sinPhi = Math.sin(followPhi.current);
+      _orbitTarget.set(
+        tp.x + followDistance.current * sinPhi * Math.sin(followTheta.current),
+        tp.y + followDistance.current * Math.cos(followPhi.current),
+        tp.z + followDistance.current * sinPhi * Math.cos(followTheta.current),
+      );
+
+      // Target quaternion: look at the planet
+      _lookDir.copy(tp).sub(_orbitTarget).normalize();
+      _tmpMat.lookAt(new THREE.Vector3(), _lookDir, new THREE.Vector3(0, 1, 0));
+      _blendQuat.setFromRotationMatrix(_tmpMat);
+
+      // Blend phase: smooth transition from start → orbit
+      if (followBlend.current < 1) {
+        const BLEND_SPEED = 1.5; // ~0.67s
+        followBlend.current = Math.min(1, followBlend.current + dt * BLEND_SPEED);
+        const b = sCurve(followBlend.current);
+
+        // Lerp: startPos → orbitTarget
+        worldOffset.lerpVectors(followStartPos.current, _orbitTarget, b);
+        // Slerp: startQuat → lookAtQuat
+        cameraQuat.slerpQuaternions(followStartQuat.current, _blendQuat, b);
+      } else {
+        // Locked: directly set orbit position (no lerp = no jitter)
+        worldOffset.copy(_orbitTarget);
+        cameraQuat.copy(_blendQuat);
+      }
+    } else {
+      followInitialized.current = false;
     }
 
-    // Update telemetry — real position = floating origin + local camera offset
-    cameraTelemetry.position.x = floatingOrigin.realPosition.x + cam.position.x;
-    cameraTelemetry.position.y = floatingOrigin.realPosition.y + cam.position.y;
-    cameraTelemetry.position.z = floatingOrigin.realPosition.z + cam.position.z;
-    cameraTelemetry.distFromOrigin = Math.sqrt(
-      cameraTelemetry.position.x ** 2 +
-      cameraTelemetry.position.y ** 2 +
-      cameraTelemetry.position.z ** 2,
-    );
-    const dir = cam.getWorldDirection(_camPos);
-    cameraTelemetry.lookDir.x = dir.x;
-    cameraTelemetry.lookDir.y = dir.y;
-    cameraTelemetry.lookDir.z = dir.z;
+    // --- WASD + Space/Shift movement (disabled during planet follow) ---
+    const keys = keysDown.current;
+    const isFollowing = cameraTarget && followInitialized.current;
+    if (!isFollowing && (
+      keys.has('KeyW') ||
+      keys.has('KeyS') ||
+      keys.has('KeyA') ||
+      keys.has('KeyD') ||
+      keys.has('Space') ||
+      keys.has('ShiftLeft') ||
+      keys.has('ShiftRight')
+    )) {
+      // Adaptive speed: local distance from scene center (same formula as scroll)
+      const speedScale = Math.max(1, Math.min(localDistance() * 0.002, 50));
+      const speed = MOVE_SPEED * speedScale * dt;
+
+      // Forward/backward (W/S)
+      if (keys.has('KeyW') || keys.has('KeyS')) {
+        _forward.set(0, 0, -1).applyQuaternion(cameraQuat);
+        const dir = keys.has('KeyW') ? 1 : -1;
+        worldOffset.addScaledVector(_forward, dir * speed);
+      }
+
+      // Strafe left/right (A/D)
+      if (keys.has('KeyA') || keys.has('KeyD')) {
+        _right.set(1, 0, 0).applyQuaternion(cameraQuat);
+        const dir = keys.has('KeyD') ? 1 : -1;
+        worldOffset.addScaledVector(_right, dir * speed);
+      }
+
+      // Up/down (Space/Shift)
+      if (keys.has('Space') || keys.has('ShiftLeft') || keys.has('ShiftRight')) {
+        _up.set(0, 1, 0).applyQuaternion(cameraQuat);
+        const dir = keys.has('Space') ? 1 : -1;
+        worldOffset.addScaledVector(_up, dir * speed);
+      }
+
+      // Safety net
+      const newDist = worldOffset.length();
+      if (newDist > 400_000) {
+        worldOffset.multiplyScalar(400_000 / newDist);
+      }
+    }
+
+    // --- Q/E roll ---
+    if (keys.has('KeyQ') || keys.has('KeyE')) {
+      const rollDir = keys.has('KeyQ') ? 1 : -1;
+      _forward.set(0, 0, -1).applyQuaternion(cameraQuat);
+      const rollQuat = new THREE.Quaternion().setFromAxisAngle(_forward, rollDir * ROLL_SPEED * dt);
+      cameraQuat.premultiply(rollQuat);
+      cameraQuat.normalize();
+    }
+
+    // --- Apply floating origin: camera always at (0,0,0) ---
+    camera.position.set(0, 0, 0);
+    camera.quaternion.copy(cameraQuat);
   });
 
-  return <CameraControls ref={controlsRef} camera={camera} makeDefault />;
+  // No rendered element — pure logic
+  return null;
 }

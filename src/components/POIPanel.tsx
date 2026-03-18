@@ -249,7 +249,6 @@ export function POIPanel() {
     }
 
     const sc = SPACECRAFT[index];
-    // Get current position using R3F clock (approximate with performance.now)
     const elapsed = performance.now() / 1000;
     const pos = getSpacecraftWorldPosition(sc, elapsed);
     store.selectPlanet(null);
@@ -268,33 +267,15 @@ export function POIPanel() {
     setSearch('');
   }, []);
 
-  const cameraFar = useAppStore((s) => s.cameraFar);
-  const setCameraFar = useAppStore((s) => s.setCameraFar);
-
   return (
     <div className="absolute bottom-6 right-6 z-10">
-      {/* Toggle button + far slider */}
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-2 px-3 py-1.5 bg-white/10 backdrop-blur border border-white/20 rounded-lg">
-          <span className="text-[10px] text-white/40 whitespace-nowrap">Видимост</span>
-          <input
-            type="range"
-            min={1000}
-            max={200000}
-            step={1000}
-            value={cameraFar}
-            onChange={(e) => setCameraFar(Number(e.target.value))}
-            className="w-20 h-1 accent-blue-400 cursor-pointer"
-          />
-          <span className="text-[10px] text-white/50 w-10 text-right">{(cameraFar / 1000).toFixed(0)}K</span>
-        </div>
-        <button
-          onClick={() => setOpen(!open)}
-          className="px-4 py-2 bg-white/10 hover:bg-white/20 backdrop-blur border border-white/20 rounded-lg text-sm text-white/80 transition-colors cursor-pointer"
-        >
-          {open ? 'Затвори' : 'Навигация'}
-        </button>
-      </div>
+      {/* Toggle button */}
+      <button
+        onClick={() => setOpen(!open)}
+        className="px-4 py-2 bg-white/10 hover:bg-white/20 backdrop-blur border border-white/20 rounded-lg text-sm text-white/80 transition-colors cursor-pointer"
+      >
+        {open ? 'Затвори' : 'Навигация'}
+      </button>
 
       {/* Panel */}
       {open && (
@@ -429,24 +410,6 @@ export function POIPanel() {
                   className="w-full text-left px-2 py-1.5 text-xs text-yellow-400/80 hover:text-yellow-300 hover:bg-white/10 rounded transition-colors cursor-pointer"
                 >
                   Слънце
-                </button>
-                <button
-                  onClick={() => {
-                    // Sgr A* at galactic center: RA≈17h45m, Dec≈-29°, dist≈8178 pc
-                    const d = Math.log10(8178 + 1) * 800;
-                    const ra = (17.76 / 24) * Math.PI * 2;
-                    const dec = (-29 / 180) * Math.PI;
-                    const pos: [number, number, number] = [
-                      d * Math.cos(dec) * Math.cos(ra),
-                      d * Math.sin(dec),
-                      d * Math.cos(dec) * Math.sin(ra),
-                    ];
-                    useAppStore.getState().swapToStarSystem('sagittarius-a', pos);
-                    setOpen(false);
-                  }}
-                  className="w-full text-left px-2 py-1.5 text-xs text-purple-400/80 hover:text-purple-300 hover:bg-white/10 rounded transition-colors cursor-pointer"
-                >
-                  ★ Стрелец А* (черна дупка)
                 </button>
                 {PLANETS.map((planet) => (
                   <button
