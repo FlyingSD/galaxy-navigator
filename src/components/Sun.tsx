@@ -4,8 +4,19 @@ import * as THREE from 'three';
 import { SUN_DATA } from '../data/planets';
 import { useDisposeAll } from '../hooks/useDispose';
 import { starLUT } from '../lib/starLUT';
+import { getRgbFromTemperature } from '../lib/specrend';
 import vertexShader from '../shaders/sun.vert.glsl';
 import fragmentShader from '../shaders/sun.frag.glsl';
+
+// Sun color from specrend (5778K) with saturation boost — matches StarDetail pipeline
+const _sunRgb = getRgbFromTemperature(5778);
+const _sunLum = _sunRgb[0] * 0.299 + _sunRgb[1] * 0.587 + _sunRgb[2] * 0.114;
+const _sat = 1.8;
+const SUN_COLOR = new THREE.Color(
+  Math.max(0, Math.min(1, _sunLum + (_sunRgb[0] - _sunLum) * _sat)),
+  Math.max(0, Math.min(1, _sunLum + (_sunRgb[1] - _sunLum) * _sat)),
+  Math.max(0, Math.min(1, _sunLum + (_sunRgb[2] - _sunLum) * _sat)),
+);
 
 export function Sun() {
   const meshRef = useRef<THREE.Mesh>(null!);
@@ -16,7 +27,7 @@ export function Sun() {
     () =>
       new THREE.ShaderMaterial({
         uniforms: {
-          starColor: { value: new THREE.Color(1.0, 0.72, 0.075) }, // warm yellow-orange
+          starColor: { value: SUN_COLOR },
           time: { value: 0 },
           lut: { value: starLUT },
         },
