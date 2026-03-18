@@ -5,14 +5,16 @@ import * as THREE from 'three';
 import { useAppStore } from '../stores/useAppStore';
 import { STAR_SYSTEMS, type StarSystemStar, type Exoplanet } from '../data/starSystems';
 import { getAllSystemsCached, loadAllSystems, type UnifiedSystem } from '../data/exoplanetLoader';
-import { bvToRgb } from '../lib/starColors';
+import { getRgbFromTemperature } from '../lib/specrend';
 import { spectralDescription } from '../lib/stellarPhysics';
 import {
   classifyExoplanet,
   genGasUniforms,
   genRockyUniforms,
+  makeStellarContext,
   type GasUniforms,
   type RockyUniforms,
+  type StellarContext,
 } from '../lib/exoplanetClassifier';
 import { generateNoiseTexture3D } from '../lib/noiseTextureGenerator';
 import { worldOffset, cameraQuat, dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
@@ -165,8 +167,22 @@ function computeSystemLayout(starSolarRadii: number, planets: Exoplanet[]): Syst
   return { starSize, glowSize, planetSizes, orbitRadii };
 }
 
-function starColor(bv: number): THREE.Color {
-  const [r, g, b] = bvToRgb(bv);
+function bvToTemp(bv: number): number {
+  return 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62));
+}
+
+/** Star color from temperature (preferred) or B-V fallback.
+ *  Boosted saturation — specrend is physically accurate but visually pale.
+ *  Stars look more colorful than blackbody predicts due to contrast adaptation. */
+function starColor(bv: number, temperature?: number): THREE.Color {
+  const temp = temperature ?? bvToTemp(bv);
+  let [r, g, b] = getRgbFromTemperature(temp);
+  // Boost saturation: pull channels away from the mean
+  const lum = r * 0.299 + g * 0.587 + b * 0.114;
+  const sat = 1.8; // 1.0 = no change, 1.8 = punchy, visible difference between types
+  r = Math.max(0, Math.min(1, lum + (r - lum) * sat));
+  g = Math.max(0, Math.min(1, lum + (g - lum) * sat));
+  b = Math.max(0, Math.min(1, lum + (b - lum) * sat));
   return new THREE.Color(r, g, b);
 }
 
@@ -180,11 +196,11 @@ function createGlowTexture(): THREE.Texture {
 
   const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
   gradient.addColorStop(0, 'rgba(255, 255, 255, 1.0)');
-  gradient.addColorStop(0.05, 'rgba(255, 255, 255, 0.9)');
-  gradient.addColorStop(0.15, 'rgba(255, 250, 240, 0.5)');
-  gradient.addColorStop(0.4, 'rgba(200, 220, 255, 0.15)');
-  gradient.addColorStop(0.7, 'rgba(150, 180, 255, 0.03)');
-  gradient.addColorStop(1, 'rgba(100, 150, 255, 0.0)');
+  gradient.addColorStop(0.05, 'rgba(255, 255, 255, 0.8)');
+  gradient.addColorStop(0.15, 'rgba(255, 255, 255, 0.4)');
+  gradient.addColorStop(0.4, 'rgba(255, 255, 255, 0.1)');
+  gradient.addColorStop(0.7, 'rgba(255, 255, 255, 0.02)');
+  gradient.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
 
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, size, size);
@@ -279,6 +295,20 @@ export function StarDetail({ systemId }: { systemId: string }) {
       hostPlanets: system.planets.filter((p) => p.hostStar === hostStar.name),
       companionPlanets: system.planets.filter((p) => p.hostStar !== hostStar.name),
     };
+  }, [system, hostStar]);
+
+  // Stellar context for high-entropy planet classification
+  const hostStellarCtx = useMemo(() => {
+    const ns = system?.nasaStar;
+    return makeStellarContext(
+      ns?.temperature ?? hostStar?.temperature,
+      ns?.metallicity,
+      ns?.luminosity,
+      ns?.age,
+      ns?.bv,
+      ns?.type,
+      ns?.density,
+    );
   }, [system, hostStar]);
 
   // Pre-compute all visual sizes for the host system (star + planets)
@@ -399,6 +429,7 @@ export function StarDetail({ systemId }: { systemId: string }) {
           stTeff={system.nasaStar?.temperature ?? hostStar.temperature}
           stMet={system.nasaStar?.metallicity ?? 0}
           stLum={system.nasaStar?.luminosity ?? 0}
+          stellarCtx={hostStellarCtx}
         />
       ))}
 
@@ -531,7 +562,7 @@ function HostStarMesh({
   layout: SystemLayout;
 }) {
   const meshRef = useRef<THREE.Mesh>(null!);
-  const color = useMemo(() => starColor(star.bv), [star.bv]);
+  const color = useMemo(() => starColor(star.bv, star.temperature), [star.bv]);
 
   const meshSize = layout.starSize;
   const glowSize = layout.glowSize;
@@ -571,16 +602,15 @@ function HostStarMesh({
       {/* Procedural star mesh */}
       <mesh ref={meshRef} geometry={geometry} material={material} />
 
-      {/* Glow */}
+      {/* Glow — tinted by star color */}
       <sprite scale={[glowSize, glowSize, 1]}>
         <spriteMaterial
           map={glowTexture}
           color={color}
           transparent
-          opacity={0.65}
+          opacity={0.7}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
-          toneMapped={false}
         />
       </sprite>
 
@@ -629,7 +659,7 @@ function CompanionStarMesh({
   layout: SystemLayout;
 }) {
   const meshRef = useRef<THREE.Mesh>(null!);
-  const color = useMemo(() => starColor(star.bv), [star.bv]);
+  const color = useMemo(() => starColor(star.bv, star.temperature), [star.bv]);
   // Use layout-computed size, with fallback for companions with no planets
   const baseSize = isFar
     ? Math.max(0.4, Math.log10(star.radius + 1) * 3 + 0.3)
@@ -878,6 +908,7 @@ function ExoplanetMesh({
   stTeff,
   stMet,
   stLum,
+  stellarCtx,
 }: {
   planet: Exoplanet;
   hostPosition: [number, number, number];
@@ -886,6 +917,7 @@ function ExoplanetMesh({
   stTeff: number;
   stMet: number;
   stLum: number;
+  stellarCtx?: StellarContext;
 }) {
   const groupRef = useRef<THREE.Group>(null!);
   const meshRef = useRef<THREE.Mesh>(null!);
@@ -894,15 +926,15 @@ function ExoplanetMesh({
   const size = visualSize;
   const orbitRadius = visualOrbit;
 
-  // Science-based classification + uniform generation
+  // Science-based classification + uniform generation (with full stellar context)
   const cls = useMemo(() => classifyExoplanet(planet, stLum), [planet, stLum]);
   const gasU = useMemo(
-    () => cls.isGas ? genGasUniforms(planet, cls, stTeff, stMet, stLum) : null,
-    [planet, cls, stTeff, stMet, stLum],
+    () => cls.isGas ? genGasUniforms(planet, cls, stTeff, stMet, stLum, stellarCtx) : null,
+    [planet, cls, stTeff, stMet, stLum, stellarCtx],
   );
   const rockyU = useMemo(
-    () => !cls.isGas ? genRockyUniforms(planet, cls, stTeff, stMet, stLum) : null,
-    [planet, cls, stTeff, stMet, stLum],
+    () => !cls.isGas ? genRockyUniforms(planet, cls, stTeff, stMet, stLum, stellarCtx) : null,
+    [planet, cls, stTeff, stMet, stLum, stellarCtx],
   );
 
   // Amplified orbital inclination for visual effect.
@@ -976,16 +1008,21 @@ function ExoplanetMesh({
       meshRef.current.rotation.y += 0.008;
     }
 
-    // When selected, camera follows — use local position (within WorldGroup)
+    // When selected, camera follows — world position = galaxyPosition + localPosition
     if (_selectedExoplanet === planet.name) {
       const store = useAppStore.getState();
       if (!store.cameraTarget) {
         _selectedExoplanet = null;
         return;
       }
-      // position already includes hostPosition offset (set above)
       _worldPos.copy(groupRef.current.position);
-      // Use orbit-aware radius so camera stays far enough to see orbital context
+      // Add galaxy offset — StarDetail is inside <group position={galaxyPos}>
+      const sc = store.activeScene;
+      if (sc.type === 'star-detail') {
+        _worldPos.x += sc.galaxyPosition[0];
+        _worldPos.y += sc.galaxyPosition[1];
+        _worldPos.z += sc.galaxyPosition[2];
+      }
       const followRadius = Math.max(size * 3, orbitRadius * 0.2);
       store.setCameraTarget(_worldPos, followRadius);
     }
@@ -1001,10 +1038,17 @@ function ExoplanetMesh({
       // Set selection — useFrame will continuously write setCameraTarget
       _selectedExoplanet = planet.name;
 
-      // Initial camera target — orbit-aware radius for comfortable viewing distance
+      // Initial camera target — world position = galaxyPosition + localPosition
       _worldPos.copy(groupRef.current.position);
+      const store = useAppStore.getState();
+      const sc = store.activeScene;
+      if (sc.type === 'star-detail') {
+        _worldPos.x += sc.galaxyPosition[0];
+        _worldPos.y += sc.galaxyPosition[1];
+        _worldPos.z += sc.galaxyPosition[2];
+      }
       const followRadius = Math.max(size * 3, orbitRadius * 0.2);
-      useAppStore.getState().setCameraTarget(_worldPos, followRadius);
+      store.setCameraTarget(_worldPos, followRadius);
     },
     [planet.name, size, orbitRadius],
   );

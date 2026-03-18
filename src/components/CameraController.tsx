@@ -11,6 +11,7 @@ import {
   dragState,
   flightState,
   flightQuat,
+  loadingGate,
 } from '../core/floatingOrigin';
 import { sCurve } from '../core/sCurve';
 import { debugLog } from '../core/debugLog';
@@ -52,7 +53,8 @@ const ROLL_SPEED = 1.5;
 const MOVE_SPEED = 15;
 
 // Alignment phase: camera rotates to face target before moving
-const ALIGN_DURATION = 0.6; // seconds
+const ALIGN_DURATION = 1.5; // seconds
+const PAUSE_MIN = 0.8; // minimum pause before warp (seconds)
 
 export function CameraController() {
   const { camera } = useThree();
@@ -81,6 +83,9 @@ export function CameraController() {
 
   // Pause phase ref (dramatic beat before warp)
   const pauseProgress = useRef(0);
+
+  // Swap tracking ref — prevents double-swap in flying phase
+  const swapDone = useRef(false);
 
   // Planet follow state — orbit camera (spherical coords around target)
   const followInitialized = useRef(false);
@@ -295,6 +300,43 @@ export function CameraController() {
       const raw = Math.log10(distance + 1) * 4.5;
       flightDuration.current = Math.max(4.0, Math.min(18.0, raw));
 
+      // Pre-mount content for shader compilation (visible=false via SolarSystem.tsx gates)
+      if (!flyTarget.isApproach) {
+        swapDone.current = false;
+        const needsCompile = !!(flyTarget.systemId || flyTarget.constellationAbbr);
+        loadingGate.ready = !needsCompile;
+
+        if (flyTarget.systemId) {
+          const store = useAppStore.getState();
+          const gp = flyTarget.galaxyPosition ?? ([0, 0, 0] as [number, number, number]);
+          const alreadyMounted =
+            store.viewingStar === flyTarget.systemId ||
+            store.pendingStarSystem === flyTarget.systemId;
+
+          if (!alreadyMounted) {
+            if (store.activeScene.type === 'galaxy') {
+              store.setViewingStar(flyTarget.systemId, gp);
+            } else if (store.activeScene.type === 'star-detail') {
+              const activeId = store.activeScene.systemId;
+              if (store.viewingStar !== activeId) {
+                store.setViewingStar(flyTarget.systemId, gp);
+              } else {
+                store.setPendingStarSystem(flyTarget.systemId, gp);
+              }
+            }
+            debugLog(`pre-mount → ${flyTarget.systemId}`);
+          }
+        }
+
+        if (flyTarget.constellationAbbr) {
+          const store = useAppStore.getState();
+          if (store.viewingConstellation !== flyTarget.constellationAbbr) {
+            store.setViewingConstellation(flyTarget.constellationAbbr);
+            debugLog(`pre-mount → constellation ${flyTarget.constellationAbbr}`);
+          }
+        }
+      }
+
       // Approach flights skip alignment+pause — straight to flying with deceleration
       const label = flyTarget.label ?? flyTarget.systemId ?? 'target';
       if (flyTarget.isApproach) {
@@ -333,32 +375,43 @@ export function CameraController() {
         flightStartQuat.current.copy(cameraQuat);
         pauseProgress.current = 0;
         cameraState.current = 'pausing';
-        debugLog('pausing (0.6s)');
+        debugLog('pausing');
       }
     }
 
-    // --- Phase 2: Pause — dramatic beat before warp jump (0.6s) ---
+    // --- Phase 2: Pause — dramatic beat, wait for content ready ---
     if (cameraState.current === 'pausing' && flyTarget) {
-      pauseProgress.current += dt / ALIGN_DURATION;
-      if (pauseProgress.current >= 1) {
+      pauseProgress.current += dt;
+      if (pauseProgress.current >= PAUSE_MIN && loadingGate.ready) {
         cameraState.current = 'flying';
         debugLog('flying (warp)');
+      } else if (pauseProgress.current > 3) {
+        // Safety: if stuck >3s, log state and force-continue
+        console.warn('[flight] pause stuck! loadingGate.ready=', loadingGate.ready, 'pause=', pauseProgress.current.toFixed(1));
+        loadingGate.ready = true;
       }
     }
 
-    // --- Phase 2: Flying — move toward target ---
+    // --- Phase 3: Flying — move toward target ---
     if (cameraState.current === 'flying' && flyTarget) {
       flightProgress.current += dt / flightDuration.current;
       const t = Math.min(flightProgress.current, 1);
       const eased = sCurve(t);
+
+      // Dynamic ramp: full intensity in ~2s or 30% of flight (whichever is shorter)
+      const rampFrac = Math.max(0.1, Math.min(0.3, 2.0 / flightDuration.current));
+      // Swap after cruise at full warp (~3s cruise + ramp buildup).
+      // Gives cinematic warp tunnel experience before scene change.
+      const CRUISE_TIME = 3.0;
+      const swapFrac = Math.min(0.5, rampFrac + CRUISE_TIME / flightDuration.current);
 
       // Warp particle intensity curve depends on flight type:
       // Normal (departure): 0→1→0 (ramp up, cruise, ramp down)
       // Approach (arrival):  1→0   (decelerate from warp)
       if (flyTarget.isApproach) {
         flightState.intensity = sCurve(1 - t);
-      } else if (t < 0.3) {
-        flightState.intensity = sCurve(t / 0.3);
+      } else if (t < rampFrac) {
+        flightState.intensity = sCurve(t / rampFrac);
       } else if (t > 0.8) {
         flightState.intensity = sCurve((1 - t) / 0.2);
       } else {
@@ -379,83 +432,48 @@ export function CameraController() {
         cameraQuat.slerpQuaternions(_lookStart, _lookEnd, eased);
       }
 
-      // Scene swap via visibility toggle (no unmount/mount = no flash)
-      // Check activeScene (not viewingStar) — viewingStar is set early for pre-mount
-      if (flyTarget.systemId) {
+      // Scene swap when warp is at full intensity (t≥rampFrac → intensity=1).
+      // Pre-mount + loadingGate already ensured content is compiled during pause.
+      // Waiting for full warp masks the scene jump visually.
+      if (flyTarget.systemId && !swapDone.current && t >= swapFrac) {
         const store = useAppStore.getState();
         const alreadyActive =
           store.activeScene.type === 'star-detail' &&
           store.activeScene.systemId === flyTarget.systemId;
 
         if (!alreadyActive) {
-          // Pre-mount StarDetail invisible for shader pre-compilation
-          if (t >= 0.3) {
-            const alreadyMounted =
-              store.viewingStar === flyTarget.systemId ||
-              store.pendingStarSystem === flyTarget.systemId;
-
-            if (!alreadyMounted) {
-              const gp = flyTarget.galaxyPosition ?? ([0, 0, 0] as [number, number, number]);
-              if (store.activeScene.type === 'galaxy') {
-                // Galaxy → star: mount in primary slot
-                store.setViewingStar(flyTarget.systemId, gp);
-                debugLog(`pre-mount → ${flyTarget.systemId}`);
-              } else if (store.activeScene.type === 'star-detail') {
-                // Star → star: mount in the inactive slot (double-buffer)
-                const activeId = store.activeScene.systemId;
-                if (store.viewingStar !== activeId) {
-                  store.setViewingStar(flyTarget.systemId, gp);
-                  debugLog(`pre-mount (viewing) → ${flyTarget.systemId}`);
-                } else {
-                  store.setPendingStarSystem(flyTarget.systemId, gp);
-                  debugLog(`pre-mount (pending) → ${flyTarget.systemId}`);
-                }
-              }
-            }
-          }
-
-          // Swap to star-detail scene
-          if (t >= 0.5) {
-            lastFlightDirection.copy(flyTarget.position).sub(flightStartPos.current).normalize();
-            const gp = flyTarget.galaxyPosition ?? ([0, 0, 0] as [number, number, number]);
-            debugLog(`swap → star-detail ${flyTarget.systemId}`);
-            store.swapToStarSystem(flyTarget.systemId, gp);
-            cameraState.current = 'idle';
-            // Sync camera NOW — swapToStarSystem changed worldOffset/cameraQuat
-            // Without this, camera renders 1 frame with old orientation + new world position
-            camera.position.set(0, 0, 0);
-            camera.quaternion.copy(cameraQuat);
-            return;
-          }
+          lastFlightDirection.copy(flyTarget.position).sub(flightStartPos.current).normalize();
+          const gp = flyTarget.galaxyPosition ?? ([0, 0, 0] as [number, number, number]);
+          debugLog(`swap → star-detail ${flyTarget.systemId}`);
+          store.swapToStarSystem(flyTarget.systemId, gp);
+          cameraState.current = 'idle';
+          camera.position.set(0, 0, 0);
+          camera.quaternion.copy(cameraQuat);
+          swapDone.current = true;
+          return;
         }
+        swapDone.current = true;
       }
 
-      // Constellation swap — same mechanism as star systems
-      if (flyTarget.constellationAbbr) {
+      // Constellation swap at full warp intensity
+      if (flyTarget.constellationAbbr && !swapDone.current && t >= swapFrac) {
         const store = useAppStore.getState();
         const alreadyActive =
           store.activeScene.type === 'constellation-detail' &&
           store.activeScene.abbr === flyTarget.constellationAbbr;
 
         if (!alreadyActive) {
-          // Pre-mount at t=0.3
-          if (t >= 0.3 && store.viewingConstellation !== flyTarget.constellationAbbr) {
-            store.setViewingConstellation(flyTarget.constellationAbbr);
-            debugLog(`pre-mount → constellation ${flyTarget.constellationAbbr}`);
-          }
-
-          // Swap at t=0.5
-          if (t >= 0.5) {
-            debugLog(`swap → constellation-detail ${flyTarget.constellationAbbr}`);
-            store.swapToConstellation(flyTarget.constellationAbbr);
-            setFlyTarget(null);
-            flightState.intensity = 0;
-            cameraState.current = 'idle';
-            camera.position.set(0, 0, 0);
-            camera.quaternion.copy(cameraQuat);
-            return;
-          }
+          debugLog(`swap → constellation-detail ${flyTarget.constellationAbbr}`);
+          store.swapToConstellation(flyTarget.constellationAbbr);
+          setFlyTarget(null);
+          flightState.intensity = 0;
+          cameraState.current = 'idle';
+          camera.position.set(0, 0, 0);
+          camera.quaternion.copy(cameraQuat);
+          swapDone.current = true;
+          return;
         }
+        swapDone.current = true;
       }
 
       if (t >= 1) {

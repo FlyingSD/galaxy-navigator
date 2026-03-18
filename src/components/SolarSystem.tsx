@@ -23,7 +23,7 @@ import { Satellites } from './Satellites';
 import { Oumuamua } from './Oumuamua';
 import { useAppStore } from '../stores/useAppStore';
 import { textureManager } from '../lib/TextureManager';
-import { worldOffset } from '../core/floatingOrigin';
+import { worldOffset, loadingGate } from '../core/floatingOrigin';
 
 const GL_CONFIG = {
   powerPreference: 'high-performance' as const,
@@ -132,16 +132,23 @@ function SceneContent() {
 
         {/* Star detail slot A — placed at star's GALAXY position.
             WorldGroup shifts by -worldOffset → StarDetail appears at
-            (galaxyPos - worldOffset) ≈ (0,0,0) from camera. */}
+            (galaxyPos - worldOffset) ≈ (0,0,0) from camera.
+            visible=false during pre-mount (shader compilation), true after swap. */}
         {viewingStar && viewingStarGalaxyPos && (
-          <group position={viewingStarGalaxyPos}>
+          <group
+            position={viewingStarGalaxyPos}
+            visible={activeScene.type === 'star-detail' && activeScene.systemId === viewingStar}
+          >
             <StarDetail key={viewingStar} systemId={viewingStar} />
           </group>
         )}
 
         {/* Star detail slot B — for star-to-star hops (double buffer) */}
         {pendingStarSystem && pendingStarGalaxyPos && (
-          <group position={pendingStarGalaxyPos}>
+          <group
+            position={pendingStarGalaxyPos}
+            visible={activeScene.type === 'star-detail' && activeScene.systemId === pendingStarSystem}
+          >
             <StarDetail key={pendingStarSystem} systemId={pendingStarSystem} />
           </group>
         )}
@@ -149,7 +156,7 @@ function SceneContent() {
 
       {/* Constellation detail — separate view with its own backdrop + SunBeacon */}
       {viewingConstellation && (
-        <WorldGroup>
+        <WorldGroup visible={activeScene.type === 'constellation-detail'}>
           <ConstellationDetail abbr={viewingConstellation} />
           <SunBeacon />
         </WorldGroup>
@@ -171,15 +178,19 @@ function SceneCompiler() {
   const camera = useThree((s) => s.camera);
   const viewingStar = useAppStore((s) => s.viewingStar);
   const pendingStarSystem = useAppStore((s) => s.pendingStarSystem);
+  const viewingConstellation = useAppStore((s) => s.viewingConstellation);
 
   useEffect(() => {
-    if (!viewingStar && !pendingStarSystem) return;
+    if (!viewingStar && !pendingStarSystem && !viewingConstellation) return;
+    loadingGate.ready = false;
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        void gl.compileAsync(scene, camera);
+        void gl.compileAsync(scene, camera).then(() => {
+          loadingGate.ready = true;
+        });
       });
     });
-  }, [viewingStar, pendingStarSystem, gl, scene, camera]);
+  }, [viewingStar, pendingStarSystem, viewingConstellation, gl, scene, camera]);
 
   return null;
 }

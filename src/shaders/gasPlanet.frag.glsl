@@ -106,6 +106,13 @@ mat3 rotY(float a) {
   return mat3(c, 0, s, 0, 1, 0, -s, 0, c);
 }
 
+// Filmic tonemap + gamma (from standalone renderer)
+vec3 tone(vec3 c) {
+  float e = 1.5;
+  c *= e / (1.0 + c / e);
+  return pow(c, vec3(1.0 / 2.4));
+}
+
 void main() {
   vec3 normalW = normalize(vNormalW);
   vec3 viewDir = normalize(cameraPosition - vPositionW);
@@ -126,19 +133,19 @@ void main() {
   float cd2 = fS4(vec4(lat - warp, seedI, -seedI, seedI), 3, 2.0, 2.0);
 
   vec3 alb = mix(u_color2, u_color1, smoothstep(0.4, 0.6, cd1));
-  alb = 3.0 * mix(u_color3, alb, smSh(cd2, u_colorSharpness));
+  alb = mix(u_color3, alb, smSh(cd2, u_colorSharpness));
 
-  // === LIGHTING (exact from standalone) ===
-  float NdL = pow(clamp(dot(normalW, sunDir), 0.0, 1.0), 2.0);
-  vec3 color = alb * (0.02 + NdL * u_starColor);
+  // === LIGHTING ===
+  float NdL = pow(clamp(dot(normalW, sunDir), 0.0, 1.0), 1.5);
+  vec3 color = alb * (0.03 + NdL * u_starColor * 1.5);
 
   // Thermal glow (hot Jupiters — stronger on dark side)
   color += u_thermalColor * u_thermalStr * (0.5 + 0.5 * (1.0 - NdL));
 
-  // Specular (exact from standalone)
+  // Subtle specular — tighter highlight, lower intensity so band colors show through
   vec3 rf = normalize(reflect(-sunDir, normalW));
-  float ph = pow(max(0.0, dot(viewDir, rf)), 20.0) * 0.1;
-  color += vec3(ph) * 0.3;
+  float ph = pow(max(0.0, dot(viewDir, rf)), 40.0) * 0.04;
+  color += vec3(ph);
 
   gl_FragColor = vec4(color, 1.0);
 }

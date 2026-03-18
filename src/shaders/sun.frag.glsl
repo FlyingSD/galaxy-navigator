@@ -1,4 +1,5 @@
 // Procedural star surface — plasma + granulation + turbulence
+// Colors derived from starColor uniform (temperature → RGB via specrend)
 precision highp float;
 
 varying vec3 vPosition;
@@ -22,7 +23,6 @@ vec2 toUV(vec3 n) {
   return uv;
 }
 
-// Sample noise at different scales for FBM effect in shader
 float sampleNoise(vec3 p, float scale, float speed) {
   vec3 sp = rotateAround(p, vec3(0.0, 1.0, 0.0), time * speed);
   vec2 uv = toUV(sp) * scale;
@@ -33,36 +33,30 @@ void main() {
   vec3 p = vUnitSamplePoint;
 
   // === Multi-scale turbulent plasma ===
-
-  // Large convection cells (slow rotation)
   float n1 = sampleNoise(p, 1.0, 0.02);
   float n2 = sampleNoise(p, 1.0, -0.015);
   float largeCells = n1 * n2;
 
-  // Medium granulation (medium rotation, different axis tilt)
   vec3 p2 = rotateAround(p, normalize(vec3(1.0, 0.5, 0.0)), 0.3);
   float n3 = sampleNoise(p2, 2.5, 0.04);
   float n4 = sampleNoise(p2, 2.5, -0.03);
   float medGranules = n3 * n4;
 
-  // Fine turbulence (fast, small scale)
   vec3 p3 = rotateAround(p, normalize(vec3(0.2, 1.0, 0.5)), 0.7);
   float n5 = sampleNoise(p3, 5.0, 0.06);
   float fineTurb = n5;
 
-  // === Combine layers ===
   float combined = largeCells * 0.5 + medGranules * 0.35 + fineTurb * 0.15;
-
-  // Boost contrast hard
   combined = smoothstep(0.05, 0.55, combined);
 
-  // === Color mapping ===
-  // Deep dark = dark red/brown (sunspots)
-  // Medium = orange (photosphere)
-  // Bright = yellow-white (faculae)
-  vec3 darkColor  = vec3(0.6, 0.15, 0.02);   // deep red-brown
-  vec3 midColor   = vec3(1.0, 0.6, 0.1);      // hot orange
-  vec3 brightColor = vec3(1.0, 0.95, 0.6);    // yellow-white
+  // === Color mapping — NO white, all from starColor ===
+  // Dark = deep saturated (sunspots, convection lanes)
+  // Mid = photosphere (the star's true color)
+  // Bright = slightly lighter, still in-hue (faculae, granulation peaks)
+
+  vec3 darkColor = starColor * starColor * 0.45;      // squared = more saturated + darker
+  vec3 midColor = starColor * 0.85;                     // slightly below full to leave headroom
+  vec3 brightColor = starColor;                          // full color = the brightest it gets
 
   vec3 col;
   if (combined < 0.4) {
@@ -73,18 +67,16 @@ void main() {
 
   // === Limb darkening ===
   float NdotV = max(0.0, dot(vNormal, vec3(0.0, 0.0, 1.0)));
-  float limb = 0.15 + 0.85 * pow(NdotV, 0.3);
+  float limb = 0.2 + 0.8 * pow(NdotV, 0.35);
   col *= limb;
 
-  // Edge gets redder (chromosphere peek)
-  col.r += (1.0 - NdotV) * 0.25;
-  col.g += (1.0 - NdotV) * 0.05;
+  // Edge gets redder (chromosphere) — proportional to star warmth
+  float warmth = starColor.r - starColor.b; // positive for warm stars, negative for blue
+  float redShift = clamp(warmth, 0.0, 1.0);
+  col.r += (1.0 - NdotV) * 0.15 * redShift;
 
-  // === Hot white core ===
-  col += vec3(0.4, 0.35, 0.15) * pow(NdotV, 6.0);
-
-  // HDR boost — values > 1.0 feed into bloom post-processing
-  col *= 2.0;
+  // HDR boost for bloom — moderate, preserves hue
+  col *= 1.5;
 
   gl_FragColor = vec4(max(col, 0.0), 1.0);
 }

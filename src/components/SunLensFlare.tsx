@@ -2,6 +2,7 @@ import { useRef, useEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { worldOffset, cameraQuat } from '../core/floatingOrigin';
+import { useAppStore } from '../stores/useAppStore';
 
 // Scratch vectors — no allocations in useFrame
 const _viewPos = new THREE.Vector3();
@@ -66,9 +67,9 @@ const fragmentShader = `
 
     // Anamorphic streak
     vec2 streakUV = uv - pos;
-    streakUV.x *= 1.0 / 200.0;
+    streakUV.x *= 1.0 / 80.0;
     streakUV.y *= 0.5;
-    vec3 streak = vec3(1.0 - smoothstep(0.0, 0.009, length(streakUV))) * 0.6;
+    vec3 streak = vec3(1.0 - smoothstep(0.0, 0.007, length(streakUV))) * 0.35;
 
     vec3 col = (flare + streak) * flareColor * 2.0 * visibility;
     float edgeFade = smoothstep(0.0, 0.1, min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y)));
@@ -123,6 +124,13 @@ export function SunLensFlare() {
 
   useFrame(({ camera: cam }) => {
     if (!matRef.current) return;
+
+    // Only show lens flare in the galaxy (solar system) scene
+    const { activeScene } = useAppStore.getState();
+    if (activeScene.type !== 'galaxy') {
+      matRef.current.uniforms.visibility.value = 0;
+      return;
+    }
 
     const sunDist = worldOffset.length();
 

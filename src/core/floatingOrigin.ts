@@ -78,3 +78,8 @@ export const flightQuat = new THREE.Quaternion();
 // Click handlers check `dragState.distance > DRAG_THRESHOLD` to ignore drag-clicks.
 export const dragState = { distance: 0 };
 export const DRAG_THRESHOLD = 4;
+
+/** Loading gate — written by SceneCompiler, read by CameraController in useFrame */
+export const loadingGate = {
+  ready: false,
+};

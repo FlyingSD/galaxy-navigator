@@ -8,7 +8,7 @@ import { worldOffset } from '../core/floatingOrigin';
  * All non-skybox content is wrapped in this group.
  * Position = -worldOffset (world moves opposite to camera's virtual position).
  */
-export function WorldGroup({ children }: { children: React.ReactNode }) {
+export function WorldGroup({ children, visible = true }: { children: React.ReactNode; visible?: boolean }) {
   const groupRef = useRef<THREE.Group>(null);
 
   useFrame(() => {
@@ -17,5 +17,5 @@ export function WorldGroup({ children }: { children: React.ReactNode }) {
     }
   });
 
-  return <group ref={groupRef}>{children}</group>;
+  return <group ref={groupRef} visible={visible}>{children}</group>;
 }

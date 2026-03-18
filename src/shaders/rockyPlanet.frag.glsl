@@ -100,6 +100,13 @@ float rm(float v, float a, float b, float c, float d) {
   return mix(c, d, (v - a) / (b - a));
 }
 
+// Filmic tonemap + gamma (from standalone renderer)
+vec3 tone(vec3 c) {
+  float e = 1.5;
+  c *= e / (1.0 + c / e);
+  return pow(c, vec3(1.0 / 2.4));
+}
+
 void main() {
   vec3 normalW = normalize(vNormalW);
   vec3 viewDir = normalize(cameraPosition - vPositionW);
@@ -126,16 +133,16 @@ void main() {
   cd *= smoothstep(RL, (RL + TL) / 2.0, alt);
   c = mix(c, vec3(1.0), cd);
 
-  // === LIGHTING (exact from standalone rad function) ===
-  float NdL = pow(clamp(dot(normalW, sunDir), 0.0, 1.0), 2.0);
+  // === LIGHTING ===
+  float NdL = pow(clamp(dot(normalW, sunDir), 0.0, 1.0), 1.5);
 
-  // Diffuse + ambient
-  vec3 Lo = c * (0.02 + NdL * u_starColor);
+  // Diffuse + ambient (balanced for generated palettes, not fixed textures)
+  vec3 Lo = c * (0.03 + NdL * u_starColor * 1.5);
 
-  // Specular (water highlight — exact from standalone)
+  // Specular — only on water, tighter and dimmer so surface colors dominate
   float waterMask = smoothstep(SL + T, SL, alt);
   vec3 rf = normalize(reflect(-sunDir, normalW));
-  float ph = pow(max(0.0, dot(viewDir, rf)), 10.0) * 0.2;
+  float ph = pow(max(0.0, dot(viewDir, rf)), 30.0) * 0.08;
   Lo += waterMask * vec3(ph);
 
   // === THERMAL EMISSION (lava worlds) ===

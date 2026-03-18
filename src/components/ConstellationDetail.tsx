@@ -3,7 +3,11 @@ import { Text, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
 import { constelations } from 'three-starmap/src/data/ConstellationLines.js';
 import { stars } from '../core/starPositions';
-import { bvToRgb } from '../lib/starColors';
+import { getRgbFromTemperature } from '../lib/specrend';
+
+function bvToTemp(bv: number): number {
+  return 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62));
+}
 
 // How large the constellation appears on screen
 const FIT_RADIUS = 30;
@@ -135,7 +139,7 @@ function extractConstellationData(abbr: string): ConstellationData | null {
     const u = -dir.dot(right);
     const v = dir.dot(planeUp);
 
-    const [r, g, b] = bvToRgb(data.bv);
+    const [r, g, b] = getRgbFromTemperature(bvToTemp(data.bv));
     const color = new THREE.Color(r / 255, g / 255, b / 255);
     // Boost brightness so stars pop
     color.multiplyScalar(2.5);

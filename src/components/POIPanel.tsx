@@ -172,8 +172,9 @@ export function POIPanel() {
     const store = useAppStore.getState();
     const systemId = HR_TO_SYSTEM[hr];
 
-    // Return to galaxy first if in a detail view
-    if (store.activeScene.type !== 'galaxy') {
+    // Star-to-star: direct hop (CameraController handles pending slot).
+    // Other detail views: return to galaxy first.
+    if (store.activeScene.type === 'constellation-detail' || (store.activeScene.type === 'star-detail' && !systemId)) {
       store.swapToGalaxy();
     }
 
@@ -197,30 +198,24 @@ export function POIPanel() {
     const store = useAppStore.getState();
     const galaxyPos = systemGalaxyPosition(system);
 
-    // Return to galaxy first if in a detail view
-    if (store.activeScene.type !== 'galaxy') {
+    // Star-to-star: direct hop (CameraController handles pending slot).
+    // Constellation-detail: return to galaxy first (different camera setup).
+    if (store.activeScene.type === 'constellation-detail') {
       store.swapToGalaxy();
     }
 
-    if (galaxyPos) {
-      _pos.set(galaxyPos[0], galaxyPos[1], galaxyPos[2]);
-      const starPos = _pos.clone();
-      const offset = starPos.clone().normalize().multiplyScalar(-40);
+    const gp: [number, number, number] = galaxyPos ?? [0, 50, 0];
+    _pos.set(gp[0], gp[1], gp[2]);
+    const starPos = _pos.clone();
+    const offset = starPos.clone().normalize().multiplyScalar(-40);
 
-      flyToTarget({
-        position: starPos.clone().add(offset),
-        lookAt: starPos,
-        label: system.nameBg ?? system.name,
-        systemId: system.id,
-        galaxyPosition: galaxyPos,
-      });
-    } else {
-      // No position available — warp effect + direct swap
-      store.setSceneFading(true);
-      setTimeout(() => {
-        useAppStore.getState().swapToStarSystem(system.id, [0, 0, 0]);
-      }, 500);
-    }
+    flyToTarget({
+      position: starPos.clone().add(offset),
+      lookAt: starPos,
+      label: system.nameBg ?? system.name,
+      systemId: system.id,
+      galaxyPosition: gp,
+    });
 
     setOpen(false);
     setSearch('');

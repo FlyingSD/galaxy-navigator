@@ -42,10 +42,13 @@ export function bvToRgb(bv: number): [number, number, number] {
   const g = -0.9689 * X + 1.8758 * Y + 0.0415 * Z;
   const b = 0.0557 * X - 0.204 * Y + 1.057 * Z;
 
-  // Linear RGB to sRGB
-  const R = r <= 0.0031308 ? 12.92 * r : 1.055 * Math.pow(r, 1 / 0.5) - 0.055;
-  const G = g <= 0.0031308 ? 12.92 * g : 1.055 * Math.pow(g, 1 / 0.5) - 0.055;
-  const B = b <= 0.0031308 ? 12.92 * b : 1.055 * Math.pow(b, 1 / 0.5) - 0.055;
+  // Linear RGB to sRGB (correct gamma: 1/2.4, not 1/0.5)
+  const toSrgb = (v: number) => v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
+  const R = toSrgb(Math.max(0, r));
+  const G = toSrgb(Math.max(0, g));
+  const B = toSrgb(Math.max(0, b));
 
-  return [Math.round(R * 255) / 255, Math.round(G * 255) / 255, Math.round(B * 255) / 255];
+  // Normalize so max channel = 1.0 (preserve hue, prevent clipping)
+  const mx = Math.max(R, G, B, 0.001);
+  return [R / mx, G / mx, B / mx];
 }

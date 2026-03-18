@@ -1,9 +1,11 @@
-import { useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useRef, useCallback } from 'react';
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useGLTF, Clone, Billboard, Text } from '@react-three/drei';
 import * as THREE from 'three';
 
 import { auToVisual } from '../data/planets';
+import { useAppStore } from '../stores/useAppStore';
+import { dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
 
 // ── Fictional elliptical orbit (real orientation, fictional eccentricity) ──
 // Real JPL angles — keeps the distinctive steep retrograde plane
@@ -39,6 +41,10 @@ const Qz = cosW * sinI;
 
 // ── Module-level scratch vectors (zero alloc in useFrame) ──
 const _pos = new THREE.Vector3();
+const _clickPos = new THREE.Vector3();
+
+// Camera follow radius — visual model is ~0.6 units long
+const OUMUAMUA_CAM_RADIUS = 0.3;
 
 // ── Standard Kepler solver (elliptical): M = E - e·sin(E) ──
 function solveKepler(M: number, e: number): number {
@@ -82,6 +88,16 @@ export function Oumuamua() {
   const { scene } = useGLTF('/models/oumuamua.glb');
 
 
+  const handleClick = useCallback((e: ThreeEvent<MouseEvent>) => {
+    if (dragState.distance > DRAG_THRESHOLD) return;
+    e.stopPropagation();
+    if (!groupRef.current) return;
+    const store = useAppStore.getState();
+    store.selectPlanet(null);
+    _clickPos.copy(groupRef.current.position);
+    store.setCameraTarget(_clickPos, OUMUAMUA_CAM_RADIUS);
+  }, []);
+
   useFrame((_, delta) => {
     if (!groupRef.current) return;
 
@@ -94,6 +110,16 @@ export function Oumuamua() {
     // Slow chaotic tumble (ʻOumuamua was observed tumbling)
     groupRef.current.rotation.x += delta * 0.3;
     groupRef.current.rotation.z += delta * 0.15;
+
+    // Keep updating camera target if following
+    const target = useAppStore.getState().cameraTarget;
+    if (target) {
+      const dx = target.position.x - groupRef.current.position.x;
+      const dz = target.position.z - groupRef.current.position.z;
+      if (Math.sqrt(dx * dx + dz * dz) < 2) {
+        target.position.copy(groupRef.current.position);
+      }
+    }
   });
 
   return (
@@ -103,6 +129,16 @@ export function Oumuamua() {
         <group scale={MODEL_SCALE}>
           <Clone object={scene} />
         </group>
+        {/* Invisible hit area for easy clicking */}
+        <mesh
+          onClick={handleClick}
+          onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
+          onPointerOut={() => { document.body.style.cursor = 'default'; }}
+          visible={false}
+        >
+          <sphereGeometry args={[0.8, 8, 6]} />
+          <meshBasicMaterial />
+        </mesh>
         <Billboard follow lockX={false} lockY={false} lockZ={false}>
           <Text
             fontSize={0.6}

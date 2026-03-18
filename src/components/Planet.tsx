@@ -89,6 +89,53 @@ const PLANET_COLORS: Record<string, number> = {
 
 const MOON_COLOR = 0xaaaaaa;
 
+// Module-level scratch for moon world position
+const _moonWorldPos = new THREE.Vector3();
+
+/** Clickable moon — click to follow, same pattern as satellites */
+function ClickableMoon({ moon }: { moon: MoonData }) {
+  const hitRef = useRef<THREE.Mesh>(null!);
+
+  const handleClick = useCallback(
+    (e: ThreeEvent<MouseEvent>) => {
+      if (dragState.distance > DRAG_THRESHOLD) return;
+      e.stopPropagation();
+      if (!hitRef.current) return;
+      const store = useAppStore.getState();
+      store.selectPlanet(null);
+      // getWorldPosition traverses parent chain → includes planet orbit position
+      hitRef.current.getWorldPosition(_moonWorldPos);
+      store.setCameraTarget(_moonWorldPos, moon.visualRadius);
+    },
+    [moon.visualRadius],
+  );
+
+  // Keep updating camera target as moon orbits
+  useFrame(() => {
+    if (!hitRef.current) return;
+    const target = useAppStore.getState().cameraTarget;
+    if (!target) return;
+    hitRef.current.getWorldPosition(_moonWorldPos);
+    // Check if this moon is being followed (target near moon position)
+    if (_moonWorldPos.distanceTo(target.position) < moon.visualOrbitRadius * 0.5 + 1) {
+      target.position.copy(_moonWorldPos);
+    }
+  });
+
+  return (
+    <mesh
+      ref={hitRef}
+      onClick={handleClick}
+      onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
+      onPointerOut={() => { document.body.style.cursor = 'default'; }}
+      visible={false}
+    >
+      <sphereGeometry args={[Math.max(moon.visualRadius * 3, 0.3), 8, 6]} />
+      <meshBasicMaterial />
+    </mesh>
+  );
+}
+
 /** Individual Moon component — each loads its own texture via hook */
 function MoonMesh({ moon }: { moon: MoonData }) {
   const texPath = moon.texture ?? '';
@@ -491,6 +538,7 @@ export function Planet({ data }: PlanetProps) {
           }}
         >
           <MoonMesh moon={moon} />
+          <ClickableMoon moon={moon} />
         </group>
       ))}
     </group>

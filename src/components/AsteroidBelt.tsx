@@ -3,7 +3,11 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGLTF } from '@react-three/drei';
 import { ASTEROID_BELT, KUIPER_BELT, auToVisual } from '../data/planets';
-import { dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
+import { useAppStore } from '../stores/useAppStore';
+import { worldOffset, dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
+
+// Scratch vector for belt click position
+const _beltPos = new THREE.Vector3();
 
 // Seeded random — deterministic positions
 function seededRandom(seed: number) {
@@ -153,7 +157,7 @@ function InstancedRocks({
 function BeltHitzone({
   innerAU,
   outerAU,
-  nameBg,
+  nameBg: _nameBg,
 }: {
   innerAU: number;
   outerAU: number;
@@ -224,10 +228,16 @@ function BeltHitzone({
     (e: ThreeEvent<MouseEvent>) => {
       if (dragState.distance > DRAG_THRESHOLD) return;
       e.stopPropagation();
-      // TODO: show info panel for belt
-      void nameBg;
+      const store = useAppStore.getState();
+      store.selectPlanet(null);
+      // e.point is in Three.js world space (after WorldGroup -worldOffset transform)
+      // Transform back to solar system coordinates by adding worldOffset
+      _beltPos.copy(e.point).add(worldOffset);
+      // Radius: small enough to see asteroids up close, proportional to belt width
+      const beltWidth = outerR - innerR;
+      store.setCameraTarget(_beltPos, Math.max(beltWidth * 0.08, 2));
     },
-    [nameBg],
+    [innerR, outerR],
   );
 
   useEffect(() => {

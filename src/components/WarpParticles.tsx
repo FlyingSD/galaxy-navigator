@@ -6,7 +6,14 @@ import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeome
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { flightState, flightQuat } from '../core/floatingOrigin';
 import { stars, STAR_COUNT } from '../core/starPositions';
-import { bvToRgb } from '../lib/starColors';
+import { getRgbFromTemperature } from '../lib/specrend';
+
+function bvToTemp(bv: number): number {
+  return 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62));
+}
+function bvToColor(bv: number): [number, number, number] {
+  return getRgbFromTemperature(bvToTemp(bv));
+}
 
 // Fewer lines → visible gaps, you can see through the tunnel
 const HYG_COUNT = Math.min(STAR_COUNT, 1500);
@@ -45,7 +52,7 @@ for (let i = 0; i < HYG_COUNT; i++) {
   _speeds[i] = 0.3 + Math.random() * 1.7;
   _isHyg[i] = 1;
 
-  const [r, g, b] = bvToRgb(star.bv);
+  const [r, g, b] = bvToColor(star.bv);
   _starColors[i * 3] = r;
   _starColors[i * 3 + 1] = g;
   _starColors[i * 3 + 2] = b;
@@ -69,7 +76,7 @@ for (let i = HYG_COUNT; i < TOTAL; i++) {
   else if (rnd < 0.6) bv = 0.7 + Math.random() * 0.4;
   else bv = 1.1 + Math.random() * 0.5;
 
-  const [r, g, b] = bvToRgb(bv);
+  const [r, g, b] = bvToColor(bv);
   _starColors[i * 3] = r;
   _starColors[i * 3 + 1] = g;
   _starColors[i * 3 + 2] = b;
