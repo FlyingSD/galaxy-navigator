@@ -5,6 +5,8 @@ import { constelations } from 'three-starmap/src/data/ConstellationLines.js';
 import { stars } from '../core/starPositions';
 import { VISIBLE_CONSTELLATIONS, CONSTELLATION_SKY_RADIUS } from '../data/constellationNames';
 import { worldOffset } from '../core/floatingOrigin';
+import vertexShader from '../shaders/constellationLine.vert.glsl';
+import fragmentShader from '../shaders/constellationLine.frag.glsl';
 
 // Build lookup: HR → real 3D position (proportional scale, direction preserved)
 const hrToStar = new Map<number, { x: number; y: number; z: number }>();
@@ -27,34 +29,56 @@ for (const [abbr, constellation] of Object.entries(constelations)) {
   }
 }
 
+// Pre-build star positions array (uploaded once to GPU, never changes)
+const starPositions = new Float32Array(segments.length * 6);
+for (let i = 0; i < segments.length; i++) {
+  const [hrA, hrB] = segments[i];
+  const a = hrToStar.get(hrA)!;
+  const b = hrToStar.get(hrB)!;
+  starPositions[i * 6] = a.x;
+  starPositions[i * 6 + 1] = a.y;
+  starPositions[i * 6 + 2] = a.z;
+  starPositions[i * 6 + 3] = b.x;
+  starPositions[i * 6 + 4] = b.y;
+  starPositions[i * 6 + 5] = b.z;
+}
+
 /**
- * Constellation lines — camera-projected onto a fixed-radius sky sphere.
+ * Constellation lines — GPU-projected onto a fixed-radius sky sphere.
  *
  * Rendered OUTSIDE WorldGroup → centered on camera (always at origin).
- * Each frame: direction from camera (worldOffset) to each real 3D star,
- * normalized to CONSTELLATION_SKY_RADIUS. Lines always overlay on stars,
- * no depth stretching, clean shape at normal flight distances.
+ * Vertex shader: direction from camera (u_worldOffset) to each real 3D star,
+ * normalized to u_skyRadius. Zero JS work per frame.
  */
-const linePositions = new Float32Array(segments.length * 6);
-let _prevOx = NaN,
-  _prevOy = NaN,
-  _prevOz = NaN;
+const _uniforms = {
+  u_worldOffset: { value: new THREE.Vector3() },
+  u_skyRadius: { value: CONSTELLATION_SKY_RADIUS },
+  u_color: { value: new THREE.Color(0x5588cc) },
+  u_opacity: { value: 0.45 },
+};
 
 export function ConstellationLines() {
   const linesRef = useRef<THREE.LineSegments>(null);
 
   const geometry = useMemo(() => {
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(linePositions, 3));
+    // 'position' is required by Three.js but the vertex shader ignores it —
+    // actual positions come from 'starPosition' attribute
+    geo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array(segments.length * 6), 3),
+    );
+    geo.setAttribute('starPosition', new THREE.BufferAttribute(starPositions, 3));
     return geo;
   }, []);
 
   const material = useMemo(
     () =>
-      new THREE.LineBasicMaterial({
-        color: 0x5588cc,
+      new THREE.ShaderMaterial({
+        uniforms: _uniforms,
+        vertexShader,
+        fragmentShader,
         transparent: true,
-        opacity: 0.45,
         depthTest: true,
         depthWrite: false,
       }),
@@ -68,49 +92,9 @@ export function ConstellationLines() {
     };
   }, [geometry, material]);
 
+  // Only job: copy worldOffset into the uniform (3 floats, no loop)
   useFrame(() => {
-    if (!linesRef.current) return;
-    const ox = worldOffset.x,
-      oy = worldOffset.y,
-      oz = worldOffset.z;
-
-    // Skip if camera hasn't moved (saves ~2-4ms/frame)
-    const dx0 = ox - _prevOx,
-      dy0 = oy - _prevOy,
-      dz0 = oz - _prevOz;
-    if (dx0 * dx0 + dy0 * dy0 + dz0 * dz0 < 0.0001) return;
-    _prevOx = ox;
-    _prevOy = oy;
-    _prevOz = oz;
-
-    for (let i = 0; i < segments.length; i++) {
-      const [hrA, hrB] = segments[i];
-      const a = hrToStar.get(hrA)!;
-      const b = hrToStar.get(hrB)!;
-
-      // Direction from camera to star A → project onto sky sphere
-      let dx = a.x - ox,
-        dy = a.y - oy,
-        dz = a.z - oz;
-      let len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      let s = len > 0.001 ? CONSTELLATION_SKY_RADIUS / len : 0;
-      linePositions[i * 6] = dx * s;
-      linePositions[i * 6 + 1] = dy * s;
-      linePositions[i * 6 + 2] = dz * s;
-
-      // Direction from camera to star B → project onto sky sphere
-      dx = b.x - ox;
-      dy = b.y - oy;
-      dz = b.z - oz;
-      len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      s = len > 0.001 ? CONSTELLATION_SKY_RADIUS / len : 0;
-      linePositions[i * 6 + 3] = dx * s;
-      linePositions[i * 6 + 4] = dy * s;
-      linePositions[i * 6 + 5] = dz * s;
-    }
-
-    const posAttr = linesRef.current.geometry.attributes.position as THREE.BufferAttribute;
-    posAttr.needsUpdate = true;
+    _uniforms.u_worldOffset.value.copy(worldOffset);
   });
 
   return (
