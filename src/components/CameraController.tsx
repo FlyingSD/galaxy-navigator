@@ -32,6 +32,9 @@ const _tmpMat = new THREE.Matrix4();
 const _sceneOrigin = new THREE.Vector3();
 const _orbitTarget = new THREE.Vector3();
 const _blendQuat = new THREE.Quaternion();
+const _v3Zero = new THREE.Vector3();
+const _v3Up = new THREE.Vector3(0, 1, 0);
+const _tmpQuat = new THREE.Quaternion();
 
 /** Distance from camera to the current scene's center (not world origin).
  *  Galaxy → origin (0,0,0). Star-detail → star's galaxyPosition. */
@@ -90,9 +93,9 @@ export function CameraController() {
   // Planet follow state — orbit camera (spherical coords around target)
   const followInitialized = useRef(false);
   const followDistance = useRef(10);
-  const followTheta = useRef(0.8);  // horizontal angle (radians)
-  const followPhi = useRef(0.4);    // vertical angle (radians, 0=top, PI=bottom)
-  const followBlend = useRef(0);    // 0→1 smooth transition into orbit
+  const followTheta = useRef(0.8); // horizontal angle (radians)
+  const followPhi = useRef(0.4); // vertical angle (radians, 0=top, PI=bottom)
+  const followBlend = useRef(0); // 0→1 smooth transition into orbit
   const followStartPos = useRef(new THREE.Vector3());
   const followStartQuat = useRef(new THREE.Quaternion());
 
@@ -109,6 +112,7 @@ export function CameraController() {
 
     // --- Mouse drag: rotate camera (left OR right button) ---
     const onPointerDown = (e: PointerEvent) => {
+      if (useAppStore.getState().activeScene.type === 'spacecraft-detail') return;
       if (e.button === 0 || e.button === 2) {
         isPointerDown.current = true;
         lastPointerX.current = e.clientX;
@@ -134,12 +138,15 @@ export function CameraController() {
       if (followInitialized.current) {
         // Orbit camera: drag changes spherical angles around target
         followTheta.current -= dx * ROTATE_SPEED;
-        followPhi.current = Math.max(0.1, Math.min(Math.PI - 0.1, followPhi.current - dy * ROTATE_SPEED));
+        followPhi.current = Math.max(
+          0.1,
+          Math.min(Math.PI - 0.1, followPhi.current - dy * ROTATE_SPEED),
+        );
       } else {
         // Free camera: rotate quaternion — yaw around world Y, pitch around local X
         _euler.set(-dy * ROTATE_SPEED, -dx * ROTATE_SPEED, 0, 'YXZ');
-        const dq = new THREE.Quaternion().setFromEuler(_euler);
-        cameraQuat.multiply(dq);
+        _tmpQuat.setFromEuler(_euler);
+        cameraQuat.multiply(_tmpQuat);
         cameraQuat.normalize();
       }
     };
@@ -150,6 +157,7 @@ export function CameraController() {
 
     // --- Scroll: fly forward/backward (or zoom when following planet) ---
     const onWheel = (e: WheelEvent) => {
+      if (useAppStore.getState().activeScene.type === 'spacecraft-detail') return;
       e.preventDefault();
 
       // Planet follow mode: scroll = zoom in/out around planet
@@ -159,7 +167,10 @@ export function CameraController() {
         const r = store.cameraTarget.radius;
         const minDist = Math.max(r * 2.5, 0.05); // close-up for spacecraft, safe for planets
         const maxDist = store.cameraTarget.radius * 20 + 50;
-        followDistance.current = Math.max(minDist, Math.min(maxDist, followDistance.current * (1 + zoomDelta)));
+        followDistance.current = Math.max(
+          minDist,
+          Math.min(maxDist, followDistance.current * (1 + zoomDelta)),
+        );
         return;
       }
 
@@ -230,6 +241,9 @@ export function CameraController() {
         } else if (store.activeScene.type === 'star-detail') {
           store.swapToGalaxy();
           handled = true;
+        } else if (store.activeScene.type === 'spacecraft-detail') {
+          store.swapToGalaxy();
+          handled = true;
         }
 
         if (handled) {
@@ -247,7 +261,7 @@ export function CameraController() {
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     canvas.addEventListener('wheel', onWheel, { passive: false });
-    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true); // capture phase — runs before StarInteraction
     window.addEventListener('keyup', onKeyUp);
 
     return () => {
@@ -256,12 +270,15 @@ export function CameraController() {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('wheel', onWheel);
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('keyup', onKeyUp);
     };
   }, []);
 
   useFrame((_state, dt) => {
+    // Spacecraft detail view has its own OrbitControls — skip all camera logic
+    if (useAppStore.getState().activeScene.type === 'spacecraft-detail') return;
+
     const { flyTarget, setFlyTarget, cameraTarget } = useAppStore.getState();
 
     // --- Init: prepare flight data when a new flyTarget arrives ---
@@ -292,7 +309,9 @@ export function CameraController() {
       } else {
         _lookDir.copy(flyTarget.position).negate().normalize();
       }
-      _tmpMat.lookAt(new THREE.Vector3(), _lookDir, new THREE.Vector3(0, 1, 0));
+      _v3Zero.set(0, 0, 0);
+      _v3Up.set(0, 1, 0);
+      _tmpMat.lookAt(_v3Zero, _lookDir, _v3Up);
       flightEndQuat.current.setFromRotationMatrix(_tmpMat);
 
       const distance = flightStartPos.current.distanceTo(flightEndPos.current);
@@ -301,8 +320,8 @@ export function CameraController() {
       flightDuration.current = Math.max(4.0, Math.min(18.0, raw));
 
       // Pre-mount content for shader compilation (visible=false via SolarSystem.tsx gates)
+      swapDone.current = false;
       if (!flyTarget.isApproach) {
-        swapDone.current = false;
         const needsCompile = !!(flyTarget.systemId || flyTarget.constellationAbbr);
         loadingGate.ready = !needsCompile;
 
@@ -347,7 +366,9 @@ export function CameraController() {
       } else {
         // Normal flight: first align camera toward target
         _lookDir.copy(flyTarget.position).sub(worldOffset).normalize();
-        _tmpMat.lookAt(new THREE.Vector3(), _lookDir, new THREE.Vector3(0, 1, 0));
+        _v3Zero.set(0, 0, 0);
+        _v3Up.set(0, 1, 0);
+        _tmpMat.lookAt(_v3Zero, _lookDir, _v3Up);
         alignStartQuat.current.copy(cameraQuat);
         alignEndQuat.current.setFromRotationMatrix(_tmpMat);
         flightQuat.setFromRotationMatrix(_tmpMat); // tunnel aligned to flight direction
@@ -387,7 +408,12 @@ export function CameraController() {
         debugLog('flying (warp)');
       } else if (pauseProgress.current > 3) {
         // Safety: if stuck >3s, log state and force-continue
-        console.warn('[flight] pause stuck! loadingGate.ready=', loadingGate.ready, 'pause=', pauseProgress.current.toFixed(1));
+        console.warn(
+          '[flight] pause stuck! loadingGate.ready=',
+          loadingGate.ready,
+          'pause=',
+          pauseProgress.current.toFixed(1),
+        );
         loadingGate.ready = true;
       }
     }
@@ -408,7 +434,10 @@ export function CameraController() {
       // Warp particle intensity curve depends on flight type:
       // Normal (departure): 0→1→0 (ramp up, cruise, ramp down)
       // Approach (arrival):  1→0   (decelerate from warp)
-      if (flyTarget.isApproach) {
+      // Spacecraft:          0     (no warp, just fly smoothly)
+      if (flyTarget.spacecraftId) {
+        flightState.intensity = 0;
+      } else if (flyTarget.isApproach) {
         flightState.intensity = sCurve(1 - t);
       } else if (t < rampFrac) {
         flightState.intensity = sCurve(t / rampFrac);
@@ -476,6 +505,23 @@ export function CameraController() {
         swapDone.current = true;
       }
 
+      // Spacecraft swap — at arrival (no warp, swap near end of flight)
+      if (flyTarget.spacecraftId && !swapDone.current && t >= 0.95) {
+        const store = useAppStore.getState();
+        const alreadyActive =
+          store.activeScene.type === 'spacecraft-detail' &&
+          store.activeScene.spacecraftId === flyTarget.spacecraftId;
+
+        if (!alreadyActive) {
+          store.swapToSpacecraft(flyTarget.spacecraftId);
+        }
+        setFlyTarget(null);
+        cameraState.current = 'idle';
+        flightState.intensity = 0;
+        swapDone.current = true;
+        return;
+      }
+
       if (t >= 1) {
         debugLog('arrived (idle)');
         setFlyTarget(null);
@@ -512,9 +558,11 @@ export function CameraController() {
         tp.z + followDistance.current * sinPhi * Math.cos(followTheta.current),
       );
 
-      // Target quaternion: look at the planet
+      // Target quaternion: look at the planet (no allocations)
       _lookDir.copy(tp).sub(_orbitTarget).normalize();
-      _tmpMat.lookAt(new THREE.Vector3(), _lookDir, new THREE.Vector3(0, 1, 0));
+      _v3Zero.set(0, 0, 0);
+      _v3Up.set(0, 1, 0);
+      _tmpMat.lookAt(_v3Zero, _lookDir, _v3Up);
       _blendQuat.setFromRotationMatrix(_tmpMat);
 
       // Blend phase: smooth transition from start → orbit
@@ -539,15 +587,16 @@ export function CameraController() {
     // --- WASD + Space/Shift movement (disabled during planet follow) ---
     const keys = keysDown.current;
     const isFollowing = cameraTarget && followInitialized.current;
-    if (!isFollowing && (
-      keys.has('KeyW') ||
-      keys.has('KeyS') ||
-      keys.has('KeyA') ||
-      keys.has('KeyD') ||
-      keys.has('Space') ||
-      keys.has('ShiftLeft') ||
-      keys.has('ShiftRight')
-    )) {
+    if (
+      !isFollowing &&
+      (keys.has('KeyW') ||
+        keys.has('KeyS') ||
+        keys.has('KeyA') ||
+        keys.has('KeyD') ||
+        keys.has('Space') ||
+        keys.has('ShiftLeft') ||
+        keys.has('ShiftRight'))
+    ) {
       // Adaptive speed: local distance from scene center (same formula as scroll)
       const speedScale = Math.max(1, Math.min(localDistance() * 0.002, 50));
       const speed = MOVE_SPEED * speedScale * dt;
@@ -584,8 +633,8 @@ export function CameraController() {
     if (keys.has('KeyQ') || keys.has('KeyE')) {
       const rollDir = keys.has('KeyQ') ? 1 : -1;
       _forward.set(0, 0, -1).applyQuaternion(cameraQuat);
-      const rollQuat = new THREE.Quaternion().setFromAxisAngle(_forward, rollDir * ROLL_SPEED * dt);
-      cameraQuat.premultiply(rollQuat);
+      _tmpQuat.setFromAxisAngle(_forward, rollDir * ROLL_SPEED * dt);
+      cameraQuat.premultiply(_tmpQuat);
       cameraQuat.normalize();
     }
 
