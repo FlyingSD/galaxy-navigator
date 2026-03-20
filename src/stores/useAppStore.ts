@@ -192,8 +192,9 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     const [gx, gy, gz] = galaxyPosition;
 
-    // Place camera FAR from the star system along arrival direction.
-    // worldOffset = galaxyPosition + arrivalDirection * farDist
+    // Place camera FAR from the star system along APPROACH direction.
+    // Camera appears on the side you're coming from, facing the star.
+    // worldOffset = galaxyPosition - arrivalDirection * farDist
     const dir = lastFlightDirection.clone();
     const hasMeaningfulDir = dir.lengthSq() > 0.01;
 
@@ -202,9 +203,9 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     if (hasMeaningfulDir) {
       worldOffset.set(
-        gx + dir.x * farDist,
-        gy + dir.y * farDist + farDist * 0.15,
-        gz + dir.z * farDist,
+        gx - dir.x * farDist,
+        gy - dir.y * farDist + farDist * 0.15,
+        gz - dir.z * farDist,
       );
     } else {
       worldOffset.set(gx, gy + farDist * 0.2, gz + farDist);
@@ -227,9 +228,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     const nearPos = new THREE.Vector3();
     if (hasMeaningfulDir) {
       nearPos.set(
-        gx + dir.x * nearDist,
-        gy + dir.y * nearDist + nearDist * 0.25,
-        gz + dir.z * nearDist,
+        gx - dir.x * nearDist,
+        gy - dir.y * nearDist + nearDist * 0.25,
+        gz - dir.z * nearDist,
       );
     } else {
       nearPos.set(gx, gy + nearDist * 0.3, gz + nearDist);
@@ -262,6 +263,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       activeScene: { type: 'star-detail', systemId, galaxyPosition },
       flyTarget: {
         position: nearPos,
+        lookAt: new THREE.Vector3(gx, gy, gz),
         label: '',
         isApproach: true,
       },
