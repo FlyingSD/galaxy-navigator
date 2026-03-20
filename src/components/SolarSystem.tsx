@@ -1,4 +1,4 @@
-import { useRef, Suspense, useEffect } from 'react';
+import { useRef, Suspense, useEffect, lazy } from 'react';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import type * as THREE from 'three';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
@@ -9,8 +9,6 @@ import { OrbitRing } from './OrbitRing';
 import { CameraController } from './CameraController';
 import { WorldGroup } from './WorldGroup';
 import { SpaceBackdrop } from './SpaceBackdrop';
-import { ConstellationDetail } from './ConstellationDetail';
-import { StarDetail } from './StarDetail';
 import { OctreeVisualization } from './OctreeVisualization';
 import { ConstellationLines } from './ConstellationLines';
 import { WarpParticles } from './WarpParticles';
@@ -20,7 +18,15 @@ import { PLANETS } from '../data/planets';
 import { AsteroidBelt } from './AsteroidBelt';
 import { Oumuamua } from './Oumuamua';
 import { SpacecraftSprites } from './SpacecraftSprites';
-import { SpacecraftDetail } from './SpacecraftDetail';
+
+// Lazy-loaded detail views — only downloaded when user navigates to them
+const StarDetail = lazy(() => import('./StarDetail').then((m) => ({ default: m.StarDetail })));
+const ConstellationDetail = lazy(() =>
+  import('./ConstellationDetail').then((m) => ({ default: m.ConstellationDetail })),
+);
+const SpacecraftDetail = lazy(() =>
+  import('./SpacecraftDetail').then((m) => ({ default: m.SpacecraftDetail })),
+);
 import { useAppStore } from '../stores/useAppStore';
 import { textureManager } from '../lib/TextureManager';
 import { worldOffset, loadingGate } from '../core/floatingOrigin';
@@ -94,7 +100,11 @@ function SpacecraftViewGate() {
   const viewingSpacecraft = useAppStore((s) => s.viewingSpacecraft);
   const sceneType = useAppStore((s) => s.activeScene.type);
   if (!viewingSpacecraft || sceneType !== 'spacecraft-detail') return null;
-  return <SpacecraftDetail spacecraftId={viewingSpacecraft} />;
+  return (
+    <Suspense fallback={null}>
+      <SpacecraftDetail spacecraftId={viewingSpacecraft} />
+    </Suspense>
+  );
 }
 
 /** Constellation detail view — isolated selectors */
@@ -104,7 +114,9 @@ function ConstellationViewGate() {
   if (!viewingConstellation) return null;
   return (
     <WorldGroup visible={sceneType === 'constellation-detail'}>
-      <ConstellationDetail abbr={viewingConstellation} />
+      <Suspense fallback={null}>
+        <ConstellationDetail abbr={viewingConstellation} />
+      </Suspense>
       <SunBeacon />
     </WorldGroup>
   );
@@ -166,7 +178,9 @@ function SceneContent() {
             position={viewingStarGalaxyPos}
             visible={activeScene.type === 'star-detail' && activeScene.systemId === viewingStar}
           >
-            <StarDetail key={viewingStar} systemId={viewingStar} />
+            <Suspense fallback={null}>
+              <StarDetail key={viewingStar} systemId={viewingStar} />
+            </Suspense>
           </group>
         )}
 
@@ -178,7 +192,9 @@ function SceneContent() {
               activeScene.type === 'star-detail' && activeScene.systemId === pendingStarSystem
             }
           >
-            <StarDetail key={pendingStarSystem} systemId={pendingStarSystem} />
+            <Suspense fallback={null}>
+              <StarDetail key={pendingStarSystem} systemId={pendingStarSystem} />
+            </Suspense>
           </group>
         )}
       </WorldGroup>
