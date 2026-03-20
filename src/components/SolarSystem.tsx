@@ -89,6 +89,40 @@ function GalaxyContent() {
   );
 }
 
+/** Spacecraft detail view — isolated selectors */
+function SpacecraftViewGate() {
+  const viewingSpacecraft = useAppStore((s) => s.viewingSpacecraft);
+  const sceneType = useAppStore((s) => s.activeScene.type);
+  if (!viewingSpacecraft || sceneType !== 'spacecraft-detail') return null;
+  return <SpacecraftDetail spacecraftId={viewingSpacecraft} />;
+}
+
+/** Constellation detail view — isolated selectors */
+function ConstellationViewGate() {
+  const viewingConstellation = useAppStore((s) => s.viewingConstellation);
+  const sceneType = useAppStore((s) => s.activeScene.type);
+  if (!viewingConstellation) return null;
+  return (
+    <WorldGroup visible={sceneType === 'constellation-detail'}>
+      <ConstellationDetail abbr={viewingConstellation} />
+      <SunBeacon />
+    </WorldGroup>
+  );
+}
+
+/** Constellation lines — isolated selector to avoid re-rendering the full scene tree */
+function ConstellationLinesGate() {
+  const showConstellations = useAppStore((s) => s.showConstellations);
+  const sceneType = useAppStore((s) => s.activeScene.type);
+  if (
+    !showConstellations ||
+    sceneType === 'constellation-detail' ||
+    sceneType === 'spacecraft-detail'
+  )
+    return null;
+  return <ConstellationLines />;
+}
+
 /**
  * Scene content — single WorldGroup, shared backdrop.
  *
@@ -98,23 +132,17 @@ function GalaxyContent() {
  * This gives automatic parallax — same as flying through the galaxy.
  */
 function SceneContent() {
-  const viewingConstellation = useAppStore((s) => s.viewingConstellation);
   const activeScene = useAppStore((s) => s.activeScene);
   const viewingStar = useAppStore((s) => s.viewingStar);
   const viewingStarGalaxyPos = useAppStore((s) => s.viewingStarGalaxyPos);
   const pendingStarSystem = useAppStore((s) => s.pendingStarSystem);
   const pendingStarGalaxyPos = useAppStore((s) => s.pendingStarGalaxyPos);
-  const viewingSpacecraft = useAppStore((s) => s.viewingSpacecraft);
-  const showConstellations = useAppStore((s) => s.showConstellations);
-
   const isConstellation = activeScene.type === 'constellation-detail';
   const isSpacecraft = activeScene.type === 'spacecraft-detail';
 
   return (
     <>
-      {/* Constellation lines — camera-centered (outside WorldGroup), projected per frame.
-          Always visible except in constellation detail (which has its own pattern). */}
-      {showConstellations && !isConstellation && !isSpacecraft && <ConstellationLines />}
+      <ConstellationLinesGate />
 
       <WorldGroup>
         {/* Shared space backdrop — hidden in constellation and spacecraft detail */}
@@ -155,16 +183,9 @@ function SceneContent() {
         )}
       </WorldGroup>
 
-      {/* Constellation detail — separate view with its own backdrop + SunBeacon */}
-      {viewingConstellation && (
-        <WorldGroup visible={activeScene.type === 'constellation-detail'}>
-          <ConstellationDetail abbr={viewingConstellation} />
-          <SunBeacon />
-        </WorldGroup>
-      )}
+      <ConstellationViewGate />
 
-      {/* Spacecraft detail — loads single GLB model */}
-      {viewingSpacecraft && isSpacecraft && <SpacecraftDetail spacecraftId={viewingSpacecraft} />}
+      <SpacecraftViewGate />
 
       <WarpParticles />
     </>
