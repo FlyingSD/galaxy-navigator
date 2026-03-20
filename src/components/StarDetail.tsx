@@ -6,7 +6,7 @@ import { useAppStore } from '../stores/useAppStore';
 import { STAR_SYSTEMS, type StarSystemStar, type Exoplanet } from '../data/starSystems';
 import { getAllSystemsCached, loadAllSystems, type UnifiedSystem } from '../data/exoplanetLoader';
 import { getRgbFromTemperature } from '../lib/specrend';
-import { spectralDescription } from '../lib/stellarPhysics';
+import { spectralDescription, bvToTemperature } from '../lib/stellarPhysics';
 import {
   classifyExoplanet,
   genGasUniforms,
@@ -167,15 +167,11 @@ function computeSystemLayout(starSolarRadii: number, planets: Exoplanet[]): Syst
   return { starSize, glowSize, planetSizes, orbitRadii };
 }
 
-function bvToTemp(bv: number): number {
-  return 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62));
-}
-
 /** Star color from temperature (preferred) or B-V fallback.
  *  Boosted saturation — specrend is physically accurate but visually pale.
  *  Stars look more colorful than blackbody predicts due to contrast adaptation. */
 function starColor(bv: number, temperature?: number): THREE.Color {
-  const temp = temperature ?? bvToTemp(bv);
+  const temp = temperature ?? bvToTemperature(bv);
   let [r, g, b] = getRgbFromTemperature(temp);
   // Boost saturation: pull channels away from the mean
   const lum = r * 0.299 + g * 0.587 + b * 0.114;
@@ -279,7 +275,9 @@ export function StarDetail({ systemId }: { systemId: string }) {
     void loadAllSystems().then(() => {
       if (!cancelled) setSystem(resolveSystem(systemId));
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [systemId]);
 
   const glowTexture = useMemo(() => createGlowTexture(), []);
@@ -460,7 +458,9 @@ export function StarDetail({ systemId }: { systemId: string }) {
             }
             stTeff={comp.star.temperature}
             stMet={0}
-            stLum={Math.log10(Math.pow(comp.star.radius / 1.0, 2) * Math.pow(comp.star.temperature / 5778, 4))}
+            stLum={Math.log10(
+              Math.pow(comp.star.radius / 1.0, 2) * Math.pow(comp.star.temperature / 5778, 4),
+            )}
           />
         );
       })}
@@ -637,7 +637,8 @@ function HostStarMesh({
         >
           {star.type}
           {star.temperature > 0 ? ` · ${star.temperature.toLocaleString()} K` : ''}
-          {' · '}{star.mass}M☉
+          {' · '}
+          {star.mass}M☉
         </Text>
       </Billboard>
     </group>
@@ -929,11 +930,11 @@ function ExoplanetMesh({
   // Science-based classification + uniform generation (with full stellar context)
   const cls = useMemo(() => classifyExoplanet(planet, stLum), [planet, stLum]);
   const gasU = useMemo(
-    () => cls.isGas ? genGasUniforms(planet, cls, stTeff, stMet, stLum, stellarCtx) : null,
+    () => (cls.isGas ? genGasUniforms(planet, cls, stTeff, stMet, stLum, stellarCtx) : null),
     [planet, cls, stTeff, stMet, stLum, stellarCtx],
   );
   const rockyU = useMemo(
-    () => !cls.isGas ? genRockyUniforms(planet, cls, stTeff, stMet, stLum, stellarCtx) : null,
+    () => (!cls.isGas ? genRockyUniforms(planet, cls, stTeff, stMet, stLum, stellarCtx) : null),
     [planet, cls, stTeff, stMet, stLum, stellarCtx],
   );
 

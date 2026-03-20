@@ -1,11 +1,11 @@
-import { useRef, useMemo, useCallback } from 'react';
+import { useRef, useMemo, useCallback, memo } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { Html, Text, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
 import { type PlanetData, type MoonData, orbitSpeedFromPeriod } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
 import { useManagedTexture } from '../hooks/useTexture';
-import { useDispose, useDisposeAll } from '../hooks/useDispose';
+import { useDispose } from '../hooks/useDispose';
 import { dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
 import atmosphereVert from '../shaders/atmosphere.vert.glsl';
 import atmosphereFrag from '../shaders/atmosphere.frag.glsl';
@@ -126,8 +126,12 @@ function ClickableMoon({ moon }: { moon: MoonData }) {
     <mesh
       ref={hitRef}
       onClick={handleClick}
-      onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
-      onPointerOut={() => { document.body.style.cursor = 'default'; }}
+      onPointerOver={() => {
+        document.body.style.cursor = 'pointer';
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = 'default';
+      }}
       visible={false}
     >
       <sphereGeometry args={[Math.max(moon.visualRadius * 3, 0.3), 8, 6]} />
@@ -202,7 +206,7 @@ interface PlanetProps {
   data: PlanetData;
 }
 
-export function Planet({ data }: PlanetProps) {
+export const Planet = memo(function Planet({ data }: PlanetProps) {
   const isSelected = useAppStore((s) => s.selectedPlanet?.name === data.name);
   const followingRef = useRef(false);
   const isEarth = data.name === 'Earth';
@@ -339,7 +343,12 @@ export function Planet({ data }: PlanetProps) {
     });
   }, [data.ring, data.name, ringTexture]);
 
-  useDisposeAll([planetGeo, atmosGeo, planetMat, atmosMat, ringGeo, ringMat]);
+  useDispose(planetGeo);
+  useDispose(atmosGeo);
+  useDispose(planetMat);
+  useDispose(atmosMat);
+  useDispose(ringGeo);
+  useDispose(ringMat);
 
   // Rotation speed: gentle visible rotation, not frantic spinning
   // Full rotation in ~30-120 seconds depending on real period
@@ -543,4 +552,4 @@ export function Planet({ data }: PlanetProps) {
       ))}
     </group>
   );
-}
+});

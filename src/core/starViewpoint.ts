@@ -11,7 +11,12 @@
 
 import { OctreeNode } from './Octree';
 import { constelations } from 'three-starmap/src/data/ConstellationLines.js';
-import { VISIBLE_CONSTELLATIONS, CONSTELLATION_SKY_RADIUS } from '../data/constellationNames';
+import {
+  VISIBLE_CONSTELLATIONS,
+  CONSTELLATION_SKY_RADIUS,
+  CONSTELLATION_NAMES_BG,
+} from '../data/constellationNames';
+import { BRIGHT_NAMES_BG } from '../data/brightStars';
 import { PARSEC_TO_UNIT } from './starPositions';
 import { getRgbFromTemperature } from '../lib/specrend';
 import hygData from '../data/hyg_stars.json';
@@ -104,62 +109,6 @@ export interface ViewpointData {
   sunPosition: [number, number, number] | null;
   sunMagnitude: number;
 }
-
-// --- Bulgarian bright star names (same as brightStars.ts) ---
-const BRIGHT_NAMES_BG: Record<number, string> = {
-  2491: 'Сириус',
-  2326: 'Канопус',
-  5340: 'Арктур',
-  5459: 'Ригил Кентавър',
-  7001: 'Вега',
-  1708: 'Капела',
-  1713: 'Ригел',
-  2943: 'Процион',
-  472: 'Ахернар',
-  2061: 'Бетелгейз',
-  5267: 'Хадар',
-  7557: 'Алтаир',
-  4730: 'Акрукс',
-  1457: 'Алдебаран',
-  5056: 'Спика',
-  6134: 'Антарес',
-  2990: 'Полукс',
-  8728: 'Фомалхаут',
-  4853: 'Мимоза',
-  7924: 'Денеб',
-  3982: 'Регул',
-};
-
-// --- Constellation names (same as constellationNames.ts) ---
-const CONSTELLATION_NAMES_BG: Record<string, string> = {
-  Ari: 'Овен',
-  Tau: 'Телец',
-  Gem: 'Близнаци',
-  Cnc: 'Рак',
-  Leo: 'Лъв',
-  Vir: 'Дева',
-  Lib: 'Везни',
-  Sco: 'Скорпион',
-  Sgr: 'Стрелец',
-  Cap: 'Козирог',
-  Aqr: 'Водолей',
-  Psc: 'Риби',
-  Ori: 'Орион',
-  UMa: 'Голяма мечка',
-  UMi: 'Малка мечка',
-  Cas: 'Касиопея',
-  Cyg: 'Лебед',
-  Aql: 'Орел',
-  Lyr: 'Лира',
-  And: 'Андромеда',
-  Per: 'Персей',
-  Peg: 'Пегас',
-  Dra: 'Дракон',
-  Her: 'Херкулес',
-  CMa: 'Голямо куче',
-  Cru: 'Южен кръст',
-  Cen: 'Кентавър',
-};
 
 // --- Pre-compute constellation line segments (same as ConstellationLines.tsx) ---
 interface ConstellationSegment {

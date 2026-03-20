@@ -2,7 +2,7 @@ import { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { SUN_DATA } from '../data/planets';
-import { useDisposeAll } from '../hooks/useDispose';
+import { useDispose } from '../hooks/useDispose';
 import { starLUT } from '../lib/starLUT';
 import { getRgbFromTemperature } from '../lib/specrend';
 import vertexShader from '../shaders/sun.vert.glsl';
@@ -37,7 +37,8 @@ export function Sun() {
     [],
   );
 
-  useDisposeAll([geometry, material]);
+  useDispose(geometry);
+  useDispose(material);
 
   useFrame((_, dt) => {
     const mat = meshRef.current?.material as THREE.ShaderMaterial | undefined;

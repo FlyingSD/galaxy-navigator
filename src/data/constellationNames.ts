@@ -8,7 +8,7 @@ export const CONSTELLATION_SKY_RADIUS = 450_000;
  * Important constellations only — zodiac + most recognizable.
  * Bulgarian names verified for quality.
  */
-const CONSTELLATION_NAMES_BG: Record<string, string> = {
+export const CONSTELLATION_NAMES_BG: Record<string, string> = {
   // --- Зодиакални (12) ---
   Ari: 'Овен',
   Tau: 'Телец',

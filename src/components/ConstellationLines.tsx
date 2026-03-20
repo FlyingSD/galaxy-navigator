@@ -36,6 +36,9 @@ for (const [abbr, constellation] of Object.entries(constelations)) {
  * no depth stretching, clean shape at normal flight distances.
  */
 const linePositions = new Float32Array(segments.length * 6);
+let _prevOx = NaN,
+  _prevOy = NaN,
+  _prevOz = NaN;
 
 export function ConstellationLines() {
   const linesRef = useRef<THREE.LineSegments>(null);
@@ -70,6 +73,15 @@ export function ConstellationLines() {
     const ox = worldOffset.x,
       oy = worldOffset.y,
       oz = worldOffset.z;
+
+    // Skip if camera hasn't moved (saves ~2-4ms/frame)
+    const dx0 = ox - _prevOx,
+      dy0 = oy - _prevOy,
+      dz0 = oz - _prevOz;
+    if (dx0 * dx0 + dy0 * dy0 + dz0 * dz0 < 0.0001) return;
+    _prevOx = ox;
+    _prevOy = oy;
+    _prevOz = oz;
 
     for (let i = 0; i < segments.length; i++) {
       const [hrA, hrB] = segments[i];

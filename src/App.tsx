@@ -6,44 +6,15 @@ import { StarTooltip } from './components/StarTooltip';
 import { DebugOverlay } from './components/DebugOverlay';
 import { WebGLErrorBoundary } from './components/WebGLErrorBoundary';
 import { useAppStore } from './stores/useAppStore';
+import { SolarCompass } from './components/ui/SolarCompass';
+import './components/ui/glass.css';
 import './App.css';
 
-// Bulgarian constellation names for title display
-const NAMES_BG: Record<string, string> = {
-  Ari: 'Овен',
-  Tau: 'Телец',
-  Gem: 'Близнаци',
-  Cnc: 'Рак',
-  Leo: 'Лъв',
-  Vir: 'Дева',
-  Lib: 'Везни',
-  Sco: 'Скорпион',
-  Sgr: 'Стрелец',
-  Cap: 'Козирог',
-  Aqr: 'Водолей',
-  Psc: 'Риби',
-  Ori: 'Орион',
-  UMa: 'Голяма мечка',
-  UMi: 'Малка мечка',
-  Cas: 'Касиопея',
-  Cyg: 'Лебед',
-  Aql: 'Орел',
-  Lyr: 'Лира',
-  And: 'Андромеда',
-  Per: 'Персей',
-  Peg: 'Пегас',
-  Dra: 'Дракон',
-  Her: 'Херкулес',
-  CMa: 'Голямо куче',
-  Cru: 'Южен кръст',
-  Cen: 'Кентавър',
-};
+import { CONSTELLATION_NAMES_BG } from './data/constellationNames';
 
 function App() {
   const showOctree = useAppStore((s) => s.showOctree);
-  const toggleOctree = useAppStore((s) => s.toggleOctree);
   const showConstellations = useAppStore((s) => s.showConstellations);
-  const toggleConstellations = useAppStore((s) => s.toggleConstellations);
   const focusedConstellation = useAppStore((s) => s.focusedConstellation);
   const viewingConstellation = useAppStore((s) => s.viewingConstellation);
   const sceneFading = useAppStore((s) => s.sceneFading);
@@ -64,10 +35,10 @@ function App() {
   }, []);
 
   const focusedName = focusedConstellation
-    ? (NAMES_BG[focusedConstellation] ?? focusedConstellation)
+    ? (CONSTELLATION_NAMES_BG[focusedConstellation] ?? focusedConstellation)
     : null;
   const viewingName = viewingConstellation
-    ? (NAMES_BG[viewingConstellation] ?? viewingConstellation)
+    ? (CONSTELLATION_NAMES_BG[viewingConstellation] ?? viewingConstellation)
     : null;
 
   return (
@@ -135,7 +106,7 @@ function App() {
       {!viewingConstellation && !focusedConstellation && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3">
           <button
-            onClick={toggleConstellations}
+            onClick={() => useAppStore.getState().toggleConstellations()}
             className={`px-3 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer border ${
               showConstellations
                 ? 'bg-blue-500/20 border-blue-500/40 text-blue-400'
@@ -145,7 +116,7 @@ function App() {
             Съзвездия {showConstellations ? 'ВКЛ' : 'ИЗКЛ'}
           </button>
           <button
-            onClick={toggleOctree}
+            onClick={() => useAppStore.getState().toggleOctree()}
             className={`px-3 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer border ${
               showOctree
                 ? 'bg-green-500/20 border-green-500/40 text-green-400'
@@ -156,6 +127,11 @@ function App() {
           </button>
         </div>
       )}
+
+      {/* Solar Compass — top center */}
+      <div className="absolute top-2 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
+        <SolarCompass />
+      </div>
 
       <StarTooltip />
       <DebugOverlay />

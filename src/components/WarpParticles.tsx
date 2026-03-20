@@ -8,11 +8,9 @@ import { flightState, flightQuat } from '../core/floatingOrigin';
 import { stars, STAR_COUNT } from '../core/starPositions';
 import { getRgbFromTemperature } from '../lib/specrend';
 
-function bvToTemp(bv: number): number {
-  return 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62));
-}
+import { bvToTemperature } from '../lib/stellarPhysics';
 function bvToColor(bv: number): [number, number, number] {
-  return getRgbFromTemperature(bvToTemp(bv));
+  return getRgbFromTemperature(bvToTemperature(bv));
 }
 
 // Fewer lines → visible gaps, you can see through the tunnel

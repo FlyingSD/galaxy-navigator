@@ -1,9 +1,8 @@
-import { useRef, Suspense, useCallback, useEffect } from 'react';
-import { Canvas, useThree, useFrame, type RootState } from '@react-three/fiber';
+import { useRef, Suspense, useEffect } from 'react';
+import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import type * as THREE from 'three';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
-import { Bvh } from '@react-three/drei';
-// import { Nebula } from './NebulaEffect'; // TODO: localized nebulae, not global fog
+import { Bvh, PerformanceMonitor, AdaptiveDpr } from '@react-three/drei';
 import { Sun } from './Sun';
 import { Planet } from './Planet';
 import { OrbitRing } from './OrbitRing';
@@ -19,8 +18,9 @@ import { SunBeacon } from './SunBeacon';
 import { SunLensFlare } from './SunLensFlare';
 import { PLANETS } from '../data/planets';
 import { AsteroidBelt } from './AsteroidBelt';
-import { Satellites } from './Satellites';
 import { Oumuamua } from './Oumuamua';
+import { SpacecraftSprites } from './SpacecraftSprites';
+import { SpacecraftDetail } from './SpacecraftDetail';
 import { useAppStore } from '../stores/useAppStore';
 import { textureManager } from '../lib/TextureManager';
 import { worldOffset, loadingGate } from '../core/floatingOrigin';
@@ -81,7 +81,7 @@ function GalaxyContent() {
           return show ? <Planet key={planet.name} data={planet} /> : null;
         })}
         <AsteroidBelt />
-        <Satellites />
+        <SpacecraftSprites />
         <Oumuamua />
       </group>
       <OctreeVisualization visible={showOctree} />
@@ -104,31 +104,30 @@ function SceneContent() {
   const viewingStarGalaxyPos = useAppStore((s) => s.viewingStarGalaxyPos);
   const pendingStarSystem = useAppStore((s) => s.pendingStarSystem);
   const pendingStarGalaxyPos = useAppStore((s) => s.pendingStarGalaxyPos);
+  const viewingSpacecraft = useAppStore((s) => s.viewingSpacecraft);
   const showConstellations = useAppStore((s) => s.showConstellations);
 
   const isConstellation = activeScene.type === 'constellation-detail';
+  const isSpacecraft = activeScene.type === 'spacecraft-detail';
 
   return (
     <>
       {/* Constellation lines — camera-centered (outside WorldGroup), projected per frame.
           Always visible except in constellation detail (which has its own pattern). */}
-      {showConstellations && !isConstellation && <ConstellationLines />}
+      {showConstellations && !isConstellation && !isSpacecraft && <ConstellationLines />}
 
       <WorldGroup>
-        {/* Shared space backdrop — ALWAYS visible, same components as galaxy view.
-            Starfield, star labels, constellation labels, sun beacon, star interaction.
-            Parallax comes from WorldGroup + worldOffset, same as main canvas. */}
-        {!isConstellation && (
-          <SpaceBackdrop
-            showSunBeacon={true}
-            showStarLabels={!isConstellation}
-          />
+        {/* Shared space backdrop — hidden in constellation and spacecraft detail */}
+        {!isConstellation && !isSpacecraft && (
+          <SpaceBackdrop showSunBeacon={true} showStarLabels={true} />
         )}
 
-        {/* Galaxy content — Sun, planets, orbits. BVH-accelerated raycasting. */}
-        <Bvh firstHitOnly>
-          <GalaxyContent />
-        </Bvh>
+        {/* Galaxy content — Sun, planets, orbits. Hidden in spacecraft detail. */}
+        {!isSpacecraft && (
+          <Bvh firstHitOnly>
+            <GalaxyContent />
+          </Bvh>
+        )}
 
         {/* Star detail slot A — placed at star's GALAXY position.
             WorldGroup shifts by -worldOffset → StarDetail appears at
@@ -147,7 +146,9 @@ function SceneContent() {
         {pendingStarSystem && pendingStarGalaxyPos && (
           <group
             position={pendingStarGalaxyPos}
-            visible={activeScene.type === 'star-detail' && activeScene.systemId === pendingStarSystem}
+            visible={
+              activeScene.type === 'star-detail' && activeScene.systemId === pendingStarSystem
+            }
           >
             <StarDetail key={pendingStarSystem} systemId={pendingStarSystem} />
           </group>
@@ -161,6 +162,9 @@ function SceneContent() {
           <SunBeacon />
         </WorldGroup>
       )}
+
+      {/* Spacecraft detail — loads single GLB model */}
+      {viewingSpacecraft && isSpacecraft && <SpacecraftDetail spacecraftId={viewingSpacecraft} />}
 
       <WarpParticles />
     </>
@@ -195,12 +199,12 @@ function SceneCompiler() {
   return null;
 }
 
-/** Single Canvas — one WebGL context, seamless transitions */
-export function SolarSystem() {
-  const handleCreated = useCallback((state: RootState) => {
-    textureManager.initKTX2(state.gl);
-
-    const canvas = state.gl.domElement;
+/** Handles WebGL context loss/restore with proper cleanup */
+function WebGLContextHandler() {
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    textureManager.initKTX2(gl);
+    const canvas = gl.domElement;
     const onLost = (e: Event) => {
       e.preventDefault();
       useAppStore.getState().setWebGLLost(true);
@@ -210,16 +214,27 @@ export function SolarSystem() {
     };
     canvas.addEventListener('webglcontextlost', onLost);
     canvas.addEventListener('webglcontextrestored', onRestored);
-  }, []);
+    return () => {
+      canvas.removeEventListener('webglcontextlost', onLost);
+      canvas.removeEventListener('webglcontextrestored', onRestored);
+    };
+  }, [gl]);
+  return null;
+}
 
+/** Single Canvas — one WebGL context, seamless transitions */
+export function SolarSystem() {
   return (
     <Canvas
       camera={{ position: [0, 0, 0], fov: 60, near: 0.01, far: 500000 }}
       style={{ width: '100%', height: '100%' }}
       dpr={[0.5, 1]}
       gl={GL_CONFIG}
-      onCreated={handleCreated}
     >
+      <PerformanceMonitor onDecline={() => void 0}>
+        <AdaptiveDpr pixelated />
+      </PerformanceMonitor>
+      <WebGLContextHandler />
       <CameraController />
       <SceneCompiler />
       <Suspense fallback={null}>

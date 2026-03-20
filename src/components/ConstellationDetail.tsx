@@ -5,9 +5,7 @@ import { constelations } from 'three-starmap/src/data/ConstellationLines.js';
 import { stars } from '../core/starPositions';
 import { getRgbFromTemperature } from '../lib/specrend';
 
-function bvToTemp(bv: number): number {
-  return 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62));
-}
+import { bvToTemperature } from '../lib/stellarPhysics';
 
 // How large the constellation appears on screen
 const FIT_RADIUS = 30;
@@ -59,36 +57,7 @@ for (const star of stars) {
   }
 }
 
-// Bulgarian names
-const NAMES_BG: Record<string, string> = {
-  Ari: 'Овен',
-  Tau: 'Телец',
-  Gem: 'Близнаци',
-  Cnc: 'Рак',
-  Leo: 'Лъв',
-  Vir: 'Дева',
-  Lib: 'Везни',
-  Sco: 'Скорпион',
-  Sgr: 'Стрелец',
-  Cap: 'Козирог',
-  Aqr: 'Водолей',
-  Psc: 'Риби',
-  Ori: 'Орион',
-  UMa: 'Голяма мечка',
-  UMi: 'Малка мечка',
-  Cas: 'Касиопея',
-  Cyg: 'Лебед',
-  Aql: 'Орел',
-  Lyr: 'Лира',
-  And: 'Андромеда',
-  Per: 'Персей',
-  Peg: 'Пегас',
-  Dra: 'Дракон',
-  Her: 'Херкулес',
-  CMa: 'Голямо куче',
-  Cru: 'Южен кръст',
-  Cen: 'Кентавър',
-};
+import { CONSTELLATION_NAMES_BG } from '../data/constellationNames';
 
 /**
  * Flatten constellation to 2D: project star directions onto a plane
@@ -139,7 +108,7 @@ function extractConstellationData(abbr: string): ConstellationData | null {
     const u = -dir.dot(right);
     const v = dir.dot(planeUp);
 
-    const [r, g, b] = getRgbFromTemperature(bvToTemp(data.bv));
+    const [r, g, b] = getRgbFromTemperature(bvToTemperature(data.bv));
     const color = new THREE.Color(r / 255, g / 255, b / 255);
     // Boost brightness so stars pop
     color.multiplyScalar(2.5);
@@ -197,7 +166,7 @@ function extractConstellationData(abbr: string): ConstellationData | null {
   return {
     stars: constellationStars,
     lineVertices: new Float32Array(lineVerts),
-    nameBg: NAMES_BG[abbr] ?? abbr,
+    nameBg: CONSTELLATION_NAMES_BG[abbr] ?? abbr,
   };
 }
 

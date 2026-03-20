@@ -9,7 +9,7 @@ interface BrightStar {
   hr: number;
 }
 
-const BRIGHT_NAMES_BG: Record<number, string> = {
+export const BRIGHT_NAMES_BG: Record<number, string> = {
   2491: 'Сириус',
   2326: 'Канопус',
   5340: 'Арктур',

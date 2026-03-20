@@ -6,10 +6,7 @@ import { getRgbFromTemperature } from '../lib/specrend';
 import vertexShader from '../shaders/star.vert.glsl';
 import fragmentShader from '../shaders/star.frag.glsl';
 
-// B-V color index → effective temperature (Ballesteros 2012 formula)
-function bvToTemperature(bv: number): number {
-  return 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62));
-}
+import { bvToTemperature } from '../lib/stellarPhysics';
 
 // Load star particle sprite once at module level
 const starTexture = new THREE.TextureLoader().load('/textures/starParticle.png');

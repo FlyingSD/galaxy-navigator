@@ -50,16 +50,20 @@ interface AppState {
 
   setPendingStarSystem: (systemId: string | null, galaxyPos?: [number, number, number]) => void;
 
+  // Spacecraft detail
+  viewingSpacecraft: string | null;
+
   // Scene swap
   swapToStarSystem: (systemId: string, galaxyPosition: [number, number, number]) => void;
   swapToConstellation: (abbr: string) => void;
+  swapToSpacecraft: (spacecraftId: string) => void;
   swapToGalaxy: () => void;
 }
 
 // Module-level scratch vector — reused in setCameraTarget to avoid allocations
 const _scratchVec3 = new THREE.Vector3();
 
-export const useAppStore = create<AppState>((set) => ({
+export const useAppStore = create<AppState>((set, get) => ({
   selectedPlanet: null,
   cameraTarget: null,
   flyTarget: null,
@@ -76,6 +80,7 @@ export const useAppStore = create<AppState>((set) => ({
   activeScene: { type: 'galaxy' } as CanvasScene,
   pendingStarSystem: null,
   pendingStarGalaxyPos: null,
+  viewingSpacecraft: null,
 
   selectPlanet: (planet) => {
     set({ selectedPlanet: planet });
@@ -84,6 +89,13 @@ export const useAppStore = create<AppState>((set) => ({
   },
 
   setCameraTarget: (position, radius) => {
+    const current = get().cameraTarget;
+    if (current && current.radius === radius) {
+      const dx = position.x - current.position.x;
+      const dy = position.y - current.position.y;
+      const dz = position.z - current.position.z;
+      if (dx * dx + dy * dy + dz * dz < 0.0001) return; // skip no-op update
+    }
     _scratchVec3.copy(position);
     set({
       cameraTarget: { position: _scratchVec3.clone(), radius },
@@ -256,6 +268,20 @@ export const useAppStore = create<AppState>((set) => ({
     });
   },
 
+  swapToSpacecraft: (spacecraftId) => {
+    if (!isGalaxyCameraSaved()) {
+      saveGalaxyCamera();
+    }
+    // Camera positioned by SpacecraftDetail on mount
+    set({
+      activeScene: { type: 'spacecraft-detail', spacecraftId },
+      viewingSpacecraft: spacecraftId,
+      selectedPlanet: null,
+      cameraTarget: null,
+      sceneFading: false,
+    });
+  },
+
   swapToGalaxy: () => {
     restoreGalaxyCamera();
     set({
@@ -265,6 +291,7 @@ export const useAppStore = create<AppState>((set) => ({
       viewingStar: null,
       viewingStarGalaxyPos: null,
       viewingConstellation: null,
+      viewingSpacecraft: null,
       pendingStarSystem: null,
       pendingStarGalaxyPos: null,
       sceneFading: false,
