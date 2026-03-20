@@ -75,9 +75,28 @@ export interface TLERecord {
 // Weather overlay data point
 export interface WeatherData {
   temperature: number; // Celsius
+  feelsLike: number; // apparent temperature
   windSpeed: number; // m/s
+  windDirection: number; // degrees
+  windGusts: number; // m/s
   cloudCover: number; // 0–100 %
+  humidity: number; // 0–100 %
+  pressure: number; // hPa
+  uvIndex: number;
+  precipitation: number; // mm
+  visibility: number; // km
   description: string;
+}
+
+// 7-day forecast entry
+export interface ForecastDay {
+  date: string; // YYYY-MM-DD
+  tempMax: number;
+  tempMin: number;
+  precipitation: number; // mm
+  windMax: number; // m/s
+  uvMax: number;
+  weatherCode: number; // WMO code
 }
 
 // Major city marker

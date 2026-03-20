@@ -42,10 +42,15 @@ function WeatherSection({ weather }: { weather: WeatherData }) {
       <h4 className="mb-2 text-xs font-semibold tracking-wider text-white/40 uppercase">
         Време
       </h4>
-      <InfoRow label="Температура" value={formatTemperature(weather.temperature)} />
-      <InfoRow label="Вятър" value={formatWindSpeed(weather.windSpeed)} />
-      <InfoRow label="Облачност" value={`${weather.cloudCover}%`} />
-      <InfoRow label="Описание" value={weather.description} />
+      <InfoRow label="Температура" value={`${formatTemperature(weather.temperature)} (усеща се ${formatTemperature(weather.feelsLike)})`} />
+      <InfoRow label="Вятър" value={`${formatWindSpeed(weather.windSpeed)}, пориви ${formatWindSpeed(weather.windGusts)}`} />
+      <InfoRow label="Влажност" value={`${weather.humidity}%`} />
+      <InfoRow label="Облачност" value={`${weather.cloudCover}% — ${weather.description}`} />
+      <InfoRow label="Налягане" value={`${Math.round(weather.pressure)} hPa`} />
+      <InfoRow label="UV индекс" value={`${weather.uvIndex}`} />
+      {weather.precipitation > 0 && (
+        <InfoRow label="Валежи" value={`${weather.precipitation} мм`} />
+      )}
     </div>
   )
 }

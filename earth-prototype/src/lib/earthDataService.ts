@@ -59,8 +59,25 @@ interface EONETResponse {
 interface OpenMeteoResponse {
   current: {
     temperature_2m: number
+    apparent_temperature: number
     wind_speed_10m: number
+    wind_direction_10m: number
+    wind_gusts_10m: number
     cloud_cover: number
+    relative_humidity_2m: number
+    surface_pressure: number
+    uv_index: number
+    precipitation: number
+    visibility: number
+  }
+  daily?: {
+    time: string[]
+    temperature_2m_max: number[]
+    temperature_2m_min: number[]
+    precipitation_sum: number[]
+    wind_speed_10m_max: number[]
+    uv_index_max: number[]
+    weather_code: number[]
   }
 }
 
@@ -270,21 +287,62 @@ export async function fetchWeather(
 ): Promise<WeatherData | null> {
   try {
     const res = await fetch(
-      `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,wind_speed_10m,cloud_cover`,
+      `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+      `&current=temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,relative_humidity_2m,surface_pressure,uv_index,precipitation,visibility`,
     )
     if (!res.ok) return null
 
     const data: OpenMeteoResponse = await res.json()
-    const { temperature_2m, wind_speed_10m, cloud_cover } = data.current
+    const c = data.current
 
     return {
-      temperature: temperature_2m,
-      windSpeed: wind_speed_10m,
-      cloudCover: cloud_cover,
-      description: describeCloudCover(cloud_cover),
+      temperature: c.temperature_2m,
+      feelsLike: c.apparent_temperature,
+      windSpeed: c.wind_speed_10m,
+      windDirection: c.wind_direction_10m,
+      windGusts: c.wind_gusts_10m,
+      cloudCover: c.cloud_cover,
+      humidity: c.relative_humidity_2m,
+      pressure: c.surface_pressure,
+      uvIndex: c.uv_index,
+      precipitation: c.precipitation,
+      visibility: c.visibility / 1000, // m → km
+      description: describeCloudCover(c.cloud_cover),
     }
   } catch (err: unknown) {
     console.warn('[earthDataService] fetchWeather failed:', err)
+    return null
+  }
+}
+
+/** Fetch 7-day forecast for a location */
+export async function fetchForecast(
+  lat: number,
+  lon: number,
+): Promise<import('../data/earthTypes').ForecastDay[] | null> {
+  try {
+    const res = await fetch(
+      `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+      `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,uv_index_max,weather_code` +
+      `&timezone=auto`,
+    )
+    if (!res.ok) return null
+
+    const data: OpenMeteoResponse = await res.json()
+    if (!data.daily) return null
+
+    const d = data.daily
+    return d.time.map((date, i) => ({
+      date,
+      tempMax: d.temperature_2m_max[i],
+      tempMin: d.temperature_2m_min[i],
+      precipitation: d.precipitation_sum[i],
+      windMax: d.wind_speed_10m_max[i],
+      uvMax: d.uv_index_max[i],
+      weatherCode: d.weather_code[i],
+    }))
+  } catch (err: unknown) {
+    console.warn('[earthDataService] fetchForecast failed:', err)
     return null
   }
 }

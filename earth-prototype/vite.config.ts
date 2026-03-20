@@ -40,6 +40,12 @@ export default defineConfig({
           'User-Agent': 'SolarSystemExplorer/1.0 (educational project)',
         },
       },
+      // NASA GIBS — satellite imagery overlays (clouds, SST, snow, fires, etc.)
+      '/gibs-tiles': {
+        target: 'https://gibs.earthdata.nasa.gov',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/gibs-tiles/, '/wmts/epsg3857/best'),
+      },
     },
   },
 })
