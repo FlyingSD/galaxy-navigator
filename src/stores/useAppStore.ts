@@ -9,6 +9,7 @@ import {
   restoreGalaxyCamera,
   isGalaxyCameraSaved,
   lastFlightDirection,
+  flightState,
 } from '../core/floatingOrigin';
 
 interface CameraTarget {
@@ -155,6 +156,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   // --- Scene swap ---
 
   swapToConstellation: (abbr) => {
+    // Block swap while camera is in flight — prevents state corruption
+    if (flightState.active) return;
+
     if (!isGalaxyCameraSaved()) {
       saveGalaxyCamera();
     }
@@ -269,6 +273,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   swapToSpacecraft: (spacecraftId) => {
+    if (flightState.active) return;
+
     if (!isGalaxyCameraSaved()) {
       saveGalaxyCamera();
     }
