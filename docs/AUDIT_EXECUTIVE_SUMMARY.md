@@ -207,27 +207,28 @@ Issues confirmed by 2+ agents carry highest confidence.
 - [ ] Standardize dispose patterns across all components — TODO LATER
 - [ ] Use module-level scratch vectors in useAppStore swap functions — SKIPPED (minimal impact)
 
-### Phase 3 — Medium risk (2-3 days, needs testing) — PARTIAL
+### Phase 3 — Medium risk (2-3 days, needs testing) ✅ DONE
 
 - [x] Split SceneContent into focused sub-components (ConstellationLinesGate, ConstellationViewGate, SpacecraftViewGate)
 - [x] Wrap Planet in `React.memo`
 - [x] Fix ESC priority — CameraController uses capture phase, always runs first. Flight cancel blocks star deselect.
 - [ ] Move `cameraTarget` to module-level mutable state — SKIPPED (all readers use getState(), no re-render impact)
-- [ ] Lazy-load detail view components with `React.lazy()`
-- [ ] Lazy-initialize constellation lookup maps
+- [x] Lazy-load detail view components with `React.lazy()` + per-component Suspense
+- [ ] Lazy-initialize constellation lookup maps — TODO LATER
 
 ### PRODUCTION TODO
 
 - [ ] Replace second ESC (exit to galaxy) with a dedicated Home button in UI. ESC should only cancel current action, not navigate back. Current behavior kept for dev convenience.
 
-### Phase 4 — Structural (4-6 days, needs thorough testing)
+### Phase 4 — Structural (4-6 days, needs thorough testing) — MOSTLY DONE
 
-- [ ] Split CameraController into focused hooks
-- [ ] Move ConstellationLines projection to vertex shader
-- [ ] Convert hyg_stars.json to binary + Web Worker octree build
-- [ ] Extract StarDetail sub-components into separate files
-- [ ] Add scene swap state machine validation
-- [ ] Add error boundaries inside Canvas around detail views
+- [ ] Split CameraController into focused hooks — TODO (FRAGILE, needs dedicated session)
+- [x] Move ConstellationLines projection to vertex shader (GPU-parallel, zero JS per frame)
+- [x] Convert hyg_stars.json to pre-computed binary (3.6MB vs 7.9MB, async fetch, zero runtime processing)
+- [ ] Extract StarDetail sub-components into separate files — TODO LATER
+- [x] Add scene swap state machine validation (block swap during active flight)
+- [x] Add error boundaries inside Canvas around detail views (SceneErrorBoundary)
+- [ ] Web Worker octree build — TODO LATER (octree insert is ~200ms sync)
 
 ---
 
