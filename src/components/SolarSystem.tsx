@@ -1,4 +1,5 @@
 import { useRef, Suspense, useEffect, lazy } from 'react';
+import { SceneErrorBoundary } from './SceneErrorBoundary';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import type * as THREE from 'three';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
@@ -101,9 +102,11 @@ function SpacecraftViewGate() {
   const sceneType = useAppStore((s) => s.activeScene.type);
   if (!viewingSpacecraft || sceneType !== 'spacecraft-detail') return null;
   return (
-    <Suspense fallback={null}>
-      <SpacecraftDetail spacecraftId={viewingSpacecraft} />
-    </Suspense>
+    <SceneErrorBoundary name="SpacecraftDetail">
+      <Suspense fallback={null}>
+        <SpacecraftDetail spacecraftId={viewingSpacecraft} />
+      </Suspense>
+    </SceneErrorBoundary>
   );
 }
 
@@ -114,9 +117,11 @@ function ConstellationViewGate() {
   if (!viewingConstellation) return null;
   return (
     <WorldGroup visible={sceneType === 'constellation-detail'}>
-      <Suspense fallback={null}>
-        <ConstellationDetail abbr={viewingConstellation} />
-      </Suspense>
+      <SceneErrorBoundary name="ConstellationDetail">
+        <Suspense fallback={null}>
+          <ConstellationDetail abbr={viewingConstellation} />
+        </Suspense>
+      </SceneErrorBoundary>
       <SunBeacon />
     </WorldGroup>
   );
@@ -178,9 +183,11 @@ function SceneContent() {
             position={viewingStarGalaxyPos}
             visible={activeScene.type === 'star-detail' && activeScene.systemId === viewingStar}
           >
-            <Suspense fallback={null}>
-              <StarDetail key={viewingStar} systemId={viewingStar} />
-            </Suspense>
+            <SceneErrorBoundary name="StarDetail-A">
+              <Suspense fallback={null}>
+                <StarDetail key={viewingStar} systemId={viewingStar} />
+              </Suspense>
+            </SceneErrorBoundary>
           </group>
         )}
 
@@ -192,9 +199,11 @@ function SceneContent() {
               activeScene.type === 'star-detail' && activeScene.systemId === pendingStarSystem
             }
           >
-            <Suspense fallback={null}>
-              <StarDetail key={pendingStarSystem} systemId={pendingStarSystem} />
-            </Suspense>
+            <SceneErrorBoundary name="StarDetail-B">
+              <Suspense fallback={null}>
+                <StarDetail key={pendingStarSystem} systemId={pendingStarSystem} />
+              </Suspense>
+            </SceneErrorBoundary>
           </group>
         )}
       </WorldGroup>
