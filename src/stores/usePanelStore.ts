@@ -24,7 +24,7 @@ const SMALL_SCREEN_WIDTH = 1400;
 
 export interface SelectedObject {
   label: string;
-  type: 'planet' | 'star' | 'constellation' | 'mission' | 'dso' | 'sun';
+  type: 'planet' | 'star' | 'constellation' | 'mission' | 'dso' | 'sun' | 'moon';
   rgb: [number, number, number];
 }
 
@@ -42,7 +42,7 @@ interface PanelStore {
 }
 
 const INITIAL_PANELS: Record<PanelId, PanelState> = {
-  atlas: 'hidden', codex: 'hidden', poi: 'hidden', info: 'hidden',
+  atlas: 'open', codex: 'hidden', poi: 'hidden', info: 'hidden',
   telemetry: 'hidden', breadcrumb: 'hidden', scale: 'hidden',
 };
 

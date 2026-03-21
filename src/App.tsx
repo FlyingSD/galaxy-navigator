@@ -12,8 +12,6 @@ import { DetailPanel } from './components/ui/DetailPanel';
 import './components/ui/glass.css';
 import './App.css';
 
-import { CONSTELLATION_NAMES_BG } from './data/constellationNames';
-
 function App() {
   const showOctree = useAppStore((s) => s.showOctree);
   const showConstellations = useAppStore((s) => s.showConstellations);
@@ -36,13 +34,6 @@ function App() {
     useAppStore.getState().swapToGalaxy();
   }, []);
 
-  const focusedName = focusedConstellation
-    ? (CONSTELLATION_NAMES_BG[focusedConstellation] ?? focusedConstellation)
-    : null;
-  const viewingName = viewingConstellation
-    ? (CONSTELLATION_NAMES_BG[viewingConstellation] ?? viewingConstellation)
-    : null;
-
   return (
     <div className="w-full h-full relative">
       {/* Canvas wrapper — warp applied here */}
@@ -52,33 +43,7 @@ function App() {
         </WebGLErrorBoundary>
       </div>
 
-      {/* Title */}
-      <div className="absolute top-4 left-4 z-10 pointer-events-none">
-        {viewingConstellation ? (
-          <>
-            <h1 className="text-base font-bold tracking-wide">{viewingName}</h1>
-            <p className="text-[11px] text-white/40 mt-0.5">
-              Дръпни за въртене · Скролвай за приближаване · ESC за връщане
-            </p>
-          </>
-        ) : activeScene.type === 'star-detail' ? (
-          <>
-            <h1 className="text-base font-bold tracking-wide">Звездна система</h1>
-            <p className="text-[11px] text-white/40 mt-0.5">
-              Скролвай за движение · Дръпни за въртене · ESC за връщане
-            </p>
-          </>
-        ) : (
-          <>
-            <h1 className="text-base font-bold tracking-wide">{focusedName ?? 'Млечен път'}</h1>
-            <p className="text-[11px] text-white/40 mt-0.5">
-              {focusedConstellation
-                ? 'Скролвай за приближаване · ESC за връщане'
-                : 'Скролвай за движение · Дръпни за въртене · Кликни на звезда или планета'}
-            </p>
-          </>
-        )}
-      </div>
+      {/* Breadcrumb is inside MainHUD header */}
 
       {/* Back button — in constellation detail view */}
       {viewingConstellation && (
@@ -140,6 +105,8 @@ function App() {
 
       {/* ═══ DETAIL PANEL — right, opens on object selection ═══ */}
       <DetailPanel />
+
+      {/* ScaleIndicator removed — replaced by LocationBreadcrumb + future WarpTelemetry */}
 
       <StarTooltip />
       <DebugOverlay />

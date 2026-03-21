@@ -53,7 +53,9 @@ export interface GaiaData {
 /** Stellarium sky culture data */
 export interface SkyCulture {
   name: string;
+  nameBg?: string;
   description: string;
+  descriptionBg?: string;
   constellationNames?: Record<string, string>;
 }
 
@@ -97,7 +99,7 @@ export interface ConstellationContent {
   thumbnail: string | null;
   lang: 'bg' | 'en' | null;
   // Cross-cultural mythology from Stellarium
-  culturalMythology: Record<string, string>;
+  culturalMythology: Record<string, { name: string; nameBg?: string; descriptionBg?: string; constellationName?: string }>;
 }
 
 /** Unified solar system planet data */
@@ -175,6 +177,32 @@ interface RawStellariumMythology {
   cultures: Record<string, SkyCulture>;
 }
 
+interface RawCosmicObjects {
+  _meta: { generatedAt: string; sources: string[]; totalObjects: number };
+  asteroids: Record<string, EducationalEntry>;
+  comets: Record<string, EducationalEntry>;
+  beltsAndRegions: Record<string, EducationalEntry>;
+  meteors: Record<string, EducationalEntry>;
+  darkUniverse: Record<string, EducationalEntry>;
+  phenomena: Record<string, EducationalEntry>;
+  structures: Record<string, EducationalEntry>;
+  spacecraft: Record<string, EducationalEntry>;
+  dwarfPlanets: Record<string, EducationalEntry>;
+  moons: Record<string, EducationalEntry>;
+}
+
+interface RawCosmicExtras {
+  _meta: { generatedAt: string; sources: string[]; totalObjects: number };
+  starTypes: Record<string, EducationalEntry>;
+  galaxyTypes: Record<string, EducationalEntry>;
+  nebulaeAndClusters: Record<string, EducationalEntry>;
+  solarActivity: Record<string, EducationalEntry>;
+  orbitalMechanics: Record<string, EducationalEntry>;
+  theoretical: Record<string, EducationalEntry>;
+  earthAstronomy: Record<string, EducationalEntry>;
+  hazards: Record<string, EducationalEntry>;
+}
+
 // ---------------------------------------------------------------------------
 // Lazy-loading cache
 // ---------------------------------------------------------------------------
@@ -184,6 +212,8 @@ let _extraContent: RawExtraContent | null = null;
 let _systemFacts: RawSystemFacts | null = null;
 let _gaiaEnrichment: RawGaiaEnrichment | null = null;
 let _stellariumMythology: RawStellariumMythology | null = null;
+let _cosmicObjects: RawCosmicObjects | null = null;
+let _cosmicExtras: RawCosmicExtras | null = null;
 
 // Loading promises (prevent duplicate fetches)
 let _loadingEducational: Promise<RawEducationalContent> | null = null;
@@ -191,6 +221,8 @@ let _loadingExtra: Promise<RawExtraContent> | null = null;
 let _loadingFacts: Promise<RawSystemFacts> | null = null;
 let _loadingGaia: Promise<RawGaiaEnrichment> | null = null;
 let _loadingStellarium: Promise<RawStellariumMythology> | null = null;
+let _loadingCosmicObjects: Promise<RawCosmicObjects> | null = null;
+let _loadingCosmicExtras: Promise<RawCosmicExtras> | null = null;
 
 async function loadJSON<T>(path: string): Promise<T> {
   const res = await fetch(path);
@@ -237,6 +269,22 @@ async function getStellariumMythology(): Promise<RawStellariumMythology> {
   return _stellariumMythology;
 }
 
+async function getCosmicObjectsData(): Promise<RawCosmicObjects> {
+  if (_cosmicObjects) return _cosmicObjects;
+  _loadingCosmicObjects ??= loadJSON<RawCosmicObjects>('/data/cosmic-objects.json');
+  _cosmicObjects = await _loadingCosmicObjects;
+  _loadingCosmicObjects = null;
+  return _cosmicObjects;
+}
+
+async function getCosmicExtrasData(): Promise<RawCosmicExtras> {
+  if (_cosmicExtras) return _cosmicExtras;
+  _loadingCosmicExtras ??= loadJSON<RawCosmicExtras>('/data/cosmic-extras.json');
+  _cosmicExtras = await _loadingCosmicExtras;
+  _loadingCosmicExtras = null;
+  return _cosmicExtras;
+}
+
 // ---------------------------------------------------------------------------
 // Public API — unified data access
 // ---------------------------------------------------------------------------
@@ -254,8 +302,11 @@ export async function getSystemContent(systemId: string): Promise<SystemContent 
   ]);
 
   // Find educational content (check stars, exoplanets in both files)
+  // Try both dash and underscore formats (extra.exoplanets uses underscores)
+  const underscored = systemId.replace(/-/g, '_');
   const eduEntry =
-    edu.stars[systemId] ?? edu.exoplanets[systemId] ?? extra.exoplanets[systemId] ?? null;
+    edu.stars[systemId] ?? edu.exoplanets[systemId] ??
+    extra.exoplanets[systemId] ?? extra.exoplanets[underscored] ?? null;
 
   const factsEntry = facts.systems[systemId] ?? null;
   const gaiaEntry = gaia.systems[systemId] ?? null;
@@ -295,16 +346,36 @@ export async function getConstellationContent(abbr: string): Promise<Constellati
     getStellariumMythology(),
   ]);
 
-  const eduEntry = edu.constellations[abbr] ?? extra.constellations[abbr] ?? null;
+  // Try edu (IAU abbr keys), then extra (lowercase full name keys with underscores)
+  let eduEntry = edu.constellations[abbr] ?? null;
+  if (!eduEntry) {
+    // extra uses lowercase full names: "ophiuchus", "canis_minor", etc.
+    // Try direct, then scan by id field which has capitalized English name
+    const abbrLower = abbr.toLowerCase();
+    eduEntry = extra.constellations[abbrLower] ?? null;
+    if (!eduEntry) {
+      for (const [key, entry] of Object.entries(extra.constellations)) {
+        if (entry.id?.toLowerCase() === abbrLower || key === abbrLower) {
+          eduEntry = entry;
+          break;
+        }
+      }
+    }
+  }
 
   // Collect cross-cultural mythology from Stellarium
-  const culturalMythology: Record<string, string> = {};
+  const culturalMythology: Record<string, { name: string; nameBg?: string; descriptionBg?: string; constellationName?: string }> = {};
   for (const [cultureId, culture] of Object.entries(stellarium.cultures)) {
-    if (culture.description) {
-      // Stellarium has culture-level descriptions, not per-constellation
-      // Store the culture name for reference
-      culturalMythology[cultureId] = culture.name;
-    }
+    if (!culture.descriptionBg && !culture.description) continue;
+    // Find what this culture calls this constellation
+    const conKey = Object.keys(culture.constellationNames ?? {}).find((k) => k.endsWith(` ${abbr}`));
+    const conName = conKey ? (culture.constellationNames as Record<string, string>)[conKey] : undefined;
+    culturalMythology[cultureId] = {
+      name: culture.name,
+      nameBg: culture.nameBg,
+      descriptionBg: culture.descriptionBg ?? undefined,
+      constellationName: conName,
+    };
   }
 
   return {
@@ -325,26 +396,34 @@ export async function getConstellationContent(abbr: string): Promise<Constellati
 
 /**
  * Get unified content for a solar system planet.
+ * Falls back to cosmic-objects for dwarf planets / moons not in edu.solarSystem.
  */
 export async function getPlanetContent(planetId: string): Promise<PlanetContent | null> {
   const edu = await getEducationalContent();
   const entry = edu.solarSystem[planetId] ?? null;
-  if (!entry) return null;
+  if (entry) {
+    return {
+      id: planetId, nameBg: '', nameEn: '',
+      intro: entry.intro ?? null, mythology: entry.mythology ?? null,
+      discovery: entry.discovery ?? null, characteristics: entry.characteristics ?? null,
+      observation: entry.observation ?? null, features: entry.features ?? null,
+      description: entry.description ?? null, thumbnail: entry.thumbnail ?? null,
+      lang: entry.lang ?? null,
+    };
+  }
 
-  return {
-    id: planetId,
-    nameBg: '',
-    nameEn: '',
-    intro: entry.intro ?? null,
-    mythology: entry.mythology ?? null,
-    discovery: entry.discovery ?? null,
-    characteristics: entry.characteristics ?? null,
-    observation: entry.observation ?? null,
-    features: entry.features ?? null,
-    description: entry.description ?? null,
-    thumbnail: entry.thumbnail ?? null,
-    lang: entry.lang ?? null,
-  };
+  // Fallback: dwarf planets and moons live in cosmic-objects.json
+  const cosmic = await getCosmicObjectContent(planetId);
+  if (cosmic) {
+    return {
+      id: planetId, nameBg: '', nameEn: '',
+      intro: cosmic.intro, mythology: null, discovery: cosmic.discovery,
+      characteristics: cosmic.characteristics, observation: null,
+      features: null, description: cosmic.description,
+      thumbnail: cosmic.thumbnail, lang: cosmic.lang,
+    };
+  }
+  return null;
 }
 
 /**
@@ -352,7 +431,10 @@ export async function getPlanetContent(planetId: string): Promise<PlanetContent 
  */
 export async function getDSOContent(dsoId: string): Promise<DSOContent | null> {
   const extra = await getExtraContent();
-  const entry = extra.deepSkyObjects[dsoId] ?? null;
+  // Try both dash and underscore formats (UI sends dashes, JSON uses underscores)
+  const dashed = dsoId.replace(/_/g, '-');
+  const underscored = dsoId.replace(/-/g, '_');
+  const entry = extra.deepSkyObjects[dsoId] ?? extra.deepSkyObjects[underscored] ?? extra.deepSkyObjects[dashed] ?? null;
   if (!entry) return null;
 
   return {
@@ -424,15 +506,46 @@ export async function searchContent(query: string): Promise<{
   planets: string[];
   dsos: string[];
   concepts: string[];
+  cosmicObjects: string[];
 }> {
-  const [edu, extra] = await Promise.all([getEducationalContent(), getExtraContent()]);
+  const [edu, extra, cosmicObj, cosmicExt] = await Promise.all([
+    getEducationalContent(),
+    getExtraContent(),
+    getCosmicObjectsData(),
+    getCosmicExtrasData(),
+  ]);
 
   const q = query.toLowerCase();
   const match = (entry: EducationalEntry | undefined) =>
     entry != null &&
-    (entry.intro?.toLowerCase().includes(q) ??
-      entry.description?.toLowerCase().includes(q) ??
+    (entry.intro?.toLowerCase().includes(q) ||
+      entry.description?.toLowerCase().includes(q) ||
       entry.id?.toLowerCase().includes(q));
+
+  const matchRecord = (rec: Record<string, EducationalEntry>) =>
+    Object.keys(rec).filter((id) => match(rec[id]));
+
+  // All cosmic-objects categories merged into one flat list
+  const cosmicObjectIds = [
+    ...matchRecord(cosmicObj.asteroids),
+    ...matchRecord(cosmicObj.comets),
+    ...matchRecord(cosmicObj.beltsAndRegions),
+    ...matchRecord(cosmicObj.meteors),
+    ...matchRecord(cosmicObj.darkUniverse),
+    ...matchRecord(cosmicObj.phenomena),
+    ...matchRecord(cosmicObj.structures),
+    ...matchRecord(cosmicObj.spacecraft),
+    ...matchRecord(cosmicObj.dwarfPlanets),
+    ...matchRecord(cosmicObj.moons),
+    ...matchRecord(cosmicExt.starTypes),
+    ...matchRecord(cosmicExt.galaxyTypes),
+    ...matchRecord(cosmicExt.nebulaeAndClusters),
+    ...matchRecord(cosmicExt.solarActivity),
+    ...matchRecord(cosmicExt.orbitalMechanics),
+    ...matchRecord(cosmicExt.theoretical),
+    ...matchRecord(cosmicExt.earthAstronomy),
+    ...matchRecord(cosmicExt.hazards),
+  ];
 
   return {
     systems: [
@@ -447,7 +560,90 @@ export async function searchContent(query: string): Promise<{
     planets: Object.keys(edu.solarSystem).filter((id) => match(edu.solarSystem[id])),
     dsos: Object.keys(extra.deepSkyObjects).filter((id) => match(extra.deepSkyObjects[id])),
     concepts: Object.keys(edu.concepts).filter((id) => match(edu.concepts[id])),
+    cosmicObjects: cosmicObjectIds,
   };
+}
+
+/**
+ * Get content for a cosmic object (asteroid, comet, spacecraft, moon, dwarf planet,
+ * meteor shower, belt/region, phenomenon, dark universe concept, or structure).
+ * Searches all categories of cosmic-objects.json.
+ */
+export async function getCosmicObjectContent(objectId: string): Promise<ConceptContent | null> {
+  const data = await getCosmicObjectsData();
+  const entry =
+    data.asteroids[objectId] ??
+    data.comets[objectId] ??
+    data.beltsAndRegions[objectId] ??
+    data.meteors[objectId] ??
+    data.darkUniverse[objectId] ??
+    data.phenomena[objectId] ??
+    data.structures[objectId] ??
+    data.spacecraft[objectId] ??
+    data.dwarfPlanets[objectId] ??
+    data.moons[objectId] ??
+    null;
+  if (!entry) return null;
+
+  return {
+    id: objectId,
+    intro: entry.intro ?? null,
+    characteristics: entry.characteristics ?? null,
+    discovery: entry.discovery ?? null,
+    description: entry.description ?? null,
+    thumbnail: entry.thumbnail ?? null,
+    lang: entry.lang ?? null,
+  };
+}
+
+/**
+ * Get content for a cosmic concept from cosmic-extras.json
+ * (star type, galaxy type, nebula/cluster type, solar activity, orbital mechanics,
+ * theoretical concept, earth astronomy, or space hazard).
+ */
+export async function getCosmicExtraContent(conceptId: string): Promise<ConceptContent | null> {
+  const data = await getCosmicExtrasData();
+  const entry =
+    data.starTypes[conceptId] ??
+    data.galaxyTypes[conceptId] ??
+    data.nebulaeAndClusters[conceptId] ??
+    data.solarActivity[conceptId] ??
+    data.orbitalMechanics[conceptId] ??
+    data.theoretical[conceptId] ??
+    data.earthAstronomy[conceptId] ??
+    data.hazards[conceptId] ??
+    null;
+  if (!entry) return null;
+
+  return {
+    id: conceptId,
+    intro: entry.intro ?? null,
+    characteristics: entry.characteristics ?? null,
+    discovery: entry.discovery ?? null,
+    description: entry.description ?? null,
+    thumbnail: entry.thumbnail ?? null,
+    lang: entry.lang ?? null,
+  };
+}
+
+/**
+ * Get all entries from a specific cosmic-objects.json category.
+ */
+export async function getCosmicObjectsByCategory(
+  category: keyof Omit<RawCosmicObjects, '_meta'>,
+): Promise<Record<string, EducationalEntry>> {
+  const data = await getCosmicObjectsData();
+  return data[category];
+}
+
+/**
+ * Get all entries from a specific cosmic-extras.json category.
+ */
+export async function getCosmicExtrasByCategory(
+  category: keyof Omit<RawCosmicExtras, '_meta'>,
+): Promise<Record<string, EducationalEntry>> {
+  const data = await getCosmicExtrasData();
+  return data[category];
 }
 
 // ---------------------------------------------------------------------------
