@@ -17,6 +17,11 @@ interface CameraTarget {
   radius: number;
 }
 
+export interface HighlightedObject3D {
+  type: 'planet' | 'star' | 'constellation' | 'spacecraft';
+  id: string;
+}
+
 interface AppState {
   selectedPlanet: PlanetData | null;
   cameraTarget: CameraTarget | null;
@@ -31,11 +36,15 @@ interface AppState {
   showConstellations: boolean;
   webglLost: boolean;
 
+  // 3D ↔ UI sync: highlighted object from Atlas hover/click or 3D click
+  highlightedObject3D: HighlightedObject3D | null;
+
   // Scene system
   activeScene: CanvasScene;
   pendingStarSystem: string | null; // pre-mounted next star for star-to-star hops
   pendingStarGalaxyPos: [number, number, number] | null;
 
+  setHighlightedObject: (obj: HighlightedObject3D | null) => void;
   toggleOctree: () => void;
   toggleConstellations: () => void;
   selectPlanet: (planet: PlanetData | null) => void;
@@ -53,6 +62,9 @@ interface AppState {
 
   // Spacecraft detail
   viewingSpacecraft: string | null;
+
+  // Teleport: instant camera placement (no flight animation)
+  teleportToTarget: (position: THREE.Vector3, lookAt?: THREE.Vector3) => void;
 
   // Scene swap
   swapToStarSystem: (systemId: string, galaxyPosition: [number, number, number]) => void;
@@ -78,10 +90,16 @@ export const useAppStore = create<AppState>((set, get) => ({
   showConstellations: true,
   webglLost: false,
 
+  highlightedObject3D: null,
+
   activeScene: { type: 'galaxy' } as CanvasScene,
   pendingStarSystem: null,
   pendingStarGalaxyPos: null,
   viewingSpacecraft: null,
+
+  setHighlightedObject: (obj) => {
+    set({ highlightedObject3D: obj });
+  },
 
   selectPlanet: (planet) => {
     set({ selectedPlanet: planet });
@@ -151,6 +169,29 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setWebGLLost: (lost) => {
     set({ webglLost: lost });
+  },
+
+  // --- Teleport (instant camera jump) ---
+
+  teleportToTarget: (position, lookAt) => {
+    if (flightState.active) return;
+
+    // Set worldOffset directly (camera is always at origin)
+    worldOffset.copy(position);
+
+    // Orient camera toward lookAt point (or forward along -Z)
+    if (lookAt) {
+      const dir = new THREE.Vector3().subVectors(lookAt, position).normalize();
+      const mat = new THREE.Matrix4().lookAt(
+        new THREE.Vector3(),
+        dir,
+        new THREE.Vector3(0, 1, 0),
+      );
+      cameraQuat.setFromRotationMatrix(mat);
+    }
+
+    // Clear any pending flight
+    set({ flyTarget: null });
   },
 
   // --- Scene swap ---

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import * as THREE from 'three';
 import { SolarSystem } from './components/SolarSystem';
 import { SensorReadout } from './components/SensorReadout';
 import { POIPanel } from './components/POIPanel';
@@ -6,6 +7,8 @@ import { StarTooltip } from './components/StarTooltip';
 import { DebugOverlay } from './components/DebugOverlay';
 import { WebGLErrorBoundary } from './components/WebGLErrorBoundary';
 import { useAppStore } from './stores/useAppStore';
+import { PLANETS } from './data/planets';
+import { flyToTarget } from './core/flyTo';
 import { SolarCompass } from './components/ui/SolarCompass';
 import { MainHUD } from './components/ui/MainHUD';
 import { DetailPanel } from './components/ui/DetailPanel';
@@ -25,20 +28,58 @@ function App() {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const paletteResetRef = useRef<(() => void) | null>(null);
 
-  // Global keydown: "/" or "F" opens command palette (skip when input focused)
+  // Global keydown: "/" or "F" opens command palette, 1-8 planets, 0/H sun, Backspace galaxy
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement)?.isContentEditable) return;
+      if (isCommandPaletteOpen) return;
+
+      // "/" or "F" — open command palette
       if (e.key === '/' || e.key === 'f' || e.key === 'F') {
         e.preventDefault();
         paletteResetRef.current?.();
         setIsCommandPaletteOpen(true);
+        return;
+      }
+
+      // 1-8 — teleport to planet by order (1=Mercury … 8=Neptune)
+      const digit = parseInt(e.key, 10);
+      if (digit >= 1 && digit <= 8) {
+        e.preventDefault();
+        const store = useAppStore.getState();
+        if (store.activeScene.type !== 'galaxy') {
+          store.swapToGalaxy();
+        }
+        store.selectPlanet(PLANETS[digit - 1]);
+        return;
+      }
+
+      // 0 or H — fly to Sun (home)
+      if (e.key === '0' || e.key === 'h' || e.key === 'H') {
+        e.preventDefault();
+        const store = useAppStore.getState();
+        if (store.activeScene.type !== 'galaxy') {
+          store.swapToGalaxy();
+        }
+        store.selectPlanet(null);
+        flyToTarget({
+          position: new THREE.Vector3(0, 5, 20),
+          label: 'Слънце',
+        });
+        return;
+      }
+
+      // Backspace — return to galaxy view
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        useAppStore.getState().swapToGalaxy();
+        return;
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, []);
+  }, [isCommandPaletteOpen]);
 
   const closeCommandPalette = useCallback(() => setIsCommandPaletteOpen(false), []);
   const openCommandPalette = useCallback(() => { paletteResetRef.current?.(); setIsCommandPaletteOpen(true); }, []);

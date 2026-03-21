@@ -129,3 +129,6 @@
 .sensor-enter { animation: sensor-in 0.25s ease-out both; }
 .sensor-exit { animation: sensor-out 0.2s ease-in both; pointer-events: none; }
 .sensor-tether { animation: tether-dash 0.8s linear infinite; }
+
+/* --- Navigation Selector --- */
+@keyframes nav-selector-slide { from { opacity: 0; max-height: 0; transform: translateY(-8px); } to { opacity: 1; max-height: 200px; transform: translateY(0); } }

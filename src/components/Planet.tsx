@@ -51,6 +51,13 @@ const RING_SEEDS: Record<
 // Module-level scratch vector for getWorldPosition — avoids allocation in useFrame
 const _worldPos = new THREE.Vector3();
 
+// Selection ring scratch objects (module-level per CLAUDE.md rules)
+const _ringQuat = new THREE.Quaternion();
+const _ringEuler = new THREE.Euler();
+const RING_TILT_RAD = 15 * (Math.PI / 180); // 15° tilt from camera-facing
+const RING_ROT_SPEED = 0.2; // rad/sec
+const RING_COLOR = new THREE.Color('#3edae0'); // teal — planet category color
+
 // Per-planet atmosphere colors (Fresnel glow)
 const ATMOSPHERE_COLORS: Record<string, string> = {
   mercury: '#8888aa',
@@ -215,6 +222,7 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
 
   const groupRef = useRef<THREE.Group>(null!);
   const meshRef = useRef<THREE.Mesh>(null!);
+  const selRingRef = useRef<THREE.Mesh>(null!);
   const moonRefs = useRef<(THREE.Group | null)[]>([]);
 
   const hoveredRef = useRef(false);
@@ -350,6 +358,29 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
   useDispose(ringGeo);
   useDispose(ringMat);
 
+  // Selection ring: PRD §6A — teal ring around planet when highlighted
+  const selRingGeo = useMemo(
+    () => new THREE.RingGeometry(data.radius * 1.25, data.radius * 1.35, 64),
+    [data.radius],
+  );
+  const selRingMat = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        color: RING_COLOR,
+        transparent: true,
+        opacity: 0.5,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    [],
+  );
+  useDispose(selRingGeo);
+  useDispose(selRingMat);
+
+  // Track whether this planet is highlighted (set in useFrame, used for conditional render)
+  const isHighlightedRef = useRef(false);
+
   // Rotation speed: gentle visible rotation, not frantic spinning
   // Full rotation in ~30-120 seconds depending on real period
   const rotSpeed = useMemo(() => {
@@ -438,6 +469,38 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
       moonGroup.position.x = mx;
       moonGroup.position.z = mz;
     }
+
+    // Selection ring: check highlightedObject3D, animate rotation + opacity
+    const highlighted = useAppStore.getState().highlightedObject3D;
+    const isHL = highlighted?.type === 'planet' && highlighted.id === data.name;
+    isHighlightedRef.current = isHL;
+
+    if (selRingRef.current) {
+      if (isHL) {
+        selRingRef.current.visible = true;
+        // Slow rotation around ring normal
+        selRingRef.current.rotation.z += RING_ROT_SPEED * 0.016;
+
+        // Face camera with 15° tilt
+        _ringQuat.copy(camera.quaternion);
+        _ringEuler.setFromQuaternion(_ringQuat, 'YXZ');
+        _ringEuler.x += RING_TILT_RAD;
+        selRingRef.current.quaternion.setFromEuler(_ringEuler);
+
+        // Opacity: pulse on hover (0.3↔0.6), solid on selected (0.8)
+        const selected = useAppStore.getState().selectedPlanet;
+        const isPlanetSelected = selected?.name === data.name;
+        const mat = selRingRef.current.material as THREE.MeshBasicMaterial;
+        if (isPlanetSelected) {
+          mat.opacity = 0.8;
+        } else {
+          // Pulse: sin wave between 0.3 and 0.6
+          mat.opacity = 0.45 + 0.15 * Math.sin(t * Math.PI); // ~2sec cycle
+        }
+      } else {
+        selRingRef.current.visible = false;
+      }
+    }
   });
 
   const handleClick = useCallback(
@@ -446,6 +509,7 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
       e.stopPropagation();
       const store = useAppStore.getState();
       store.selectPlanet(data);
+      store.setHighlightedObject({ type: 'planet', id: data.name });
       // Immediately set camera target so follow starts this frame
       if (groupRef.current) {
         _worldPos.copy(groupRef.current.position);
@@ -513,25 +577,20 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
         </Text>
       </Billboard>
 
+      {/* Selection ring — shown when highlighted from Atlas or 3D click (PRD §6A) */}
+      <mesh
+        ref={selRingRef}
+        visible={false}
+        geometry={selRingGeo}
+        material={selRingMat}
+      />
+
       {isSelected && (
-        <>
-          {/* Selection ring — thin glowing circle around planet */}
-          <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[data.radius * 1.6, data.radius * 1.7, 64]} />
-            <meshBasicMaterial
-              color="#88ccff"
-              transparent
-              opacity={0.6}
-              side={THREE.DoubleSide}
-              depthWrite={false}
-            />
-          </mesh>
-          <Html position={[0, data.radius + 0.5, 0]} center>
-            <div className="bg-black/70 backdrop-blur px-3 py-1 rounded-full text-white text-sm whitespace-nowrap border border-white/20">
-              {data.nameBg}
-            </div>
-          </Html>
-        </>
+        <Html position={[0, data.radius + 0.5, 0]} center>
+          <div className="bg-black/70 backdrop-blur px-3 py-1 rounded-full text-white text-sm whitespace-nowrap border border-white/20">
+            {data.nameBg}
+          </div>
+        </Html>
       )}
 
       {data.ring && ringGeo && ringMat && (
