@@ -7,6 +7,8 @@ import { DebugOverlay } from './components/DebugOverlay';
 import { WebGLErrorBoundary } from './components/WebGLErrorBoundary';
 import { useAppStore } from './stores/useAppStore';
 import { SolarCompass } from './components/ui/SolarCompass';
+import { MainHUD } from './components/ui/MainHUD';
+import { DetailPanel } from './components/ui/DetailPanel';
 import './components/ui/glass.css';
 import './App.css';
 
@@ -132,6 +134,12 @@ function App() {
       <div className="absolute top-2 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
         <SolarCompass />
       </div>
+
+      {/* ═══ MAIN HUD — left panel ═══ */}
+      <MainHUD />
+
+      {/* ═══ DETAIL PANEL — right, opens on object selection ═══ */}
+      <DetailPanel />
 
       <StarTooltip />
       <DebugOverlay />
