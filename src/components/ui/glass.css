@@ -121,3 +121,11 @@
 .hud-scroll::-webkit-scrollbar-track { background: transparent; }
 .hud-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 2px; }
 .hud-scroll::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.2); }
+
+/* --- Sensor Readout --- */
+@keyframes sensor-in { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+@keyframes sensor-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.95); } }
+@keyframes tether-dash { to { stroke-dashoffset: -20; } }
+.sensor-enter { animation: sensor-in 0.25s ease-out both; }
+.sensor-exit { animation: sensor-out 0.2s ease-in both; pointer-events: none; }
+.sensor-tether { animation: tether-dash 0.8s linear infinite; }

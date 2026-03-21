@@ -1,6 +1,6 @@
-import { useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { SolarSystem } from './components/SolarSystem';
-import { InfoPanel } from './components/InfoPanel';
+import { SensorReadout } from './components/SensorReadout';
 import { POIPanel } from './components/POIPanel';
 import { StarTooltip } from './components/StarTooltip';
 import { DebugOverlay } from './components/DebugOverlay';
@@ -9,6 +9,7 @@ import { useAppStore } from './stores/useAppStore';
 import { SolarCompass } from './components/ui/SolarCompass';
 import { MainHUD } from './components/ui/MainHUD';
 import { DetailPanel } from './components/ui/DetailPanel';
+import { CommandPalette } from './components/ui/CommandPalette';
 import './components/ui/glass.css';
 import './App.css';
 
@@ -19,6 +20,28 @@ function App() {
   const viewingConstellation = useAppStore((s) => s.viewingConstellation);
   const sceneFading = useAppStore((s) => s.sceneFading);
   const activeScene = useAppStore((s) => s.activeScene);
+
+  // Command palette state
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const paletteResetRef = useRef<(() => void) | null>(null);
+
+  // Global keydown: "/" or "F" opens command palette (skip when input focused)
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement)?.isContentEditable) return;
+      if (e.key === '/' || e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        paletteResetRef.current?.();
+        setIsCommandPaletteOpen(true);
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
+
+  const closeCommandPalette = useCallback(() => setIsCommandPaletteOpen(false), []);
+  const openCommandPalette = useCallback(() => { paletteResetRef.current?.(); setIsCommandPaletteOpen(true); }, []);
 
   // Clear sceneFading after scene swap settles
   useEffect(() => {
@@ -101,7 +124,7 @@ function App() {
       </div>
 
       {/* ═══ MAIN HUD — left panel ═══ */}
-      <MainHUD />
+      <MainHUD onOpenSearch={openCommandPalette} />
 
       {/* ═══ DETAIL PANEL — right, opens on object selection ═══ */}
       <DetailPanel />
@@ -111,7 +134,10 @@ function App() {
       <StarTooltip />
       <DebugOverlay />
       {!viewingConstellation && <POIPanel />}
-      <InfoPanel />
+      <SensorReadout />
+
+      {/* ═══ COMMAND PALETTE — "/" or "F" to open ═══ */}
+      <CommandPalette isOpen={isCommandPaletteOpen} onClose={closeCommandPalette} resetRef={paletteResetRef} />
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { getCosmicObjectsByCategory, type EducationalEntry } from '../../data/co
 
 // ── Types ──
 
-interface Mission {
+export interface Mission {
   id: string;
   name: string;
   nameBg: string;
@@ -55,7 +55,7 @@ const COSMIC_ID_TO_MISSION_ID: Record<string, string> = {
 // ── Mission data (~30 key missions) ──
 // hasModel is true when a matching GLB exists in public/models/spacecraft/
 
-const MISSIONS: Mission[] = [
+export const MISSIONS: Mission[] = [
   // ── Active ──
   { id: 'iss',              name: 'ISS',                     nameBg: 'МКС',                   agency: 'NASA',  year: 1998, status: 'active',    target: 'Земна орбита',    description: 'Международна космическа станция — обитаем лабораторен комплекс на 408 км орбита.', hasModel: true },
   { id: 'jwst',             name: 'JWST',                    nameBg: 'Джеймс Уеб',            agency: 'NASA',  year: 2021, status: 'active',    target: 'Точка L2',        description: 'Най-мощният космически телескоп — наблюдава Вселената в инфрачервен спектър.', hasModel: true },

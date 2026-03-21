@@ -6,8 +6,9 @@ import { useAppStore } from '../../stores/useAppStore';
 import { resolveStarName } from '../../core/displayNames';
 import { PLANETS } from '../../data/planets';
 import { CONSTELLATION_NAMES_BG } from '../../data/constellationNames';
+import { NEBULAE } from '../../data/nebulae';
 import { ConstellationsContent, DeepSpaceContent } from './MainHUDContent';
-import { MissionsContent } from './MissionsContent';
+import { MissionsContent, MISSIONS } from './MissionsContent';
 import { ItemOverlay, type OverlayRow } from './ItemOverlay';
 import { getCosmicObjectsByCategory, type EducationalEntry } from '../../data/contentAccess';
 
@@ -85,22 +86,52 @@ const PLANET_MISSIONS: Record<string, string[]> = {
   Neptune: ['Voyager 2'],
 };
 
-export function MainHUD() {
+export function MainHUD({ onOpenSearch }: { onOpenSearch?: () => void }) {
   const atlasState: PanelState = usePanelStore((s) => s.panels.atlas);
-  const [activeCategory, setActiveCategory] = useState<Category | null>(null);
+  const [activeCategory, setActiveCategory] = useState<Category>('solar-system');
   const [search, setSearch] = useState('');
+  const [selectedItemLabel, setSelectedItemLabel] = useState<string | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   const breadcrumb = useBreadcrumb();
-  const handleCategory = useCallback((id: Category) => { setActiveCategory((prev) => (prev === id ? null : id)); }, []);
+  const handleCategory = useCallback((id: Category) => { setActiveCategory(id); setSelectedItemLabel(null); }, []);
 
   const handleItemDetail = useCallback((label: string, _type: SelectedObject['type'] = 'planet') => {
-    const catDef = activeCategory ? CATEGORIES.find((c) => c.id === activeCategory) : null;
+    const catDef = CATEGORIES.find((c) => c.id === activeCategory);
     const rgb = catDef?.rgb ?? [62, 218, 224] as [number, number, number];
+    setSelectedItemLabel(label);
     usePanelStore.getState().selectObject({ label, type: _type, rgb });
   }, [activeCategory]);
 
-  const activeDef = activeCategory ? CATEGORIES.find((c) => c.id === activeCategory) : null;
-  const colorVars = activeDef ? catColorVars(activeDef.rgb) : catColorVars([62, 218, 224]);
+  // Keyboard: left/right arrow keys cycle categories
+  useEffect(() => {
+    const el = panelRef.current;
+    if (!el) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        setActiveCategory((prev) => {
+          const idx = CATEGORIES.findIndex((c) => c.id === prev);
+          const next = e.key === 'ArrowRight' ? (idx + 1) % CATEGORIES.length : (idx - 1 + CATEGORIES.length) % CATEGORIES.length;
+          return CATEGORIES[next].id;
+        });
+        setSelectedItemLabel(null);
+      }
+    };
+    el.addEventListener('keydown', handleKeyDown);
+    return () => el.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // Category item counts
+  const categoryCounts = useMemo<Record<Category, number>>(() => ({
+    'solar-system': PLANETS.length,
+    'constellations': Object.keys(CONSTELLATION_NAMES_BG).length,
+    'deep-space': NEBULAE.length,
+    'missions': MISSIONS.length,
+  }), []);
+
+  const activeDef = CATEGORIES.find((c) => c.id === activeCategory)!;
+  const colorVars = catColorVars(activeDef.rgb);
 
   if (atlasState === 'hidden') return null;
 
@@ -113,12 +144,16 @@ export function MainHUD() {
           const r = cat.rgb[0], g = cat.rgb[1], b = cat.rgb[2];
           return <button key={cat.id} onClick={() => { usePanelStore.getState().open('atlas'); setActiveCategory(cat.id); }} style={{ width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, borderRadius: 4, background: isActive ? `rgba(${r},${g},${b},0.1)` : 'none', border: 'none', color: isActive ? `rgb(${r},${g},${b})` : '#666', cursor: 'pointer', transition: 'all 0.2s', boxShadow: isActive ? `0 0 12px rgba(${r},${g},${b},0.2)` : 'none' }} onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.color = '#aaa'; }} onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.color = '#666'; }} title={cat.label}>{cat.icon}</button>;
         })}
+        {/* Search button */}
+        {onOpenSearch && (
+          <button onClick={onOpenSearch} style={{ width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, borderRadius: 4, background: 'none', border: 'none', color: '#555', cursor: 'pointer', transition: 'color 0.2s', marginTop: 'auto', marginBottom: 14 }} onMouseEnter={(e) => { e.currentTarget.style.color = '#3edae0'; }} onMouseLeave={(e) => { e.currentTarget.style.color = '#555'; }} title="Търси навсякъде ( / )">⌕</button>
+        )}
       </div>
     );
   }
 
   return (
-    <div className="hud-slide-left" style={{ ...colorVars, position: 'absolute', top: 0, left: 0, bottom: 0, width: '30vw', minWidth: 340, maxWidth: 560, zIndex: 30, display: 'flex', flexDirection: 'column', overflow: 'hidden', pointerEvents: 'auto', background: 'rgba(255, 255, 255, 0.07)', backdropFilter: 'blur(8px) saturate(1.2)', WebkitBackdropFilter: 'blur(8px) saturate(1.2)', border: '0.5px solid rgba(255, 255, 255, 0.06)', borderRadius: 3, color: '#e0e0e0', boxShadow: 'inset 0 0 30px rgba(0,0,0,0.15), 0 0 40px rgba(0,0,0,0.3), 0 8px 32px rgba(0,0,0,0.2)' }}>
+    <div ref={panelRef} tabIndex={-1} className="hud-slide-left" style={{ ...colorVars, position: 'absolute', top: 0, left: 0, bottom: 0, width: '30vw', minWidth: 340, maxWidth: 560, zIndex: 30, display: 'flex', flexDirection: 'column', overflow: 'hidden', pointerEvents: 'auto', background: 'rgba(255, 255, 255, 0.07)', backdropFilter: 'blur(8px) saturate(1.2)', WebkitBackdropFilter: 'blur(8px) saturate(1.2)', border: '0.5px solid rgba(255, 255, 255, 0.06)', borderRadius: 3, color: '#e0e0e0', boxShadow: 'inset 0 0 30px rgba(0,0,0,0.15), 0 0 40px rgba(0,0,0,0.3), 0 8px 32px rgba(0,0,0,0.2)', outline: 'none' }}>
       <div style={{ position: 'absolute', top: 0, right: 0, width: 2, height: '100%', zIndex: 3, pointerEvents: 'none', overflow: 'hidden', background: 'rgba(255,255,255,0.06)' }}><OrganicBeam /></div>
       <div style={{ padding: '14px 16px 12px', flexShrink: 0 }}>
         {/* Row 1: hamburger + title + close */}
@@ -157,7 +192,11 @@ export function MainHUD() {
           const isActive = activeCategory === cat.id;
           const btnVars = catColorVars(cat.rgb);
           const r = cat.rgb[0], g = cat.rgb[1], b = cat.rgb[2];
-          return <button key={cat.id} onClick={() => handleCategory(cat.id)} style={{ ...btnVars, flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '11px 6px', borderRadius: 5, cursor: 'pointer', transition: 'all 0.3s ease', fontSize: 13, fontWeight: 600, letterSpacing: '0.02em', textAlign: 'center', lineHeight: 1.3, border: isActive ? `1px solid rgba(${r},${g},${b},0.15)` : '1px solid rgba(255,255,255,0.02)', background: isActive ? `radial-gradient(ellipse at 50% 60%, rgba(${r},${g},${b},0.06) 0%, rgba(${r},${g},${b},0.12) 70%, rgba(${r},${g},${b},0.18) 100%)` : 'rgba(255,255,255,0.02)', color: isActive ? `rgb(${r},${g},${b})` : 'rgba(255,255,255,0.45)', boxShadow: isActive ? `inset 0 0 30px rgba(${r},${g},${b},0.25), inset 0 0 12px rgba(${r},${g},${b},0.18), inset 0 0 4px rgba(${r},${g},${b},0.1), 0 0 40px rgba(${r},${g},${b},0.35), 0 0 18px rgba(${r},${g},${b},0.25), 0 0 6px rgba(${r},${g},${b},0.4), 0 2px 8px rgba(0,0,0,0.3)` : 'inset 0 1px 2px rgba(0,0,0,0.15)', overflow: 'visible' }}>{cat.label}</button>;
+          const count = categoryCounts[cat.id];
+          return <button key={cat.id} onClick={() => handleCategory(cat.id)} style={{ ...btnVars, flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '11px 6px 9px', borderRadius: '5px 5px 0 0', cursor: 'pointer', transition: 'all 0.3s ease', fontSize: 13, fontWeight: 600, letterSpacing: '0.02em', textAlign: 'center', lineHeight: 1.3, position: 'relative', border: isActive ? `1px solid rgba(${r},${g},${b},0.15)` : '1px solid rgba(255,255,255,0.02)', borderBottom: isActive ? `2px solid rgb(${r},${g},${b})` : '2px solid transparent', background: isActive ? `radial-gradient(ellipse at 50% 60%, rgba(${r},${g},${b},0.06) 0%, rgba(${r},${g},${b},0.12) 70%, rgba(${r},${g},${b},0.18) 100%)` : 'rgba(255,255,255,0.02)', color: isActive ? `rgb(${r},${g},${b})` : 'rgba(255,255,255,0.45)', boxShadow: isActive ? `inset 0 0 30px rgba(${r},${g},${b},0.25), inset 0 0 12px rgba(${r},${g},${b},0.18), inset 0 0 4px rgba(${r},${g},${b},0.1), 0 0 40px rgba(${r},${g},${b},0.35), 0 0 18px rgba(${r},${g},${b},0.25), 0 0 6px rgba(${r},${g},${b},0.4), 0 2px 8px rgba(0,0,0,0.3)` : 'inset 0 1px 2px rgba(0,0,0,0.15)', overflow: 'visible' }}>
+            {cat.label}
+            <span style={{ position: 'absolute', top: 4, right: 5, fontSize: 8, fontWeight: 500, letterSpacing: '0.04em', color: isActive ? `rgba(${r},${g},${b},0.6)` : 'rgba(255,255,255,0.2)' }}>{count}</span>
+          </button>;
         })}
       </div>
       <div style={{ padding: '0 16px 14px', position: 'relative', flexShrink: 0 }}>
@@ -165,14 +204,13 @@ export function MainHUD() {
         <input type="text" placeholder="Търси навсякъде..." value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: '100%', padding: '10px 14px 10px 38px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 5, fontSize: 13, color: '#ddd', outline: 'none' }} />
       </div>
       <div style={{ padding: '0 16px', flexShrink: 0 }}>
-        <AnimatedDashedLine color={activeDef ? `rgb(${activeDef.rgb[0]},${activeDef.rgb[1]},${activeDef.rgb[2]})` : 'white'} opacity={activeDef ? 0.3 : 0.1} speed={1.5} />
+        <AnimatedDashedLine color={`rgb(${activeDef.rgb[0]},${activeDef.rgb[1]},${activeDef.rgb[2]})`} opacity={0.3} speed={1.5} />
       </div>
       <div className="hud-scroll" style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', position: 'relative' }}>
-        {!activeCategory && !search && <div style={{ padding: '48px 24px', textAlign: 'center', color: '#666', fontSize: 13 }}>Избери категория или потърси обект</div>}
-        {activeCategory === 'solar-system' && activeDef && <SolarSystemContent search={search} onDetail={handleItemDetail} rgb={activeDef.rgb} />}
-        {activeCategory === 'constellations' && activeDef && <ConstellationsContent search={search} onDetail={handleItemDetail} rgb={activeDef.rgb} />}
-        {activeCategory === 'deep-space' && activeDef && <DeepSpaceContent search={search} onDetail={handleItemDetail} rgb={activeDef.rgb} />}
-        {activeCategory === 'missions' && activeDef && <MissionsContent search={search} onDetail={handleItemDetail} rgb={activeDef.rgb} />}
+        {activeCategory === 'solar-system' && <SolarSystemContent search={search} onDetail={handleItemDetail} rgb={activeDef.rgb} selectedLabel={selectedItemLabel} />}
+        {activeCategory === 'constellations' && <ConstellationsContent search={search} onDetail={handleItemDetail} rgb={activeDef.rgb} />}
+        {activeCategory === 'deep-space' && <DeepSpaceContent search={search} onDetail={handleItemDetail} rgb={activeDef.rgb} />}
+        {activeCategory === 'missions' && <MissionsContent search={search} onDetail={handleItemDetail} rgb={activeDef.rgb} />}
       </div>
     </div>
   );
@@ -215,7 +253,7 @@ const COSMIC_NAMES_BG: Record<string, string> = {
 
 type CosmicOverlayData = { id: string; entry: EducationalEntry; sectionTitle: string };
 
-function SolarSystemContent({ search, onDetail, rgb }: { search: string; onDetail: (label: string, type?: SelectedObject['type']) => void; rgb: [number, number, number] }) {
+function SolarSystemContent({ search, onDetail, rgb, selectedLabel }: { search: string; onDetail: (label: string, type?: SelectedObject['type']) => void; rgb: [number, number, number]; selectedLabel: string | null }) {
   const [overlayPlanet, setOverlayPlanet] = useState<string | null>(null);
   const [cosmicOverlay, setCosmicOverlay] = useState<CosmicOverlayData | null>(null);
   const [asteroids, setAsteroids] = useState<Record<string, EducationalEntry>>({});
@@ -284,17 +322,22 @@ function SolarSystemContent({ search, onDetail, rgb }: { search: string; onDetai
       <div style={{ padding: '4px 20px 8px' }}><AnimatedDashedLine color={hoverColor} opacity={0.15} speed={2} /></div>
 
       {/* Planets */}
-      {filteredPlanets.map((planet) => (
-        <button key={planet.name} onClick={() => { setOverlayPlanet(planet.name); }}
-          style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 20px', width: '100%', background: 'none', border: 'none', color: '#ddd', cursor: 'pointer', transition: 'background 0.2s, color 0.2s', fontSize: 14, textAlign: 'left' }}
-          onMouseEnter={(e) => { e.currentTarget.style.background = hoverBg; e.currentTarget.style.color = hoverColor; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; e.currentTarget.style.color = '#ddd'; }}>
-          <span style={{ color: '#555', fontSize: 8 }}>●</span>
-          <span style={{ flex: 1 }}>{planet.nameBg}</span>
-          <span style={{ fontSize: 12, color: '#777', fontWeight: 400, flexShrink: 0 }}>{planet.info.diameter}</span>
-          {planet.info.moons > 0 && <span style={{ fontSize: 11, color: '#555', marginLeft: 4, flexShrink: 0 }}>{planet.info.moons} 🌑</span>}
-        </button>
-      ))}
+      {filteredPlanets.map((planet) => {
+        const isSelected = selectedLabel === planet.nameBg;
+        const r = rgb[0], g = rgb[1], b = rgb[2];
+        return (
+          <button key={planet.name} onClick={() => { setOverlayPlanet(planet.name); }}
+            style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 20px', width: '100%', background: isSelected ? `rgba(${r},${g},${b},0.08)` : 'none', border: 'none', borderLeft: isSelected ? `2px solid rgba(${r},${g},${b},0.6)` : '2px solid transparent', color: isSelected ? `rgb(${r},${g},${b})` : '#ddd', cursor: 'pointer', transition: 'background 0.2s, color 0.2s', fontSize: 14, textAlign: 'left', borderRadius: 4 }}
+            onMouseEnter={(e) => { if (!isSelected) { e.currentTarget.style.background = hoverBg; e.currentTarget.style.color = hoverColor; } }}
+            onMouseLeave={(e) => { if (!isSelected) { e.currentTarget.style.background = 'none'; e.currentTarget.style.color = '#ddd'; } }}>
+            <span style={{ color: '#555', fontSize: 8 }}>●</span>
+            <span style={{ flex: 1 }}>{planet.nameBg}</span>
+            <span className="fly-to-badge" style={{ flexShrink: 0 }} onClick={(e) => { e.stopPropagation(); onDetail(planet.nameBg); }}>↗</span>
+            <span style={{ fontSize: 12, color: '#777', fontWeight: 400, flexShrink: 0 }}>{planet.info.diameter}</span>
+            {planet.info.moons > 0 && <span style={{ fontSize: 11, color: '#555', marginLeft: 4, flexShrink: 0 }}>{planet.info.moons} 🌑</span>}
+          </button>
+        );
+      })}
 
       {/* Dwarf planets */}
       <SsSection title="ПЛАНЕТИ ДЖУДЖЕТА" entries={dwarfPlanets} search={q} hoverColor={hoverColor} hoverBg={hoverBg} rgb={rgb} onSelect={(id, entry) => setCosmicOverlay({ id, entry, sectionTitle: 'Планета джудже' })} />
