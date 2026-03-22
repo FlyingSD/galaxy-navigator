@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { usePanelStore } from '../../stores/usePanelStore';
 import {
   getPlanetContent, getConstellationContent, getDSOContent,
@@ -11,10 +12,12 @@ import { PLANETS } from '../../data/planets';
 import { CONSTELLATION_NAMES_BG } from '../../data/constellationNames';
 import { STAR_SYSTEMS } from '../../data/starSystems';
 import { BRIGHT_NAMES_BG } from '../../data/brightStars';
-import { enrichMission, fetchSmallBody, fetchNasaImages, fetchExoplanetDetails } from '../../services/nasaService';
+import { enrichMission, fetchSmallBody, fetchNasaImages, fetchExoplanetDetails, type NasaImage } from '../../services/nasaService';
+import { AnimatedDashedLine } from './HudAnimations';
+import { ImageLightbox } from './ImageLightbox';
 
-type CodexTab = 'science' | 'mythology' | 'observation';
-const TAB_LABELS: Record<CodexTab, string> = { science: 'НАУКА', mythology: 'МИТОЛОГИЯ', observation: 'НАБЛЮДЕНИЕ' };
+type CodexTab = 'science' | 'mythology' | 'observation' | 'gallery';
+const TAB_LABELS: Record<CodexTab, string> = { science: 'НАУКА', mythology: 'МИТОЛОГИЯ', observation: 'НАБЛЮДЕНИЕ', gallery: 'ГАЛЕРИЯ' };
 
 // Content from any source, normalized
 interface CodexData {
@@ -32,22 +35,51 @@ interface CodexData {
   culturalMythology?: Record<string, { name: string; nameBg?: string; descriptionBg?: string; constellationName?: string }>;
 }
 
-export function StellarCodex({ title }: { title?: string }) {
+export interface CodexMeta {
+  thumbnail: string | null;
+  subtitle: string | null;
+}
+
+export function StellarCodex({ title, onMeta }: { title?: string; onMeta?: (meta: CodexMeta) => void }) {
   const selectedObject = usePanelStore((s) => s.selectedObject);
   const [activeTab, setActiveTab] = useState<CodexTab>('science');
   const [data, setData] = useState<CodexData | null>(null);
   const [loading, setLoading] = useState(false);
+  const [galleryImages, setGalleryImages] = useState<NasaImage[]>([]);
+  const [galleryLoading, setGalleryLoading] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const galleryFetched = useRef(false);
+  const scanPlayedFor = useRef<string>('');
   const handleTab = useCallback((tab: CodexTab) => setActiveTab(tab), []);
 
   const label = title ?? selectedObject?.label ?? '';
   const objType = selectedObject?.type ?? 'star';
 
+  // Track whether we should play scan animation (only once per object)
+  const shouldScan = label !== scanPlayedFor.current;
+  if (data && shouldScan) {
+    scanPlayedFor.current = label;
+  }
+
+  // Load gallery images when gallery tab is first selected
+  useEffect(() => {
+    if (activeTab !== 'gallery' || galleryFetched.current || !label) return;
+    galleryFetched.current = true;
+    setGalleryLoading(true);
+    void fetchNasaImages(label, 12).then((imgs) => {
+      setGalleryImages(imgs);
+      setGalleryLoading(false);
+    }).catch(() => setGalleryLoading(false));
+  }, [activeTab, label]);
+
   // Load content: static data first, then Wikipedia enrichment for empty fields
   useEffect(() => {
-    if (!label) { setData(null); return; }
+    if (!label) { setData(null); onMeta?.({ thumbnail: null, subtitle: null }); return; }
     let cancelled = false;
     setLoading(true);
     setActiveTab('science');
+    galleryFetched.current = false;
+    setGalleryImages([]);
 
     (async () => {
       // Step 1: Load from static JSON (fast)
@@ -55,6 +87,10 @@ export function StellarCodex({ title }: { title?: string }) {
       if (cancelled) return;
       setData(staticData);
       setLoading(false);
+
+      // Pass metadata to parent (thumbnail + subtitle)
+      const subtitle = resolveSubtitle(label, objType);
+      onMeta?.({ thumbnail: staticData?.thumbnail ?? null, subtitle });
 
       // Step 2: Enrich from Wikipedia + NASA APIs (async, updates UI when done)
       if (staticData) {
@@ -122,12 +158,14 @@ export function StellarCodex({ title }: { title?: string }) {
           if (!cancelled && images.length > 0 && images[0].thumbnailUrl) {
             current = { ...current, thumbnail: images[0].thumbnailUrl };
             setData(current);
+            onMeta?.({ thumbnail: current.thumbnail, subtitle: resolveSubtitle(label, objType) });
           }
         }
       }
     })();
 
     return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [label, objType]);
 
   if (loading) {
@@ -149,69 +187,147 @@ export function StellarCodex({ title }: { title?: string }) {
     );
   }
 
+  // Determine which tabs have content — hide empty ones (PRD §4D: hide if no text available)
+  const hasMythology = !!(data.mythology || (data.culturalMythology && Object.values(data.culturalMythology).some((c) => c.descriptionBg)));
+  const hasObservation = !!(data.observation || data.features);
+  const visibleTabs: CodexTab[] = ['science'];
+  if (hasMythology) visibleTabs.push('mythology');
+  if (hasObservation) visibleTabs.push('observation');
+  visibleTabs.push('gallery');
+
+  // Scan animation variants (PRD §4E)
+  const scanVariants = {
+    hidden: { opacity: 0, y: 6 },
+    visible: (i: number) => ({ opacity: 1, y: 0, transition: { delay: 0.3 + i * 0.1, duration: 0.35, ease: 'easeOut' } }),
+  };
+  const tabBarVariants = {
+    hidden: { opacity: 0, x: 16 },
+    visible: { opacity: 1, x: 0, transition: { delay: 0.2, duration: 0.3, ease: 'easeOut' } },
+  };
+
   return (
-    <div>
+    <div style={{ position: 'relative' }}>
+      {/* Scanning line effect on new object (PRD §4E) */}
+      {shouldScan && (
+        <motion.div
+          initial={{ top: 0, opacity: 0.6 }}
+          animate={{ top: '100%', opacity: 0 }}
+          transition={{ duration: 1.2, ease: 'easeOut' }}
+          style={{
+            position: 'absolute', left: 0, width: '100%', height: 3, zIndex: 5,
+            background: 'linear-gradient(to bottom, transparent, rgba(100,210,255,0.5), transparent)',
+            pointerEvents: 'none',
+          }}
+        />
+      )}
+
       {/* Tabs */}
-      <div style={{ display: 'flex', borderBottom: '1px solid rgba(255,255,255,0.06)', margin: '0 20px' }}>
-        {(['science', 'mythology', 'observation'] as CodexTab[]).map((tab) => (
+      <motion.div
+        variants={shouldScan ? tabBarVariants : undefined}
+        initial={shouldScan ? 'hidden' : false}
+        animate="visible"
+        style={{ display: 'flex', borderBottom: '1px solid rgba(255,255,255,0.06)', margin: '0 20px' }}
+      >
+        {visibleTabs.map((tab) => (
           <button key={tab} className={`hud-tab ${activeTab === tab ? 'hud-tab-active' : ''}`}
             onClick={() => handleTab(tab)} style={{ flex: 1 }}>
             {TAB_LABELS[tab]}
           </button>
         ))}
-      </div>
+      </motion.div>
 
       {/* Content */}
       <div style={{ padding: '16px 20px 20px' }}>
-        {activeTab === 'science' && <ScienceTab data={data} />}
-        {activeTab === 'mythology' && <MythologyTab mythology={data.mythology} culturalMythology={data.culturalMythology} />}
-        {activeTab === 'observation' && <TextSection text={data.observation ?? data.features} fallback="Няма данни за наблюдение." />}
+        <AnimatePresence mode="wait">
+          {activeTab === 'science' && (
+            <motion.div key="science" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+              <ScienceTab data={data} shouldScan={shouldScan} scanVariants={scanVariants} />
+            </motion.div>
+          )}
+          {activeTab === 'mythology' && (
+            <motion.div key="mythology" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+              <MythologyTab mythology={data.mythology} culturalMythology={data.culturalMythology} />
+            </motion.div>
+          )}
+          {activeTab === 'observation' && (
+            <motion.div key="observation" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+              <TextSection text={data.observation ?? data.features} fallback="Няма данни за наблюдение." />
+            </motion.div>
+          )}
+          {activeTab === 'gallery' && (
+            <motion.div key="gallery" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+              <GalleryTab
+                images={galleryImages}
+                loading={galleryLoading}
+                onOpenLightbox={setLightboxIndex}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
+
+      {/* Lightbox portal — AnimatePresence wraps conditional for exit animation */}
+      <AnimatePresence>
+        {lightboxIndex != null && galleryImages.length > 0 && (
+          <ImageLightbox
+            images={galleryImages}
+            currentIndex={lightboxIndex}
+            onClose={() => setLightboxIndex(null)}
+            onNavigate={setLightboxIndex}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
 // ── Science tab ──
 
-function ScienceTab({ data }: { data: CodexData }) {
+interface ScanProps {
+  shouldScan: boolean;
+  scanVariants: { hidden: { opacity: number; y: number }; visible: (i: number) => Record<string, unknown> };
+}
+
+function ScienceTab({ data, shouldScan, scanVariants }: { data: CodexData } & ScanProps) {
+  let sectionIndex = 0;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Planet stats grid */}
-      {data.planetInfo && <PlanetStats info={data.planetInfo} />}
+      {data.planetInfo && <PlanetStats info={data.planetInfo} shouldScan={shouldScan} />}
 
       {/* Intro */}
       {data.intro && (
-        <div>
+        <motion.div custom={sectionIndex++} variants={shouldScan ? scanVariants : undefined} initial={shouldScan ? 'hidden' : false} animate="visible">
           <div className="hud-body">{data.intro}</div>
-        </div>
+        </motion.div>
       )}
 
       {/* Characteristics */}
       {data.characteristics && (
-        <div>
+        <motion.div custom={sectionIndex++} variants={shouldScan ? scanVariants : undefined} initial={shouldScan ? 'hidden' : false} animate="visible">
           <div style={{ fontSize: 11, fontWeight: 600, color: '#999', letterSpacing: '0.06em', marginBottom: 6 }}>ХАРАКТЕРИСТИКИ</div>
           <div className="hud-body">{data.characteristics}</div>
-        </div>
+        </motion.div>
       )}
 
       {/* Discovery */}
       {data.discovery && (
-        <div>
+        <motion.div custom={sectionIndex++} variants={shouldScan ? scanVariants : undefined} initial={shouldScan ? 'hidden' : false} animate="visible">
           <div style={{ fontSize: 11, fontWeight: 600, color: '#999', letterSpacing: '0.06em', marginBottom: 6 }}>ОТКРИТИЕ</div>
           <div className="hud-body">{data.discovery}</div>
-        </div>
+        </motion.div>
       )}
 
       {/* Facts */}
       {data.facts.length > 0 && (
-        <div>
+        <motion.div custom={sectionIndex++} variants={shouldScan ? scanVariants : undefined} initial={shouldScan ? 'hidden' : false} animate="visible">
           <div style={{ fontSize: 11, fontWeight: 600, color: '#999', letterSpacing: '0.06em', marginBottom: 6 }}>ИНТЕРЕСНИ ФАКТИ</div>
           <ul style={{ margin: 0, paddingLeft: 16 }}>
             {data.facts.slice(0, 5).map((f, i) => (
               <li key={i} className="hud-body" style={{ marginBottom: 6 }}>{f}</li>
             ))}
           </ul>
-        </div>
+        </motion.div>
       )}
 
       {/* No content fallback */}
@@ -224,7 +340,28 @@ function ScienceTab({ data }: { data: CodexData }) {
   );
 }
 
-function PlanetStats({ info }: { info: typeof PLANETS[number]['info'] }) {
+// SVG icon components for stat cells (PRD §4C)
+const STAT_ICONS: Record<string, JSX.Element> = {
+  'Диаметър': <svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="none" stroke="currentColor" strokeWidth="1" /></svg>,
+  'Разстояние': <svg width="14" height="10" viewBox="0 0 14 10"><line x1="1" y1="5" x2="13" y2="5" stroke="currentColor" strokeWidth="1" /><circle cx="1" cy="5" r="1.5" fill="currentColor" /><circle cx="13" cy="5" r="1.5" fill="currentColor" /></svg>,
+  'Ден': <svg width="10" height="10" viewBox="0 0 10 10"><path d="M5 1 A4 4 0 1 1 4.99 1" fill="none" stroke="currentColor" strokeWidth="1" /><path d="M5 1 L6.5 2.5" stroke="currentColor" strokeWidth="1" fill="none" /></svg>,
+  'Година': <svg width="12" height="10" viewBox="0 0 12 10"><ellipse cx="6" cy="5" rx="5" ry="3" fill="none" stroke="currentColor" strokeWidth="1" /></svg>,
+  'Спътници': <svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="3" fill="currentColor" /></svg>,
+  'Температура': <svg width="8" height="12" viewBox="0 0 8 12"><rect x="3" y="1" width="2" height="7" rx="1" fill="none" stroke="currentColor" strokeWidth="0.8" /><circle cx="4" cy="9.5" r="2" fill="none" stroke="currentColor" strokeWidth="0.8" /></svg>,
+};
+
+// Color accents for extreme stat values (PRD §4C) — hardcoded thresholds
+function getStatAccent(label: string, value: string): string | undefined {
+  const numStr = value.replace(/[^0-9.-]/g, '');
+  const num = parseFloat(numStr);
+  if (isNaN(num)) return undefined;
+  if (label === 'Температура' && num > 400) return 'rgba(232, 168, 64, 0.7)'; // amber — hottest
+  if (label === 'Спътници' && num >= 80) return 'rgba(62, 218, 224, 0.7)'; // teal — most moons
+  if (label === 'Диаметър' && num > 100000) return 'rgba(74, 222, 128, 0.7)'; // green — largest
+  return undefined;
+}
+
+function PlanetStats({ info, shouldScan }: { info: typeof PLANETS[number]['info']; shouldScan: boolean }) {
   const stats = [
     { label: 'Диаметър', value: info.diameter },
     { label: 'Разстояние', value: info.distanceFromSun },
@@ -235,14 +372,46 @@ function PlanetStats({ info }: { info: typeof PLANETS[number]['info'] }) {
   ];
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-      {stats.map((s) => (
-        <div key={s.label} className="glass-inner" style={{ padding: '10px 12px' }}>
-          <div style={{ fontSize: 9, fontWeight: 500, letterSpacing: '0.06em', color: '#777', textTransform: 'uppercase' }}>{s.label}</div>
-          <div style={{ fontSize: 13, fontWeight: 600, color: '#e8e8ed', marginTop: 4 }}>{s.value}</div>
-        </div>
-      ))}
+      {stats.map((s, i) => {
+        const accent = getStatAccent(s.label, s.value);
+        return (
+          <motion.div
+            key={s.label}
+            className="glass-inner"
+            style={{ padding: '10px 12px' }}
+            initial={shouldScan ? { opacity: 0, scale: 0.9 } : false}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={shouldScan ? { delay: 0.35 + i * 0.06, duration: 0.25, ease: 'easeOut' } : undefined}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 9, fontWeight: 500, letterSpacing: '0.06em', color: '#777', textTransform: 'uppercase' }}>
+              <span style={{ display: 'flex', alignItems: 'center', color: '#555' }}>{STAT_ICONS[s.label]}</span>
+              {s.label}
+            </div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: accent ?? '#e8e8ed', marginTop: 4 }}>{s.value}</div>
+          </motion.div>
+        );
+      })}
     </div>
   );
+}
+
+// Decorative SVG glyphs for culture entries (PRD §4D)
+function CultureGlyph({ culture }: { culture: string }) {
+  const lc = culture.toLowerCase();
+  // Greek column
+  if (lc.includes('greek') || lc.includes('гръц') || lc.includes('western'))
+    return <svg width="14" height="16" viewBox="0 0 14 16" style={{ opacity: 0.2 }}><rect x="2" y="2" width="10" height="2" rx="0.5" fill="currentColor" /><rect x="3" y="4" width="2" height="9" fill="currentColor" /><rect x="9" y="4" width="2" height="9" fill="currentColor" /><rect x="1" y="13" width="12" height="2" rx="0.5" fill="currentColor" /></svg>;
+  // Egyptian eye
+  if (lc.includes('egypt') || lc.includes('египет'))
+    return <svg width="16" height="12" viewBox="0 0 16 12" style={{ opacity: 0.2 }}><ellipse cx="8" cy="5" rx="6" ry="4" fill="none" stroke="currentColor" strokeWidth="1.2" /><circle cx="8" cy="5" r="2" fill="currentColor" /><line x1="8" y1="9" x2="10" y2="12" stroke="currentColor" strokeWidth="1" /></svg>;
+  // Chinese dragon simplified
+  if (lc.includes('chinese') || lc.includes('китай'))
+    return <svg width="16" height="14" viewBox="0 0 16 14" style={{ opacity: 0.2 }}><path d="M2 7 Q4 2 8 4 Q12 6 14 3" fill="none" stroke="currentColor" strokeWidth="1.2" /><path d="M8 4 Q10 8 12 10 Q14 12 14 11" fill="none" stroke="currentColor" strokeWidth="1" /></svg>;
+  // Norse rune (simplified Ansuz)
+  if (lc.includes('norse') || lc.includes('скандинав') || lc.includes('viking'))
+    return <svg width="12" height="16" viewBox="0 0 12 16" style={{ opacity: 0.2 }}><line x1="6" y1="1" x2="6" y2="15" stroke="currentColor" strokeWidth="1.2" /><line x1="6" y1="4" x2="10" y2="7" stroke="currentColor" strokeWidth="1" /><line x1="6" y1="8" x2="10" y2="11" stroke="currentColor" strokeWidth="1" /></svg>;
+  // Default: star shape
+  return <svg width="14" height="14" viewBox="0 0 14 14" style={{ opacity: 0.15 }}><path d="M7 1 L8.5 5 L13 5.5 L9.5 8.5 L10.5 13 L7 10.5 L3.5 13 L4.5 8.5 L1 5.5 L5.5 5 Z" fill="currentColor" /></svg>;
 }
 
 function MythologyTab({ mythology, culturalMythology }: { mythology: string | null; culturalMythology?: Record<string, { name: string; nameBg?: string; descriptionBg?: string; constellationName?: string }> }) {
@@ -256,15 +425,27 @@ function MythologyTab({ mythology, culturalMythology }: { mythology: string | nu
       {cultures.length > 0 && (
         <>
           <div style={{ fontSize: 11, fontWeight: 600, color: '#999', letterSpacing: '0.06em' }}>НЕБЕСНИ КУЛТУРИ</div>
-          {cultures.map((c) => (
+          {cultures.map((c, idx) => (
             <div key={c.name}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                <span style={{ fontSize: 12, fontWeight: 600, color: 'rgba(232,168,64,0.8)' }}>{c.nameBg ?? c.name}</span>
-                {c.constellationName && (
-                  <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', fontStyle: 'italic' }}>— „{c.constellationName}"</span>
-                )}
+              {/* Visual divider between cultures (PRD §4D) */}
+              {idx > 0 && (
+                <div style={{ margin: '0 0 16px' }}>
+                  <AnimatedDashedLine color="rgba(232,168,64,0.5)" opacity={0.3} />
+                </div>
+              )}
+              <div style={{ position: 'relative' }}>
+                {/* Culture glyph decoration (PRD §4D) */}
+                <div style={{ position: 'absolute', top: 0, right: 0, color: 'rgba(232,168,64,0.6)' }}>
+                  <CultureGlyph culture={c.name} />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: 'rgba(232,168,64,0.8)' }}>{c.nameBg ?? c.name}</span>
+                  {c.constellationName && (
+                    <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', fontStyle: 'italic' }}>— &bdquo;{c.constellationName}&ldquo;</span>
+                  )}
+                </div>
+                <div className="hud-body" style={{ paddingRight: 20 }}>{c.descriptionBg}</div>
               </div>
-              <div className="hud-body">{c.descriptionBg}</div>
             </div>
           ))}
         </>
@@ -278,6 +459,103 @@ function TextSection({ text, fallback }: { text: string | null; fallback: string
     return <div style={{ color: '#555', fontSize: 12, fontStyle: 'italic', padding: '20px 0' }}>{fallback}</div>;
   }
   return <div className="hud-body">{text}</div>;
+}
+
+// ── Gallery tab (PRD §4B) ──
+
+function GalleryTab({ images, loading, onOpenLightbox }: { images: NasaImage[]; loading: boolean; onOpenLightbox: (index: number) => void }) {
+  if (loading) {
+    return (
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} style={{
+            aspectRatio: '1', background: 'rgba(255,255,255,0.03)',
+            border: '1px solid rgba(255,255,255,0.06)', borderRadius: 4,
+            animation: 'pulse-placeholder 1.5s ease-in-out infinite',
+            animationDelay: `${i * 0.1}s`,
+          }} />
+        ))}
+      </div>
+    );
+  }
+
+  if (images.length === 0) {
+    return <div style={{ color: '#555', fontSize: 12, fontStyle: 'italic', padding: '20px 0' }}>Няма налични изображения.</div>;
+  }
+
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+      {images.map((img, i) => (
+        <GalleryCell key={i} image={img} onClick={() => onOpenLightbox(i)} />
+      ))}
+    </div>
+  );
+}
+
+function GalleryCell({ image, onClick }: { image: NasaImage; onClick: () => void }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <button
+      onClick={onClick}
+      style={{
+        position: 'relative', aspectRatio: '1', overflow: 'hidden',
+        background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)',
+        borderRadius: 4, cursor: 'pointer', padding: 0,
+        transition: 'border-color 0.2s',
+      }}
+      onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'rgba(100,210,255,0.3)'; }}
+      onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.06)'; }}
+    >
+      {!loaded && (
+        <div style={{
+          position: 'absolute', inset: 0,
+          background: 'rgba(255,255,255,0.03)',
+          animation: 'pulse-placeholder 1.5s ease-in-out infinite',
+        }} />
+      )}
+      {image.thumbnailUrl && (
+        <img
+          src={image.thumbnailUrl}
+          alt={image.title}
+          loading="lazy"
+          onLoad={() => setLoaded(true)}
+          style={{
+            width: '100%', height: '100%', objectFit: 'cover',
+            opacity: loaded ? 1 : 0, transition: 'opacity 0.3s',
+          }}
+        />
+      )}
+    </button>
+  );
+}
+
+// ── Subtitle resolver ──
+
+/** Generate a subtitle string for the identity block header (PRD §4A) */
+function resolveSubtitle(label: string, objType: string): string {
+  if (objType === 'planet' || objType === 'moon') {
+    const planet = PLANETS.find((p) => p.nameBg === label || p.name === label);
+    if (planet) return planet.info.type;
+  }
+  if (objType === 'sun' || label === 'Слънце') return 'Звезда (жълто джудже, G2V)';
+  if (objType === 'constellation') {
+    // Find Latin abbreviation for constellation subtitle
+    const abbr = Object.entries(CONSTELLATION_NAMES_BG).find(([, v]) => v === label)?.[0];
+    return abbr ? `Съзвездие (${abbr})` : 'Съзвездие';
+  }
+  if (objType === 'star') {
+    // Check star systems for spectral type from the primary star
+    for (const sys of Object.values(STAR_SYSTEMS)) {
+      if (sys.nameBg === label || sys.name === label) {
+        const primaryType = sys.stars[0]?.type;
+        return primaryType ? `Звезда (${primaryType})` : 'Звезда';
+      }
+    }
+    return 'Звезда';
+  }
+  if (objType === 'mission') return 'Космическа мисия';
+  if (objType === 'dso') return 'Обект от дълбокия космос';
+  return '';
 }
 
 // ── Data loading ──
