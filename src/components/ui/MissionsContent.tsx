@@ -1,8 +1,6 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
-import { AnimatePresence } from 'framer-motion';
-import { AnimatedDashedLine, ConnectorLine } from './HudAnimations';
-import { ItemOverlay, type OverlayRow } from './ItemOverlay';
 import { getCosmicObjectsByCategory, type EducationalEntry } from '../../data/contentAccess';
+import { useAppStore } from '../../stores/useAppStore';
 
 // ── Types ──
 
@@ -100,14 +98,11 @@ export const MISSIONS: Mission[] = [
 type MissionsTab = 'missions' | 'spacecraft';
 
 export function MissionsContent({ search, onDetail, rgb }: MissionsContentProps) {
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<MissionsTab>('missions');
   const [spacecraft, setSpacecraft] = useState<Record<string, EducationalEntry>>({});
-  const [selectedSpacecraft, setSelectedSpacecraft] = useState<{ id: string; entry: EducationalEntry } | null>(null);
 
   const hoverColor = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
   const hoverBg = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.06)`;
-  const connectorColor = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.4)`;
 
   const q = search.toLowerCase();
 
@@ -159,64 +154,10 @@ export function MissionsContent({ search, onDetail, rgb }: MissionsContentProps)
     );
   }, [spacecraft, q]);
 
-  const [selectedMission, setSelectedMission] = useState<Mission | null>(null);
-  const handleClick = useCallback((mission: Mission) => setSelectedMission(mission), []);
-  const handleBack = useCallback(() => {
-    setSelectedMission(null);
-    setSelectedSpacecraft(null);
-  }, []);
-
-  // Overlay for selected mission
-  if (selectedMission) {
-    const rows: OverlayRow[] = [
-      { label: 'Агенция', detail: selectedMission.agency },
-      { label: 'Година', detail: String(selectedMission.year) },
-      { label: 'Цел', detail: selectedMission.target },
-      { label: 'Статус', detail: selectedMission.status === 'active' ? 'Активна' : selectedMission.status === 'planned' ? 'Планирана' : 'Завършена' },
-      { label: 'Описание', detail: selectedMission.description },
-      ...(selectedMission.hasModel ? [{ label: '3D модел', detail: 'Наличен' }] : []),
-    ];
-    return (
-      <AnimatePresence mode="wait">
-        <ItemOverlay
-          key={selectedMission.id}
-          title={selectedMission.nameBg}
-          rows={rows}
-          onBack={handleBack}
-          onMore={() => onDetail(selectedMission.name, 'mission')}
-          rgb={rgb}
-        />
-      </AnimatePresence>
-    );
-  }
-
-  // Overlay for selected spacecraft from cosmic-objects
-  if (selectedSpacecraft) {
-    const { id, entry } = selectedSpacecraft;
-    const mission = getMissionForSpacecraft(id);
-    const rows: OverlayRow[] = [
-      ...(mission ? [
-        { label: 'Агенция', detail: mission.agency },
-        { label: 'Година', detail: String(mission.year) },
-        { label: 'Цел', detail: mission.target },
-        { label: 'Статус', detail: mission.status === 'active' ? 'Активна' : mission.status === 'planned' ? 'Планирана' : 'Завършена' },
-        ...(mission.hasModel ? [{ label: '3D модел', detail: 'Наличен' }] : []),
-      ] : []),
-      { label: 'Описание', detail: entry.intro ?? entry.description ?? 'Няма данни' },
-    ];
-    return (
-      <AnimatePresence mode="wait">
-        <ItemOverlay
-          key={id}
-          title={mission?.nameBg ?? entry.id ?? id}
-          rows={rows}
-          onBack={handleBack}
-          onMore={() => onDetail(mission?.name ?? entry.id ?? id, 'mission')}
-          rgb={rgb}
-        />
-      </AnimatePresence>
-    );
-  }
+  // Click mission → open Codex directly (no scene swap — user can fly via ЛЕТИ)
+  const handleClick = useCallback((mission: Mission) => {
+    onDetail(mission.name, 'mission');
+  }, [onDetail]);
 
   const TABS: { id: MissionsTab; label: string }[] = [
     { id: 'missions', label: `Мисии (${MISSIONS.length})` },
@@ -245,41 +186,31 @@ export function MissionsContent({ search, onDetail, rgb }: MissionsContentProps)
           {STATUS_SECTIONS.map((section) => {
             const missions = grouped.get(section.key);
             if (!missions || missions.length === 0) return null;
-
             return (
               <div key={section.key}>
-                <div style={{ padding: '6px 20px', fontSize: 11, fontWeight: 500, color: '#555', letterSpacing: '0.06em' }}>
-                  {section.label}
-                </div>
-                <div style={{ padding: '2px 20px 8px' }}>
-                  <AnimatedDashedLine color={hoverColor} opacity={0.15} speed={2} />
-                </div>
+                <div className="readout-section" style={{ padding: '2px 20px' }}><span className="readout-section-title">{section.label}</span></div>
                 {missions.map((mission) => {
-                  const isHovered = hoveredId === mission.id;
-                  const agencyColor = AGENCY_COLORS[mission.agency] ?? DEFAULT_AGENCY_COLOR;
-
+                  const statusDot = mission.status === 'active' ? '#4ade80' : mission.status === 'planned' ? '#facc15' : 'rgba(255,255,255,0.25)';
                   return (
-                    <button
-                      key={mission.id}
-                      onClick={() => handleClick(mission)}
-                      onMouseEnter={() => setHoveredId(mission.id)}
-                      onMouseLeave={() => setHoveredId(null)}
-                      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', width: '100%', background: isHovered ? hoverBg : 'none', border: 'none', color: isHovered ? hoverColor : '#ddd', cursor: 'pointer', transition: 'background 0.2s, color 0.2s', fontSize: 13, textAlign: 'left' as const }}
-                    >
-                      <span style={{ color: isHovered ? hoverColor : (mission.status === 'active' ? '#4ade80' : mission.status === 'planned' ? '#facc15' : '#666'), fontSize: 7, flexShrink: 0 }}>●</span>
-                      <span style={{ flexShrink: 0, fontWeight: 500 }}>{mission.nameBg}</span>
-                      <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 3, background: agencyColor.bg, color: agencyColor.fg, fontWeight: 600, letterSpacing: '0.03em', flexShrink: 0, lineHeight: '14px' }}>{mission.agency}</span>
-                      {mission.hasModel && (
-                        <span style={{ fontSize: 8, padding: '1px 4px', borderRadius: 3, background: 'rgba(168, 130, 255, 0.15)', color: '#b898ff', fontWeight: 700, letterSpacing: '0.04em', flexShrink: 0, lineHeight: '13px' }}>3D</span>
-                      )}
-                      <ConnectorLine color={connectorColor} active={isHovered} />
-                      {!isHovered && <span style={{ flex: 1 }} />}
-                      <span style={{ fontSize: 11, color: isHovered ? hoverColor : '#666', flexShrink: 0, fontWeight: 400, transition: 'color 0.2s' }}>{mission.year}</span>
-                      <span style={{ fontSize: 11, color: isHovered ? `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.7)` : '#555', flexShrink: 0, fontWeight: 400, maxWidth: 100, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const, transition: 'color 0.2s' }}>{mission.target}</span>
-                    </button>
+                    <div key={mission.id} className="nav-item-fly" style={{ position: 'relative' }}>
+                      <button onClick={() => handleClick(mission)}
+                        style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 20px', width: '100%', background: 'none', border: 'none', borderLeft: '2px solid transparent', color: '#e0e0e0', cursor: 'pointer', transition: 'background 0.15s', fontSize: 14, textAlign: 'left' as const, fontFamily: "'Outfit', system-ui, sans-serif" }}
+                        onMouseEnter={(e) => { e.currentTarget.style.background = hoverBg; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}
+                      >
+                        <span style={{ width: 6, height: 6, borderRadius: '50%', background: statusDot, flexShrink: 0 }} />
+                        <span style={{ flex: 1, fontWeight: 500 }}>{mission.nameBg}</span>
+                        <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.40)', fontFamily: "'JetBrains Mono', monospace", flexShrink: 0 }}>{mission.year} · {mission.target}</span>
+                        {mission.hasModel && (
+                          <span className="glow-text" style={{ flexShrink: 0, fontSize: 9, fontWeight: 700, letterSpacing: '0.1em', fontFamily: "'JetBrains Mono', monospace", color: hoverColor, cursor: 'pointer', opacity: 0, transition: 'opacity 0.15s' }}
+                            onClick={(e) => { e.stopPropagation(); useAppStore.getState().swapToSpacecraft?.(mission.id); }}
+                          >ВИЖ 3D</span>
+                        )}
+                      </button>
+                      <div style={{ height: 1, marginLeft: 36, marginRight: 20, background: 'linear-gradient(to right, rgba(255,255,255,0.04), transparent)' }} />
+                    </div>
                   );
                 })}
-                <div style={{ height: 8 }} />
               </div>
             );
           })}
@@ -294,43 +225,29 @@ export function MissionsContent({ search, onDetail, rgb }: MissionsContentProps)
       {/* Spacecraft archive tab */}
       {activeTab === 'spacecraft' && (
         <div style={{ padding: '8px 0' }}>
-          <div style={{ padding: '6px 20px', fontSize: 11, fontWeight: 500, color: '#555', letterSpacing: '0.06em' }}>
-            ИСТОРИЧЕСКИ АПАРАТИ
-          </div>
-          <div style={{ padding: '2px 20px 8px' }}>
-            <AnimatedDashedLine color={hoverColor} opacity={0.15} speed={2} />
-          </div>
+          <div className="readout-section" style={{ padding: '2px 20px' }}><span className="readout-section-title">ИСТОРИЧЕСКИ АПАРАТИ</span></div>
           {filteredSpacecraft.length === 0 && Object.keys(spacecraft).length === 0 && (
-            <div style={{ padding: '40px 24px', textAlign: 'center', color: '#666', fontSize: 13 }}>Зареждане...</div>
+            <div style={{ padding: '40px 24px', textAlign: 'center', color: 'rgba(255,255,255,0.25)', fontSize: 12 }}>Зареждане...</div>
           )}
           {filteredSpacecraft.length === 0 && Object.keys(spacecraft).length > 0 && (
-            <div style={{ padding: '40px 24px', textAlign: 'center', color: '#555', fontSize: 12 }}>Няма намерени апарати</div>
+            <div style={{ padding: '40px 24px', textAlign: 'center', color: 'rgba(255,255,255,0.25)', fontSize: 12 }}>Няма намерени апарати</div>
           )}
           {filteredSpacecraft.map(([id, entry]) => {
             const mission = getMissionForSpacecraft(id);
-            const isHovered = hoveredId === id;
             const displayName = mission?.nameBg ?? entry.id ?? id;
-            const agencyColor = mission ? (AGENCY_COLORS[mission.agency] ?? DEFAULT_AGENCY_COLOR) : null;
             return (
-              <button key={id} onClick={() => setSelectedSpacecraft({ id, entry })}
-                onMouseEnter={() => setHoveredId(id)}
-                onMouseLeave={() => setHoveredId(null)}
-                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', width: '100%', background: isHovered ? hoverBg : 'none', border: 'none', color: isHovered ? hoverColor : '#ddd', cursor: 'pointer', transition: 'background 0.2s, color 0.2s', fontSize: 13, textAlign: 'left' as const }}
-              >
-                <span style={{ color: '#666', fontSize: 7, flexShrink: 0 }}>●</span>
-                <span style={{ flexShrink: 0, fontWeight: 500 }}>{displayName}</span>
-                {agencyColor && (
-                  <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 3, background: agencyColor.bg, color: agencyColor.fg, fontWeight: 600, letterSpacing: '0.03em', flexShrink: 0, lineHeight: '14px' }}>{mission!.agency}</span>
-                )}
-                {mission?.hasModel && (
-                  <span style={{ fontSize: 8, padding: '1px 4px', borderRadius: 3, background: 'rgba(168,130,255,0.15)', color: '#b898ff', fontWeight: 700, letterSpacing: '0.04em', flexShrink: 0, lineHeight: '13px' }}>3D</span>
-                )}
-                <ConnectorLine color={connectorColor} active={isHovered} />
-                {!isHovered && <span style={{ flex: 1 }} />}
-                {mission && (
-                  <span style={{ fontSize: 11, color: isHovered ? `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.7)` : '#555', flexShrink: 0, fontWeight: 400, transition: 'color 0.2s' }}>{mission.year}</span>
-                )}
-              </button>
+              <div key={id} className="nav-item-fly" style={{ position: 'relative' }}>
+                <button onClick={() => onDetail(mission?.name ?? entry.id ?? id, 'mission')}
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 20px', width: '100%', background: 'none', border: 'none', borderLeft: '2px solid transparent', color: '#e0e0e0', cursor: 'pointer', transition: 'background 0.15s', fontSize: 14, textAlign: 'left' as const, fontFamily: "'Outfit', system-ui, sans-serif" }}
+                  onMouseEnter={(e) => { e.currentTarget.style.background = hoverBg; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}
+                >
+                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: hoverColor, opacity: 0.4, flexShrink: 0 }} />
+                  <span style={{ flex: 1, fontWeight: 500 }}>{displayName}</span>
+                  <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.40)', fontFamily: "'JetBrains Mono', monospace", flexShrink: 0 }}>{mission ? `${mission.year} · ${mission.target}` : ''}</span>
+                </button>
+                <div style={{ height: 1, marginLeft: 36, marginRight: 20, background: 'linear-gradient(to right, rgba(255,255,255,0.04), transparent)' }} />
+              </div>
             );
           })}
         </div>

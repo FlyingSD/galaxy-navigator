@@ -1,4 +1,4 @@
-import { useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import * as THREE from 'three';
 import { SolarSystem } from './components/SolarSystem';
 import { SensorReadout } from './components/SensorReadout';
@@ -16,6 +16,10 @@ import { MainHUD } from './components/ui/MainHUD';
 import { DetailPanel } from './components/ui/DetailPanel';
 import { GalacticCoordinates } from './components/ui/GalacticCoordinates';
 import { PlanetContextBar } from './components/ui/PlanetContextBar';
+import { WelcomeBriefing } from './components/ui/WelcomeBriefing';
+import { WarpTelemetry } from './components/ui/WarpTelemetry';
+import { EscIndicator } from './components/ui/EscIndicator';
+import { Breadcrumb } from './components/ui/Breadcrumb';
 import { useZoomLevel } from './hooks/useZoomLevel';
 import { updateCameraDistance } from './core/cameraDistance';
 import './components/ui/glass.css';
@@ -32,6 +36,24 @@ function App() {
 
   const zoomLevel = useZoomLevel();
 
+  // Onboarding state
+  const [showBriefing, setShowBriefing] = useState(() => !WelcomeBriefing.hasBeenSeen());
+  const handleDismissBriefing = useCallback(() => setShowBriefing(false), []);
+  const handleShowBriefing = useCallback(() => setShowBriefing(true), []);
+
+  // "?" key opens briefing
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
+        e.preventDefault();
+        setShowBriefing(true);
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
 
   // rAF loop to update camera distance (drives useZoomLevel)
   useEffect(() => {
@@ -135,28 +157,30 @@ function App() {
       {/* PRD §9: HUD overlay — applies hud-warping during scene transitions */}
       <div className={sceneFading ? 'hud-warping' : ''} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
 
-      {/* ═══ DETAIL LEVEL: Back buttons ═══ */}
+      {/* ═══ DETAIL LEVEL: Back buttons — glow text, no box ═══ */}
       {isDetail && viewingConstellation && (
-        <div className="absolute bottom-6 left-6 z-10 zoom-hud-element zoom-hud-visible">
-          <button
+        <div className="absolute bottom-6 left-6 z-10 zoom-hud-element zoom-hud-visible" style={{ pointerEvents: 'auto' }}>
+          <span
             onClick={handleExitConstellation}
-            className="glass px-4 py-2 text-sm text-white/80 transition-colors cursor-pointer"
-            style={{ borderColor: 'rgba(100, 210, 255, 0.25)' }}
+            style={{ fontSize: 12, fontWeight: 600, color: '#3edae0', cursor: 'pointer', fontFamily: "'Outfit', system-ui, sans-serif", textShadow: '0 0 10px rgba(62,218,224,0.4)', transition: 'text-shadow 0.2s' }}
+            onMouseEnter={(e) => { e.currentTarget.style.textShadow = '0 0 16px rgba(62,218,224,0.7)'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.textShadow = '0 0 10px rgba(62,218,224,0.4)'; }}
           >
             ← Към Млечния път
-          </button>
+          </span>
         </div>
       )}
 
       {isDetail && activeScene.type === 'star-detail' && !viewingConstellation && (
-        <div className="absolute bottom-6 left-6 z-10 zoom-hud-element zoom-hud-visible">
-          <button
+        <div className="absolute bottom-6 left-6 z-10 zoom-hud-element zoom-hud-visible" style={{ pointerEvents: 'auto' }}>
+          <span
             onClick={() => useAppStore.getState().swapToGalaxy()}
-            className="glass px-4 py-2 text-sm text-white/80 transition-colors cursor-pointer"
-            style={{ borderColor: 'rgba(255, 190, 60, 0.25)' }}
+            style={{ fontSize: 12, fontWeight: 600, color: '#e8a840', cursor: 'pointer', fontFamily: "'Outfit', system-ui, sans-serif", textShadow: '0 0 10px rgba(232,168,64,0.4)', transition: 'text-shadow 0.2s' }}
+            onMouseEnter={(e) => { e.currentTarget.style.textShadow = '0 0 16px rgba(232,168,64,0.7)'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.textShadow = '0 0 10px rgba(232,168,64,0.4)'; }}
           >
             ← Слънчева система
-          </button>
+          </span>
         </div>
       )}
 
@@ -226,11 +250,32 @@ function App() {
 
       </div>{/* end hud-warping wrapper */}
 
+      <EscIndicator />
+      <Breadcrumb />
       <StarTooltip />
       <DebugOverlay />
       {!viewingConstellation && <POIPanel />}
       <SensorReadout />
       <PreviewCard />
+
+      {/* Warp HUD — centered bottom, visible only during flight */}
+      <div style={{ position: 'fixed', bottom: 80, left: '50%', transform: 'translateX(-50%)', zIndex: 70, pointerEvents: 'none' }}>
+        <WarpTelemetry />
+      </div>
+
+      {/* Onboarding overlay */}
+      {showBriefing && <WelcomeBriefing onDismiss={handleDismissBriefing} />}
+
+      {/* Help button — always visible */}
+      {!showBriefing && (
+        <button
+          className="briefing-help-btn"
+          onClick={handleShowBriefing}
+          title="Помощ (?)"
+        >
+          ?
+        </button>
+      )}
 
     </div>
   );

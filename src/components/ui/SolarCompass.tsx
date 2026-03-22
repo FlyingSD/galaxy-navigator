@@ -102,7 +102,7 @@ export function SolarCompass({ compact = false }: SolarCompassProps) {
       // Show distance in relevant unit
       let distText: string;
       if (dist < 1) {
-        distText = '☉ HOME';
+        distText = '☉ НАЧАЛО';
       } else if (dist < 200) {
         // Within 1 parsec — show in AU (1 unit ≈ 0.153 AU at PARSEC_TO_UNIT=200)
         const au = dist * (206265 / 200); // parsec=206265 AU, 200 units/pc
@@ -208,13 +208,13 @@ export function SolarCompass({ compact = false }: SolarCompassProps) {
             fill="rgba(255,200,60,0.3)"
             style={{ filter: 'blur(3px)' }}
           />
-          {/* Sun dot */}
+          {/* Sun dot — matches Sun shader color #FDB813 */}
           <circle
             cx={0}
             cy={0}
             r={3.5}
-            fill="rgba(255,210,80,0.95)"
-            stroke="rgba(255,180,40,0.4)"
+            fill="#FDB813"
+            stroke="rgba(253,184,19,0.4)"
             strokeWidth={1}
           />
           {/* Sun rays (tiny lines) */}
@@ -243,7 +243,7 @@ export function SolarCompass({ compact = false }: SolarCompassProps) {
             textAnchor="middle"
             fontSize={9}
             fontWeight={600}
-            fontFamily="'Inter','Segoe UI',system-ui,sans-serif"
+            fontFamily="'JetBrains Mono',monospace"
             letterSpacing="0.06em"
             fill="rgba(255,255,255,0.35)"
           >

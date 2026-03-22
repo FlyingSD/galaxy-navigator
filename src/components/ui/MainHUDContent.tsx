@@ -1,12 +1,12 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { AnimatePresence } from 'framer-motion';
 import { CONSTELLATION_NAMES_BG } from '../../data/constellationNames';
 import { NEBULAE, type NebulaData } from '../../data/nebulae';
 import { BRIGHT_STARS } from '../../data/brightStars';
 import { STAR_SYSTEMS } from '../../data/starSystems';
 import { getCosmicObjectsByCategory, getCosmicExtrasByCategory, type EducationalEntry } from '../../data/contentAccess';
 import { AnimatedDashedLine } from './HudAnimations';
-import { ItemOverlay, type OverlayRow } from './ItemOverlay';
+import { flyToConstellation, flyToBrightStar, flyToSystem } from '../../core/navigationHandlers';
+import type { UnifiedSystem } from '../../data/exoplanetLoader';
 
 // ─── Shared types ────────────────────────────────────────────────────────────
 
@@ -135,7 +135,6 @@ export function ConstellationsContent({ search, onDetail, rgb }: ContentProps) {
   const hoverColor = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
   const hoverBg = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.06)`;
   const q = search.toLowerCase();
-  const [overlayAbbr, setOverlayAbbr] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ConstellationsTab>('constellations');
   const [allConstellations, setAllConstellations] = useState<ConstellationEntry[]>(RENDERED_CONSTELLATIONS);
 
@@ -164,27 +163,11 @@ export function ConstellationsContent({ search, onDetail, rgb }: ContentProps) {
     return systems.filter((s) => s.nameBg.toLowerCase().includes(q) || s.name.toLowerCase().includes(q));
   }, [q]);
 
-  const handleClick = useCallback((abbr: string) => setOverlayAbbr(abbr), []);
-  const handleBack = useCallback(() => setOverlayAbbr(null), []);
-
-  // Overlay for selected constellation
-  const overlayEntry = overlayAbbr ? allConstellations.find((c) => c.abbr === overlayAbbr) : null;
-  if (overlayEntry) {
-    const stars = CONSTELLATION_STARS[overlayEntry.abbr];
-    const visibility = CONSTELLATION_VISIBILITY[overlayEntry.abbr];
-    const isZodiac = ZODIAC_ABBRS.has(overlayEntry.abbr);
-    const rows: OverlayRow[] = [
-      { label: 'Ярки звезди', detail: stars ? stars.join(', ') : 'Няма данни' },
-      { label: 'Видимост', detail: visibility ?? 'Няма данни' },
-      { label: 'Тип', detail: isZodiac ? 'Зодиакално съзвездие' : 'Съзвездие' },
-      { label: 'Абревиатура', detail: overlayEntry.abbr },
-    ];
-    return (
-      <AnimatePresence mode="wait">
-        <ItemOverlay key={overlayEntry.abbr} title={overlayEntry.nameBg} rows={rows} onBack={handleBack} onMore={() => onDetail(overlayEntry.nameBg, 'constellation')} rgb={rgb} />
-      </AnimatePresence>
-    );
-  }
+  // Click constellation → open Codex directly
+  const handleClick = useCallback((abbr: string) => {
+    const entry = allConstellations.find((c) => c.abbr === abbr);
+    if (entry) onDetail(entry.nameBg, 'constellation');
+  }, [allConstellations, onDetail]);
 
   const TABS: { id: ConstellationsTab; label: string }[] = [
     { id: 'constellations', label: `Съзвездия (${allConstellations.length})` },
@@ -222,38 +205,50 @@ export function ConstellationsContent({ search, onDetail, rgb }: ContentProps) {
       {/* Bright stars tab */}
       {activeTab === 'stars' && (
         <div style={{ padding: '8px 0' }}>
-          <div style={{ padding: '6px 20px', fontSize: 11, fontWeight: 500, color: '#555', letterSpacing: '0.06em', textTransform: 'uppercase' }}>ИМЕНУВАНИ ЯРКИ ЗВЕЗДИ</div>
+          <div className="readout-section" style={{ padding: '2px 20px' }}><span className="readout-section-title">ИМЕНУВАНИ ЯРКИ ЗВЕЗДИ</span></div>
           {filteredStars.map((star) => (
-            <button key={star.hr} onClick={() => onDetail(star.nameBg, 'star')}
-              style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 20px', width: '100%', background: 'none', border: 'none', color: '#ddd', cursor: 'pointer', transition: 'background 0.2s, color 0.2s', fontSize: 14, textAlign: 'left' }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = hoverBg; e.currentTarget.style.color = hoverColor; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; e.currentTarget.style.color = '#ddd'; }}
-            >
-              <span style={{ color: '#555', fontSize: 8 }}>●</span>
-              <span style={{ flex: 1 }}>{star.nameBg}</span>
-              <span style={{ fontSize: 11, color: '#666', fontWeight: 400 }}>mag {star.magnitude.toFixed(2)}</span>
-            </button>
+            <div key={star.hr} className="nav-item-fly" style={{ position: 'relative' }}>
+              <button onClick={() => onDetail(star.nameBg, 'star')}
+                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 20px', width: '100%', background: 'none', border: 'none', borderLeft: '2px solid transparent', color: '#e0e0e0', cursor: 'pointer', transition: 'background 0.15s', fontSize: 14, textAlign: 'left', fontFamily: "'Outfit', system-ui, sans-serif" }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = hoverBg; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}
+              >
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: hoverColor, opacity: 0.5, flexShrink: 0 }} />
+                <span style={{ flex: 1, fontWeight: 500 }}>{star.nameBg}</span>
+                <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.40)', fontFamily: "'JetBrains Mono', monospace", flexShrink: 0 }}>mag {star.magnitude.toFixed(1)}</span>
+              <span className="glow-text" style={{ flexShrink: 0, fontSize: 9, fontWeight: 700, letterSpacing: '0.1em', fontFamily: "'JetBrains Mono', monospace", color: hoverColor, cursor: 'pointer', opacity: 0, transition: 'opacity 0.15s' } as React.CSSProperties}
+                onClick={(e) => { e.stopPropagation(); flyToBrightStar(star.position, star.hr); }}
+              >ЛЕТИ</span>
+              </button>
+              <div style={{ height: 1, marginLeft: 36, marginRight: 20, background: 'linear-gradient(to right, rgba(255,255,255,0.04), transparent)' }} />
+            </div>
           ))}
-          {filteredStars.length === 0 && <div style={{ padding: '40px 24px', textAlign: 'center', color: '#666', fontSize: 13 }}>Няма намерени звезди</div>}
+          {filteredStars.length === 0 && <div style={{ padding: '40px 24px', textAlign: 'center', color: 'rgba(255,255,255,0.25)', fontSize: 12 }}>Няма намерени звезди</div>}
         </div>
       )}
 
       {/* Star systems tab */}
       {activeTab === 'systems' && (
         <div style={{ padding: '8px 0' }}>
-          <div style={{ padding: '6px 20px', fontSize: 11, fontWeight: 500, color: '#555', letterSpacing: '0.06em', textTransform: 'uppercase' }}>КУРИРАНИ ЗВЕЗДНИ СИСТЕМИ</div>
+          <div className="readout-section" style={{ padding: '2px 20px' }}><span className="readout-section-title">КУРИРАНИ ЗВЕЗДНИ СИСТЕМИ</span></div>
           {filteredSystems.map((system) => (
-            <button key={system.id} onClick={() => onDetail(system.nameBg, 'star')}
-              style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 20px', width: '100%', background: 'none', border: 'none', color: '#ddd', cursor: 'pointer', transition: 'background 0.2s, color 0.2s', fontSize: 14, textAlign: 'left' }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = hoverBg; e.currentTarget.style.color = hoverColor; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; e.currentTarget.style.color = '#ddd'; }}
-            >
-              <span style={{ color: '#555', fontSize: 8 }}>●</span>
-              <span style={{ flex: 1 }}>{system.nameBg}</span>
-              <span style={{ fontSize: 11, color: '#666', fontWeight: 400 }}>{system.distanceLy.toFixed(1)} св.г.</span>
-            </button>
+            <div key={system.id} className="nav-item-fly" style={{ position: 'relative' }}>
+              <button onClick={() => onDetail(system.nameBg, 'star')}
+                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 20px', width: '100%', background: 'none', border: 'none', borderLeft: '2px solid transparent', color: '#e0e0e0', cursor: 'pointer', transition: 'background 0.15s', fontSize: 14, textAlign: 'left', fontFamily: "'Outfit', system-ui, sans-serif" }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = hoverBg; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}
+              >
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: hoverColor, opacity: 0.5, flexShrink: 0 }} />
+                <span style={{ flex: 1, fontWeight: 500 }}>{system.nameBg}</span>
+                <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.40)', fontFamily: "'JetBrains Mono', monospace", flexShrink: 0 }}>{system.distanceLy.toFixed(1)} св.г.</span>
+              <span className="glow-text" style={{ flexShrink: 0, fontSize: 9, fontWeight: 700, letterSpacing: '0.1em', fontFamily: "'JetBrains Mono', monospace", color: hoverColor, cursor: 'pointer', opacity: 0, transition: 'opacity 0.15s' } as React.CSSProperties}
+                onClick={(e) => { e.stopPropagation(); flyToSystem({ id: system.id, name: system.name, nameBg: system.nameBg, distance: system.distance, ra: null, dec: null, planetCount: system.planets?.length ?? 0, hasHabitable: system.planets?.some((p) => p.habitable) ?? false } as UnifiedSystem); }}
+              >ЛЕТИ</span>
+              </button>
+              <div style={{ height: 1, marginLeft: 36, marginRight: 20, background: 'linear-gradient(to right, rgba(255,255,255,0.04), transparent)' }} />
+            </div>
           ))}
-          {filteredSystems.length === 0 && <div style={{ padding: '40px 24px', textAlign: 'center', color: '#666', fontSize: 13 }}>Няма намерени системи</div>}
+          {filteredSystems.length === 0 && <div style={{ padding: '40px 24px', textAlign: 'center', color: 'rgba(255,255,255,0.25)', fontSize: 12 }}>Няма намерени системи</div>}
         </div>
       )}
 
@@ -268,23 +263,30 @@ export function ConstellationsContent({ search, onDetail, rgb }: ContentProps) {
 function ConstellationSection({ title, items, hoverColor, hoverBg, rgb, onClick }: {
   title: string; items: ConstellationEntry[]; hoverColor: string; hoverBg: string; rgb: [number, number, number]; onClick: (abbr: string) => void;
 }) {
+  const r = rgb[0], g = rgb[1], b = rgb[2];
   return (
     <>
-      <div style={{ padding: '6px 20px', fontSize: 11, fontWeight: 500, color: '#555', letterSpacing: '0.06em', textTransform: 'uppercase' }}>{title}</div>
-      {items.map((c) => (
-        <button key={c.abbr} onClick={() => onClick(c.abbr)}
-          style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 20px', width: '100%', background: 'none', border: 'none', color: '#ddd', cursor: 'pointer', transition: 'background 0.2s, color 0.2s', fontSize: 14, textAlign: 'left' }}
-          onMouseEnter={(e) => { e.currentTarget.style.background = hoverBg; e.currentTarget.style.color = hoverColor; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; e.currentTarget.style.color = '#ddd'; }}
-        >
-          <span style={{ color: '#555', fontSize: 8 }}>●</span>
-          <span style={{ flex: 1 }}>{c.nameBg}</span>
-          <span style={{ fontSize: 12, color: '#777', fontWeight: 400 }}>({c.abbr})</span>
-        </button>
-      ))}
-      <div style={{ padding: '12px 20px 4px' }}>
-        <AnimatedDashedLine color={`rgb(${rgb[0]},${rgb[1]},${rgb[2]})`} opacity={0.15} speed={2} />
-      </div>
+      <div className="readout-section" style={{ padding: '2px 20px', '--ne-r': String(r), '--ne-g': String(g), '--ne-b': String(b) } as React.CSSProperties}><span className="readout-section-title">{title}</span></div>
+      {items.map((c) => {
+        const stars = CONSTELLATION_STARS[c.abbr];
+        return (
+          <div key={c.abbr} className="nav-item-fly" style={{ position: 'relative' }}>
+            <button onClick={() => onClick(c.abbr)}
+              style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 20px', width: '100%', background: 'none', border: 'none', borderLeft: '2px solid transparent', color: '#e0e0e0', cursor: 'pointer', transition: 'background 0.15s', fontSize: 14, textAlign: 'left', fontFamily: "'Outfit', system-ui, sans-serif" }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = hoverBg; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}
+            >
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: hoverColor, opacity: 0.6, flexShrink: 0 }} />
+              <span style={{ flex: 1, fontWeight: 500 }}>{c.nameBg}</span>
+              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.40)', fontFamily: "'JetBrains Mono', monospace", flexShrink: 0 }}>{c.abbr}{stars ? ` · ${stars[0]}` : ''}</span>
+              <span className="glow-text" style={{ flexShrink: 0, fontSize: 9, fontWeight: 700, letterSpacing: '0.1em', fontFamily: "'JetBrains Mono', monospace", color: hoverColor, cursor: 'pointer', opacity: 0, transition: 'opacity 0.15s', '--ne-r': String(r), '--ne-g': String(g), '--ne-b': String(b) } as React.CSSProperties}
+                onClick={(e) => { e.stopPropagation(); flyToConstellation(c.abbr); }}
+              >ЛЕТИ</span>
+            </button>
+            <div style={{ height: 1, marginLeft: 36, marginRight: 20, background: 'linear-gradient(to right, rgba(255,255,255,0.04), transparent)' }} />
+          </div>
+        );
+      })}
     </>
   );
 }
@@ -311,16 +313,10 @@ interface BrightDSOFeature {
 
 type DeepSpaceTab = 'nebulae' | 'dso' | 'galaxies' | 'darkUniverse' | 'phenomena' | 'structures';
 
-type DsoSelection =
-  | { kind: 'nebula'; data: NebulaData }
-  | { kind: 'dso'; data: BrightDSOFeature }
-  | { kind: 'cosmic'; id: string; entry: EducationalEntry; section: string };
-
 export function DeepSpaceContent({ search, onDetail, rgb }: ContentProps) {
   const hoverColor = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
   const hoverBg = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.06)`;
   const q = search.toLowerCase();
-  const [selected, setSelected] = useState<DsoSelection | null>(null);
   const [activeTab, setActiveTab] = useState<DeepSpaceTab>('nebulae');
   const [brightDSOs, setBrightDSOs] = useState<BrightDSOFeature[]>([]);
   const [galaxyTypes, setGalaxyTypes] = useState<Record<string, EducationalEntry>>({});
@@ -354,52 +350,6 @@ export function DeepSpaceContent({ search, onDetail, rgb }: ContentProps) {
   const filteredPhenomena = useMemo(() => filterEntries(phenomena, q), [phenomena, q]);
   const filteredStructures = useMemo(() => filterEntries(structures, q), [structures, q]);
 
-  const handleBack = useCallback(() => setSelected(null), []);
-
-  // Overlay
-  if (selected) {
-    let title: string;
-    let rows: OverlayRow[];
-    let detailName: string;
-
-    if (selected.kind === 'nebula') {
-      const n = selected.data;
-      title = n.nameBg;
-      detailName = n.nameBg;
-      const distLy = (n.distancePc * 3.26156).toFixed(0);
-      rows = [
-        { label: 'Тип', detail: NEBULA_TYPE_BG[n.type] },
-        { label: 'Каталог', detail: n.catalog },
-        { label: 'Разстояние', detail: `${distLy} св.г.` },
-        { label: 'Яркост', detail: `${(n.brightness * 100).toFixed(0)}% относителна` },
-      ];
-    } else if (selected.kind === 'dso') {
-      const d = selected.data;
-      title = d.id;
-      detailName = d.id;
-      rows = [
-        { label: 'Тип', detail: DSO_TYPE_BG[d.properties.type] ?? d.properties.type },
-        { label: 'Обозначение', detail: d.properties.desig },
-        { label: 'Магнитуд', detail: `${Number(d.properties.mag).toFixed(1)}` },
-        { label: 'Размер', detail: d.properties.dim ? `${d.properties.dim}'` : 'Няма данни' },
-      ];
-    } else {
-      const e = selected.entry;
-      // Use intro first sentence as subtitle clue; title from id formatted as readable text
-      title = selected.id.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-      detailName = selected.id;
-      rows = [
-        { label: 'Описание', detail: e.intro ?? e.description ?? 'Няма данни' },
-      ];
-    }
-
-    return (
-      <AnimatePresence mode="wait">
-        <ItemOverlay key={title} title={title} rows={rows} onBack={handleBack} onMore={() => onDetail(detailName, 'dso')} rgb={rgb} />
-      </AnimatePresence>
-    );
-  }
-
   const TABS: { id: DeepSpaceTab; label: string; count: number }[] = [
     { id: 'nebulae', label: 'Мъглявини', count: NEBULAE.length },
     { id: 'dso', label: 'DSO', count: brightDSOs.length },
@@ -429,16 +379,19 @@ export function DeepSpaceContent({ search, onDetail, rgb }: ContentProps) {
       {activeTab === 'nebulae' && (
         <div style={{ padding: '8px 0' }}>
           {filteredNebulae.map((n) => (
-            <button key={n.id} onClick={() => setSelected({ kind: 'nebula', data: n })}
-              style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 20px', width: '100%', background: 'none', border: 'none', color: '#ddd', cursor: 'pointer', transition: 'background 0.2s, color 0.2s', fontSize: 14, textAlign: 'left' }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = hoverBg; e.currentTarget.style.color = hoverColor; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; e.currentTarget.style.color = '#ddd'; }}
-            >
-              <span style={{ color: '#555', fontSize: 8 }}>●</span>
-              <span style={{ flex: 1 }}>{n.nameBg}</span>
-              <span style={{ fontSize: 12, color: '#777', fontWeight: 400, flexShrink: 0 }}>{n.catalog}</span>
-              <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 3, background: 'rgba(255,255,255,0.06)', color: '#999', flexShrink: 0 }}>{NEBULA_TYPE_BG[n.type]}</span>
-            </button>
+            <div key={n.id} className="nav-item-fly" style={{ position: 'relative' }}>
+              <button onClick={() => onDetail(n.nameBg, 'dso')}
+                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 20px', width: '100%', background: 'none', border: 'none', borderLeft: '2px solid transparent', color: '#e0e0e0', cursor: 'pointer', transition: 'background 0.15s', fontSize: 14, textAlign: 'left', fontFamily: "'Outfit', system-ui, sans-serif" }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = hoverBg; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}
+              >
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: hoverColor, opacity: 0.5, flexShrink: 0 }} />
+                <span style={{ flex: 1, fontWeight: 500 }}>{n.nameBg}</span>
+                <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.40)', fontFamily: "'JetBrains Mono', monospace", flexShrink: 0 }}>{n.catalog}</span>
+                <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.20)', fontFamily: "'JetBrains Mono', monospace", flexShrink: 0 }}>{NEBULA_TYPE_BG[n.type]}</span>
+              </button>
+              <div style={{ height: 1, marginLeft: 36, marginRight: 20, background: 'linear-gradient(to right, rgba(255,255,255,0.04), transparent)' }} />
+            </div>
           ))}
           {filteredNebulae.length === 0 && <EmptyState />}
         </div>
@@ -448,19 +401,21 @@ export function DeepSpaceContent({ search, onDetail, rgb }: ContentProps) {
       {activeTab === 'dso' && (
         <div style={{ padding: '8px 0' }}>
           {filteredDSOs.map((d) => (
-            <button key={d.id} onClick={() => setSelected({ kind: 'dso', data: d })}
-              style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 20px', width: '100%', background: 'none', border: 'none', color: '#ddd', cursor: 'pointer', transition: 'background 0.2s, color 0.2s', fontSize: 14, textAlign: 'left' }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = hoverBg; e.currentTarget.style.color = hoverColor; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; e.currentTarget.style.color = '#ddd'; }}
-            >
-              <span style={{ color: '#555', fontSize: 8 }}>●</span>
-              <span style={{ flex: 1, minWidth: 0 }}>{d.id}</span>
-              <span style={{ fontSize: 12, color: '#777', fontWeight: 400, flexShrink: 0 }}>mag {Number(d.properties.mag).toFixed(1)}</span>
-              <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 3, background: 'rgba(255,255,255,0.06)', color: '#999', flexShrink: 0 }}>{DSO_TYPE_BG[d.properties.type] ?? d.properties.type}</span>
-            </button>
+            <div key={d.id} className="nav-item-fly" style={{ position: 'relative' }}>
+              <button onClick={() => onDetail(d.id, 'dso')}
+                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 20px', width: '100%', background: 'none', border: 'none', borderLeft: '2px solid transparent', color: '#e0e0e0', cursor: 'pointer', transition: 'background 0.15s', fontSize: 14, textAlign: 'left', fontFamily: "'Outfit', system-ui, sans-serif" }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = hoverBg; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}
+              >
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: hoverColor, opacity: 0.4, flexShrink: 0 }} />
+                <span style={{ flex: 1, fontWeight: 500, minWidth: 0 }}>{d.id}</span>
+                <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.40)', fontFamily: "'JetBrains Mono', monospace", flexShrink: 0 }}>mag {Number(d.properties.mag).toFixed(1)}</span>
+              </button>
+              <div style={{ height: 1, marginLeft: 36, marginRight: 20, background: 'linear-gradient(to right, rgba(255,255,255,0.04), transparent)' }} />
+            </div>
           ))}
           {filteredDSOs.length === 0 && brightDSOs.length === 0 && (
-            <div style={{ padding: '40px 24px', textAlign: 'center', color: '#666', fontSize: 13 }}>Зареждане...</div>
+            <div style={{ padding: '40px 24px', textAlign: 'center', color: 'rgba(255,255,255,0.25)', fontSize: 12 }}>Зареждане...</div>
           )}
           {filteredDSOs.length === 0 && brightDSOs.length > 0 && <EmptyState />}
         </div>
@@ -468,22 +423,16 @@ export function DeepSpaceContent({ search, onDetail, rgb }: ContentProps) {
 
       {/* Galaxy types */}
       {activeTab === 'galaxies' && (
-        <CosmicEntryList entries={filteredGalaxies} hoverBg={hoverBg} hoverColor={hoverColor} onSelect={(id, entry) => setSelected({ kind: 'cosmic', id, entry, section: 'Галактики' })} />
+        <CosmicEntryList entries={filteredGalaxies} hoverBg={hoverBg} hoverColor={hoverColor} onSelect={(id) => onDetail(id, 'dso')} />
       )}
-
-      {/* Dark universe */}
       {activeTab === 'darkUniverse' && (
-        <CosmicEntryList entries={filteredDark} hoverBg={hoverBg} hoverColor={hoverColor} onSelect={(id, entry) => setSelected({ kind: 'cosmic', id, entry, section: 'Тъмна вселена' })} />
+        <CosmicEntryList entries={filteredDark} hoverBg={hoverBg} hoverColor={hoverColor} onSelect={(id) => onDetail(id, 'dso')} />
       )}
-
-      {/* Phenomena */}
       {activeTab === 'phenomena' && (
-        <CosmicEntryList entries={filteredPhenomena} hoverBg={hoverBg} hoverColor={hoverColor} onSelect={(id, entry) => setSelected({ kind: 'cosmic', id, entry, section: 'Явления' })} />
+        <CosmicEntryList entries={filteredPhenomena} hoverBg={hoverBg} hoverColor={hoverColor} onSelect={(id) => onDetail(id, 'dso')} />
       )}
-
-      {/* Structures */}
       {activeTab === 'structures' && (
-        <CosmicEntryList entries={filteredStructures} hoverBg={hoverBg} hoverColor={hoverColor} onSelect={(id, entry) => setSelected({ kind: 'cosmic', id, entry, section: 'Структури' })} />
+        <CosmicEntryList entries={filteredStructures} hoverBg={hoverBg} hoverColor={hoverColor} onSelect={(id) => onDetail(id, 'dso')} />
       )}
     </div>
   );

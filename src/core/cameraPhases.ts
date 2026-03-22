@@ -253,6 +253,22 @@ export function handleFlying(refs: CameraRefs, dt: number, camera: THREE.Camera)
   _flightCurrent.lerpVectors(_flightStart, _flightEnd, eased);
   worldOffset.copy(_flightCurrent);
 
+  // Telemetry for WarpTelemetry HUD — continuous progress across swap phases
+  const totalDist = _flightStart.distanceTo(_flightEnd);
+  flightState.active = true;
+  // If we have a progressOffset (post-swap approach), map eased into remaining range
+  if (flightState.progressOffset > 0) {
+    flightState.progress = flightState.progressOffset + (1 - flightState.progressOffset) * eased;
+  } else {
+    flightState.progress = eased;
+  }
+  flightState.totalDistance = totalDist;
+  flightState.remainingDistance = totalDist * (1 - eased);
+  const instantSpeed = dt > 0 ? _flightCurrent.distanceTo(_flightEnd) / ((1 - t) * refs.flightDuration.current + 0.001) : 0;
+  flightState.speed = instantSpeed;
+  if (instantSpeed > flightState.peakSpeed) flightState.peakSpeed = instantSpeed;
+  flightState.destinationLabel = flyTarget.label || flyTarget.systemId || '';
+
   // Interpolate rotation (slerp) — only if NOT dragging
   if (!refs.isPointerDown.current) {
     _lookStart.copy(refs.flightStartQuat.current);
@@ -270,6 +286,9 @@ export function handleFlying(refs: CameraRefs, dt: number, camera: THREE.Camera)
       lastFlightDirection.copy(flyTarget.position).sub(refs.flightStartPos.current).normalize();
       const gp = flyTarget.galaxyPosition ?? ([0, 0, 0] as [number, number, number]);
       debugLog(`swap → star-detail ${flyTarget.systemId}`);
+      // Preserve telemetry across swap — don't reset active/progress
+      flightState.progressOffset = flightState.progress;
+      flightState.swapFraction = t;
       store.swapToStarSystem(flyTarget.systemId, gp);
       refs.cameraState.current = 'idle';
       camera.position.set(0, 0, 0);
@@ -292,6 +311,9 @@ export function handleFlying(refs: CameraRefs, dt: number, camera: THREE.Camera)
       store.swapToConstellation(flyTarget.constellationAbbr);
       setFlyTarget(null);
       flightState.intensity = 0;
+      flightState.active = false;
+      flightState.progressOffset = 0;
+      flightState.peakSpeed = 0;
       refs.cameraState.current = 'idle';
       camera.position.set(0, 0, 0);
       camera.quaternion.copy(cameraQuat);

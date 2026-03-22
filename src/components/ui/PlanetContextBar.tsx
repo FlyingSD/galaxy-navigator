@@ -49,86 +49,45 @@ export function PlanetContextBar() {
 
   return (
     <div
-      className="glass"
       style={{
         position: 'fixed',
-        bottom: 0,
+        bottom: 12,
         left: '50%',
         transform: 'translateX(-50%)',
-        height: 40,
+        height: 36,
         display: 'flex',
         alignItems: 'center',
         gap: 0,
         zIndex: 15,
-        padding: '0 4px',
-        borderBottom: 'none',
-        borderRadius: '6px 6px 0 0',
-        minWidth: 320,
-        maxWidth: 480,
+        padding: '0 6px',
+        background: 'radial-gradient(ellipse at 50% 50%, rgba(8,12,20,0.6) 0%, rgba(8,12,20,0.0) 100%)',
+        backdropFilter: 'blur(8px)',
+        WebkitBackdropFilter: 'blur(8px)',
+        border: 'none',
       }}
     >
-      {/* Previous */}
-      <button
-        onClick={goPrev}
-        className="planet-ctx-btn"
-        style={{
-          background: 'none',
-          border: 'none',
-          color: 'rgba(255,255,255,0.5)',
-          cursor: 'pointer',
-          padding: '4px 12px',
-          fontSize: 11,
-          fontWeight: 500,
-          letterSpacing: '0.04em',
-          transition: 'color 200ms',
-          whiteSpace: 'nowrap',
-        }}
-        onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.85)'; }}
-        onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.5)'; }}
+      <button onClick={goPrev} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.35)', cursor: 'pointer', padding: '4px 14px', fontSize: 11, fontWeight: 500, fontFamily: "'Outfit', system-ui, sans-serif", transition: 'color 200ms', whiteSpace: 'nowrap' }}
+        onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.8)'; }}
+        onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.35)'; }}
       >
-        ◄ {PLANETS[((currentIndex - 1) % PLANETS.length + PLANETS.length) % PLANETS.length].nameBg}
+        ← {PLANETS[((currentIndex - 1) % PLANETS.length + PLANETS.length) % PLANETS.length].nameBg}
       </button>
 
-      {/* Divider */}
-      <span style={{ width: 1, height: 20, background: 'rgba(255,255,255,0.08)' }} />
+      <span style={{ color: 'rgba(255,255,255,0.12)', fontSize: 10, padding: '0 6px' }}>·</span>
 
-      {/* Current planet name */}
-      <span
-        className="hud-title"
-        style={{
-          padding: '0 16px',
-          textAlign: 'center',
-          flex: 1,
-          fontSize: 12,
-          letterSpacing: '0.1em',
-        }}
-      >
+      {/* Current — cyan with glow dot */}
+      <span style={{ position: 'relative', padding: '0 12px', fontSize: 12, fontWeight: 600, color: '#3edae0', fontFamily: "'Outfit', system-ui, sans-serif", letterSpacing: '0.06em', textShadow: '0 0 8px rgba(62,218,224,0.3)' }}>
         {selectedPlanet.nameBg}
+        <span style={{ position: 'absolute', bottom: -6, left: '50%', transform: 'translateX(-50%)', width: 3, height: 3, borderRadius: '50%', background: '#3edae0', boxShadow: '0 0 6px rgba(62,218,224,0.5)' }} />
       </span>
 
-      {/* Divider */}
-      <span style={{ width: 1, height: 20, background: 'rgba(255,255,255,0.08)' }} />
+      <span style={{ color: 'rgba(255,255,255,0.12)', fontSize: 10, padding: '0 6px' }}>·</span>
 
-      {/* Next */}
-      <button
-        onClick={goNext}
-        className="planet-ctx-btn"
-        style={{
-          background: 'none',
-          border: 'none',
-          color: 'rgba(255,255,255,0.5)',
-          cursor: 'pointer',
-          padding: '4px 12px',
-          fontSize: 11,
-          fontWeight: 500,
-          letterSpacing: '0.04em',
-          transition: 'color 200ms',
-          whiteSpace: 'nowrap',
-        }}
-        onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.85)'; }}
-        onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.5)'; }}
+      <button onClick={goNext} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.35)', cursor: 'pointer', padding: '4px 14px', fontSize: 11, fontWeight: 500, fontFamily: "'Outfit', system-ui, sans-serif", transition: 'color 200ms', whiteSpace: 'nowrap' }}
+        onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.8)'; }}
+        onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.35)'; }}
       >
-        {PLANETS[((currentIndex + 1) % PLANETS.length + PLANETS.length) % PLANETS.length].nameBg} ►
+        {PLANETS[((currentIndex + 1) % PLANETS.length + PLANETS.length) % PLANETS.length].nameBg} →
       </button>
     </div>
   );

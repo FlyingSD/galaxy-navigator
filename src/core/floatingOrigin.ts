@@ -56,7 +56,7 @@ export const flightState = {
   intensity: 0,
 
   // Telemetry — updated by CameraController during flight
-  /** 0→1 flight progress */
+  /** 0→1 flight progress (combined across swap phases) */
   progress: 0,
   /** Total distance in Three.js units */
   totalDistance: 0,
@@ -64,10 +64,16 @@ export const flightState = {
   remainingDistance: 0,
   /** Current speed in units/sec (instantaneous) */
   speed: 0,
+  /** Peak speed reached during this flight */
+  peakSpeed: 0,
   /** Destination label (Bulgarian) */
   destinationLabel: '',
   /** Whether a flight is actively happening */
   active: false,
+  /** Progress offset — carries progress across scene swap phases */
+  progressOffset: 0,
+  /** Swap fraction — where the scene swap happens (for continuous progress calc) */
+  swapFraction: 0,
 };
 
 // Flight orientation — fixed at flight start, tunnel stays aligned to this

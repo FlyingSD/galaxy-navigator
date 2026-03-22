@@ -16,9 +16,7 @@ function getCatColor(type: string) {
   return CATEGORY_COLORS[type] ?? DEFAULT_CAT_COLOR;
 }
 
-// ─── Card constants ─────────────────────────────────────────────────────
-const CARD_W = 300;
-const NOTCH_CLIP = 'polygon(8px 0, 100% 0, 100% 100%, 0 100%, 0 8px)';
+const CARD_W = 280;
 
 // ─── Planet stats ───────────────────────────────────────────────────────
 const PLANET_ORDINAL: Record<string, string> = {
@@ -142,92 +140,75 @@ export function SensorReadout() {
   const animClass = exiting ? 'sensor-exit' : 'sensor-enter';
 
   return (
-    <>
-      <div
-        ref={cardRef}
-        className={`glass glass-glow ${animClass}`}
-        style={{
-          position: 'fixed',
-          top: 16,
-          right: 16,
-          width: CARD_W,
-          zIndex: 60,
-          clipPath: NOTCH_CLIP,
-          borderColor: `rgba(${neonRgb}, 0.15)`,
-          pointerEvents: 'auto',
-        }}
-      >
-        {/* Header */}
-        <div style={{
-          padding: '10px 14px 8px',
-          borderBottom: `1px solid rgba(${neonRgb}, 0.12)`,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}>
-          <span className="hud-title" style={{ color: neonColor, fontSize: 13, letterSpacing: '0.1em' }}>
-            {objectName}
-          </span>
-          <button
-            onClick={dismiss}
-            style={{
-              background: 'none', border: 'none',
-              color: 'rgba(255,255,255,0.35)', fontSize: 16,
-              cursor: 'pointer', padding: '0 2px', lineHeight: 1,
-              transition: 'color 0.15s',
-            }}
-            onMouseEnter={(e) => { (e.target as HTMLElement).style.color = 'rgba(255,255,255,0.8)'; }}
-            onMouseLeave={(e) => { (e.target as HTMLElement).style.color = 'rgba(255,255,255,0.35)'; }}
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* Subtitle */}
-        <div style={{ padding: '6px 14px 0' }}>
-          <span className="hud-subtitle" style={{ fontSize: 10 }}>{subtitle}</span>
-        </div>
-
-        {/* Stats */}
-        <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {content.stats.map((s) => (
-            <div key={s.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <span className="hud-label">{s.label}</span>
-              <span className="hud-value" style={{ fontSize: 12 }}>{s.value}</span>
-            </div>
-          ))}
-        </div>
-
-        {/* Quote */}
-        {content.quote && (
-          <div style={{ padding: '0 14px 8px' }}>
-            <p className="hud-body" style={{ fontSize: 11, fontStyle: 'italic', opacity: 0.7, margin: 0 }}>
-              &ldquo;{content.quote}&rdquo;
-            </p>
-          </div>
-        )}
-
-        {/* Actions */}
-        <div style={{
-          padding: '8px 14px 12px',
-          borderTop: `1px solid rgba(${neonRgb}, 0.08)`,
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-        }}>
-          <button
-            onClick={handleCodex}
-            className="fly-to-badge"
-            style={{
-              background: `rgba(${neonRgb}, 0.12)`,
-              borderColor: `rgba(${neonRgb}, 0.25)`,
-              color: neonColor,
-            }}
-          >
-            КОДЕКС →
-          </button>
-        </div>
+    <div
+      ref={cardRef}
+      className={animClass}
+      style={{
+        position: 'fixed',
+        top: 80,
+        right: 20,
+        width: CARD_W,
+        zIndex: 60,
+        pointerEvents: 'auto',
+        /* Holographic: no solid bg — radial gradient fading to transparent */
+        background: 'radial-gradient(ellipse at 60% 40%, rgba(8,12,20,0.75) 0%, rgba(8,12,20,0.45) 60%, rgba(8,12,20,0.0) 100%)',
+        backdropFilter: 'blur(16px)',
+        WebkitBackdropFilter: 'blur(16px)',
+        border: 'none',
+        borderRadius: 0,
+        padding: '16px 20px',
+      }}
+    >
+      {/* Title line: ── NAME ── */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+        <div style={{ flex: 1, height: 1, background: `linear-gradient(to right, transparent, rgba(${neonRgb},0.15))` }} />
+        <span style={{ fontSize: 15, fontWeight: 700, letterSpacing: '0.08em', color: neonColor, fontFamily: "'JetBrains Mono', monospace", textShadow: `0 0 8px rgba(${neonRgb},0.3)` }}>
+          {objectName}
+        </span>
+        <div style={{ flex: 1, height: 1, background: `linear-gradient(to left, transparent, rgba(${neonRgb},0.15))` }} />
       </div>
-    </>
+
+      {/* Subtitle */}
+      <div style={{ textAlign: 'center', marginBottom: 12 }}>
+        <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)', fontFamily: "'JetBrains Mono', monospace", letterSpacing: '0.06em', textTransform: 'uppercase' }}>{subtitle}</span>
+      </div>
+
+      {/* Stats — readout rows */}
+      <div style={{ marginBottom: 10 }}>
+        {content.stats.map((s) => (
+          <div key={s.label} className="readout-row">
+            <span className="readout-label">{s.label}</span>
+            <span className="readout-line" style={{ background: `linear-gradient(to right, rgba(${neonRgb},0.06), transparent)` }} />
+            <span className="readout-value" style={{ fontSize: 13 }}>{s.value}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* Quote */}
+      {content.quote && (
+        <div style={{ marginBottom: 12, paddingTop: 8, borderTop: `1px solid rgba(${neonRgb},0.06)` }}>
+          <p style={{ fontSize: 11, fontStyle: 'italic', color: 'rgba(255,255,255,0.45)', margin: 0, lineHeight: 1.5 }}>
+            &ldquo;{content.quote}&rdquo;
+          </p>
+        </div>
+      )}
+
+      {/* Separator + КОДЕКС glow link */}
+      <div style={{ height: 1, background: `linear-gradient(to right, rgba(${neonRgb},0.08), transparent)`, marginBottom: 10 }} />
+      <div style={{ textAlign: 'center' }}>
+        <span
+          className="glow-text"
+          onClick={handleCodex}
+          style={{
+            fontSize: 11, fontWeight: 600, letterSpacing: '0.08em',
+            color: neonColor, cursor: 'pointer',
+            fontFamily: "'JetBrains Mono', monospace",
+            '--ne-r': String(catColor.r), '--ne-g': String(catColor.g), '--ne-b': String(catColor.b),
+          } as React.CSSProperties}
+        >
+          КОДЕКС →
+        </span>
+      </div>
+    </div>
   );
 }

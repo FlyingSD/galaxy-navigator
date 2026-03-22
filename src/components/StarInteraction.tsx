@@ -622,44 +622,68 @@ export function StarInteraction() {
           <ConnectorScanbeam pathD={buildConnectorPath(selectedInfo.connector)} />
           <div
             style={{
-              background: 'rgba(255, 255, 255, 0.07)',
-              backdropFilter: 'blur(8px)',
-              WebkitBackdropFilter: 'blur(8px)',
-              border: '0.5px solid rgba(255, 255, 255, 0.06)',
-              borderRadius: 3,
-              padding: '10px 14px',
+              /* Holographic — no box, gradient fade edges */
+              background: 'radial-gradient(ellipse at 50% 40%, rgba(8,12,20,0.75) 0%, rgba(8,12,20,0.40) 65%, rgba(8,12,20,0.0) 100%)',
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
+              border: 'none',
+              borderRadius: 0,
+              padding: '14px 18px',
               color: '#e0e0e0',
               whiteSpace: 'nowrap',
               fontSize: 12,
               pointerEvents: 'auto',
+              minWidth: 180,
             }}
           >
-            <div style={{ fontWeight: 700, fontSize: 14, color: '#eee', marginBottom: 2 }}>
-              {selectedInfo.name}
-              <span style={{ fontWeight: 400, color: '#666', marginLeft: 8, fontSize: 12 }}>{selectedInfo.mag}</span>
+            {/* Title: ── NAME ── */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+              <div style={{ flex: 1, height: 1, background: 'linear-gradient(to right, transparent, rgba(62,218,224,0.15))' }} />
+              <span style={{ fontWeight: 700, fontSize: 13, color: '#3edae0', fontFamily: "'JetBrains Mono', monospace", textShadow: '0 0 8px rgba(62,218,224,0.3)' }}>
+                {selectedInfo.name}
+              </span>
+              <div style={{ flex: 1, height: 1, background: 'linear-gradient(to left, transparent, rgba(62,218,224,0.15))' }} />
             </div>
-            <div style={{ color: '#888', fontSize: 11, marginBottom: 2 }}>
-              {[selectedInfo.dist, selectedInfo.constellation].filter(Boolean).join(' · ')}
+            {/* Stats as readout rows */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
+              <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', fontFamily: "'JetBrains Mono', monospace", textTransform: 'uppercase' }}>МАГНИТУД</span>
+              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.85)', fontFamily: "'JetBrains Mono', monospace" }}>{selectedInfo.mag}</span>
             </div>
-            {selectedInfo.hint && (
-              <div style={{ color: 'rgba(62, 218, 224, 0.7)', fontSize: 10, marginBottom: 6 }}>{selectedInfo.hint}</div>
+            <div style={{ height: 1, background: 'linear-gradient(to right, rgba(62,218,224,0.06), transparent)', margin: '1px 0' }} />
+            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
+              <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', fontFamily: "'JetBrains Mono', monospace", textTransform: 'uppercase' }}>РАЗСТОЯНИЕ</span>
+              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.85)', fontFamily: "'JetBrains Mono', monospace" }}>{selectedInfo.dist}</span>
+            </div>
+            {selectedInfo.constellation && (
+              <>
+                <div style={{ height: 1, background: 'linear-gradient(to right, rgba(62,218,224,0.06), transparent)', margin: '1px 0' }} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
+                  <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', fontFamily: "'JetBrains Mono', monospace", textTransform: 'uppercase' }}>СЪЗВЕЗДИЕ</span>
+                  <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.85)', fontFamily: "'JetBrains Mono', monospace" }}>{selectedInfo.constellation}</span>
+                </div>
+              </>
             )}
-            <button
-              onClick={handleMore}
-              style={{
-                background: 'rgba(255,255,255,0.04)',
-                border: '0.5px solid rgba(255,255,255,0.08)',
-                borderRadius: 3,
-                padding: '4px 10px',
-                fontSize: 9, fontWeight: 600, letterSpacing: '0.08em',
-                color: 'rgba(62, 218, 224, 0.8)',
-                cursor: 'pointer', transition: 'all 0.1s',
-              }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(62,218,224,0.08)'; e.currentTarget.style.color = 'rgba(62,218,224,1)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.04)'; e.currentTarget.style.color = 'rgba(62,218,224,0.8)'; }}
-            >
-              ПОВЕЧЕ →
-            </button>
+            {selectedInfo.hint && (
+              <div style={{ color: 'rgba(62, 218, 224, 0.6)', fontSize: 9, marginTop: 6, fontFamily: "'JetBrains Mono', monospace", letterSpacing: '0.04em' }}>{selectedInfo.hint}</div>
+            )}
+            {/* Separator + КОДЕКС glow link */}
+            <div style={{ height: 1, background: 'linear-gradient(to right, rgba(62,218,224,0.08), transparent)', margin: '8px 0 6px' }} />
+            <div style={{ textAlign: 'center' }}>
+              <span
+                onClick={handleMore}
+                style={{
+                  fontSize: 9, fontWeight: 600, letterSpacing: '0.08em',
+                  color: '#3edae0', cursor: 'pointer',
+                  fontFamily: "'JetBrains Mono', monospace",
+                  textShadow: '0 0 6px rgba(62,218,224,0.4)',
+                  transition: 'text-shadow 0.2s',
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.textShadow = '0 0 12px rgba(62,218,224,0.7)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.textShadow = '0 0 6px rgba(62,218,224,0.4)'; }}
+              >
+                КОДЕКС →
+              </span>
+            </div>
           </div>
         </Html>
       )}

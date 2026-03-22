@@ -305,7 +305,7 @@ function ScienceTab({ data, shouldScan, scanVariants }: { data: CodexData } & Sc
       {/* Characteristics */}
       {data.characteristics && (
         <motion.div custom={sectionIndex++} variants={shouldScan ? scanVariants : undefined} initial={shouldScan ? 'hidden' : false} animate="visible">
-          <div style={{ fontSize: 11, fontWeight: 600, color: '#999', letterSpacing: '0.06em', marginBottom: 6 }}>ХАРАКТЕРИСТИКИ</div>
+          <div className="readout-section"><span className="readout-section-title">ХАРАКТЕРИСТИКИ</span></div>
           <div className="hud-body">{data.characteristics}</div>
         </motion.div>
       )}
@@ -313,7 +313,7 @@ function ScienceTab({ data, shouldScan, scanVariants }: { data: CodexData } & Sc
       {/* Discovery */}
       {data.discovery && (
         <motion.div custom={sectionIndex++} variants={shouldScan ? scanVariants : undefined} initial={shouldScan ? 'hidden' : false} animate="visible">
-          <div style={{ fontSize: 11, fontWeight: 600, color: '#999', letterSpacing: '0.06em', marginBottom: 6 }}>ОТКРИТИЕ</div>
+          <div className="readout-section"><span className="readout-section-title">ОТКРИТИЕ</span></div>
           <div className="hud-body">{data.discovery}</div>
         </motion.div>
       )}
@@ -321,7 +321,7 @@ function ScienceTab({ data, shouldScan, scanVariants }: { data: CodexData } & Sc
       {/* Facts */}
       {data.facts.length > 0 && (
         <motion.div custom={sectionIndex++} variants={shouldScan ? scanVariants : undefined} initial={shouldScan ? 'hidden' : false} animate="visible">
-          <div style={{ fontSize: 11, fontWeight: 600, color: '#999', letterSpacing: '0.06em', marginBottom: 6 }}>ИНТЕРЕСНИ ФАКТИ</div>
+          <div className="readout-section"><span className="readout-section-title">ИНТЕРЕСНИ ФАКТИ</span></div>
           <ul style={{ margin: 0, paddingLeft: 16 }}>
             {data.facts.slice(0, 5).map((f, i) => (
               <li key={i} className="hud-body" style={{ marginBottom: 6 }}>{f}</li>
@@ -361,36 +361,24 @@ function getStatAccent(label: string, value: string): string | undefined {
   return undefined;
 }
 
-function PlanetStats({ info, shouldScan }: { info: typeof PLANETS[number]['info']; shouldScan: boolean }) {
+function PlanetStats({ info }: { info: typeof PLANETS[number]['info']; shouldScan: boolean }) {
   const stats = [
-    { label: 'Диаметър', value: info.diameter },
-    { label: 'Разстояние', value: info.distanceFromSun },
-    { label: 'Ден', value: info.dayLength },
-    { label: 'Година', value: info.yearLength },
-    { label: 'Спътници', value: String(info.moons) },
-    { label: 'Температура', value: info.temperature },
+    { label: 'ДИАМЕТЪР', value: info.diameter },
+    { label: 'РАЗСТОЯНИЕ', value: info.distanceFromSun },
+    { label: 'ДЕН', value: info.dayLength },
+    { label: 'ГОДИНА', value: info.yearLength },
+    { label: 'СПЪТНИЦИ', value: String(info.moons) },
+    { label: 'ТЕМПЕРАТУРА', value: info.temperature },
   ];
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-      {stats.map((s, i) => {
-        const accent = getStatAccent(s.label, s.value);
-        return (
-          <motion.div
-            key={s.label}
-            className="glass-inner"
-            style={{ padding: '10px 12px' }}
-            initial={shouldScan ? { opacity: 0, scale: 0.9 } : false}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={shouldScan ? { delay: 0.35 + i * 0.06, duration: 0.25, ease: 'easeOut' } : undefined}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 9, fontWeight: 500, letterSpacing: '0.06em', color: '#777', textTransform: 'uppercase' }}>
-              <span style={{ display: 'flex', alignItems: 'center', color: '#555' }}>{STAT_ICONS[s.label]}</span>
-              {s.label}
-            </div>
-            <div style={{ fontSize: 13, fontWeight: 600, color: accent ?? '#e8e8ed', marginTop: 4 }}>{s.value}</div>
-          </motion.div>
-        );
-      })}
+    <div>
+      {stats.map((s) => (
+        <div key={s.label} className="readout-row">
+          <span className="readout-label">{s.label}</span>
+          <span className="readout-line" />
+          <span className="readout-value">{s.value}</span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -560,11 +548,27 @@ function resolveSubtitle(label: string, objType: string): string {
 
 // ── Data loading ──
 
+// Common BG names → English IDs for cosmic objects not in PLANETS/STAR_SYSTEMS
+const COSMIC_BG_TO_ID: Record<string, string> = {
+  // Dwarf planets
+  'Плутон': 'pluto', 'Ерида': 'eris', 'Макемаке': 'makemake', 'Хаумеа': 'haumea', 'Седна': 'sedna',
+  // Moons
+  'Йо': 'io', 'Европа': 'europa', 'Ганимед': 'ganymede', 'Калисто': 'callisto',
+  'Титан': 'titan', 'Енцелад': 'enceladus', 'Тритон': 'triton', 'Харон': 'charon',
+  'Фобос': 'phobos', 'Деймос': 'deimos', 'Мимас': 'mimas', 'Рея': 'rhea',
+  'Диона': 'dione', 'Тетис': 'tethys', 'Япет': 'iapetus', 'Хиперион': 'hyperion',
+  'Феба': 'phoebe', 'Миранда': 'miranda', 'Ариел': 'ariel', 'Умбриел': 'umbriel',
+  'Титания': 'titania', 'Оберон': 'oberon', 'Никс': 'nix', 'Хидра': 'hydra',
+};
+
 /** Resolve a label (possibly Bulgarian) to an English kebab-case ID */
 function resolveToId(label: string): string {
   // Check planets (BG name → English name)
   const planet = PLANETS.find((p) => p.nameBg === label);
   if (planet) return planet.name.toLowerCase();
+
+  // Check cosmic objects BG names (dwarf planets, moons)
+  if (COSMIC_BG_TO_ID[label]) return COSMIC_BG_TO_ID[label];
 
   // Check star systems (BG name → system ID)
   for (const [id, sys] of Object.entries(STAR_SYSTEMS)) {
@@ -649,11 +653,14 @@ async function loadConstellationContent(label: string): Promise<CodexData> {
 }
 
 async function loadDSOContent(label: string): Promise<CodexData> {
-  const id = label.toLowerCase().replace(/\s+/g, '_');
-  const content = await getDSOContent(id);
+  // Resolve label to English ID (handles Bulgarian labels like "Плутон" → "pluto")
+  const resolved = resolveToId(label);
+  const id = resolved.replace(/-/g, '_');
+  const dashId = resolved;
+
+  const content = await getDSOContent(id) ?? await getDSOContent(dashId);
   // If no DSO content, try cosmic-objects and cosmic-extras as fallback
   if (!content) {
-    const dashId = label.toLowerCase().replace(/\s+/g, '-');
     const cosmic = await getCosmicObjectContent(dashId) ?? await getCosmicExtraContent(dashId);
     if (cosmic) {
       return {

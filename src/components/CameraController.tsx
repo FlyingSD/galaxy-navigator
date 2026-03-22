@@ -169,6 +169,8 @@ export function CameraController() {
         ) {
           refs.cameraState.current = 'idle';
           flightState.intensity = 0;
+          flightState.active = false;
+          flightState.progressOffset = 0;
           store.setFlyTarget(null);
           _rotVelocity.x = 0;
           _rotVelocity.y = 0;
