@@ -12,6 +12,19 @@
 
 ---
 
+## ЗАДЪЛЖИТЕЛЕН SKILL — /milkyway-dev
+
+**ВИНАГИ** извиквай `/milkyway-dev` преди да пишеш R3F/Three.js/shader/texture/useFrame код. Skill-ът е на `~/.claude/skills/milkyway-dev/` и съдържа:
+- GPU safety rules (blackscreen prevention)
+- TextureManager patterns (LRU, refCount, dispose)
+- useFrame правила (module-level scratch vectors, getState)
+- LOD система (zoom levels, conditional rendering)
+- 9 reference файла (r3f-patterns, performance, asset-catalog, etc.)
+
+Без него рискуваш VRAM crash на consumer hardware.
+
+---
+
 ## ЗАДЪЛЖИТЕЛНА ДОКУМЕНТАЦИЯ — прочети ПРЕДИ да пишеш код
 
 | Документ | Какво съдържа | Кога да го четеш |

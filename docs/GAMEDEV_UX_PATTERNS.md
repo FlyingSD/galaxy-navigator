@@ -857,3 +857,511 @@ The following table maps each pattern to its implementation cost and impact.
 ---
 
 *Document generated 2026-03-22. Based on direct analysis of shipped games, drei/three.js API documentation, existing codebase in `src/`, and project UX specification in `docs/UX_REQUIREMENTS.md`.*
+
+---
+
+## Appendix: Game Dev UX Philosophy
+
+Parts 1-7 above catalog **what** patterns to use. This appendix explains **how game developers think** -- the underlying methodology and philosophy that lets them know what users expect before users even articulate it. Agents working on this project should internalize these mental models, not just copy patterns.
+
+### Sources
+
+Research below draws on:
+- Steve Swink, *Game Feel: A Game Designer's Guide to Virtual Sensation* (2008) ([Gamasutra article](https://www.gamedeveloper.com/design/principles-of-virtual-sensation))
+- Martin Jonasson & Petri Purho, "Juice It or Lose It" (GDC Europe 2012) ([GDC Vault](https://www.gdcvault.com/play/1016487/juice-it-or-lose))
+- Folmer Kelly, "Don't Juice It or Lose It" (GDC 2014) ([GDC Vault](https://gdcvault.com/play/1020861/Don-t-Juice-It-or))
+- Koichi Hayashida / Nintendo, Kishotenketsu level design methodology ([Medium article](https://openedsource.medium.com/kish%C5%8Dtenketsu-hakoniwa-dd5a568da169))
+- Valve "Cabal" playtesting process ([Gamasutra](https://www.gamedeveloper.com/design/the-cabal-valve-s-design-process-for-creating-i-half-life-i-), [Portal Wiki](https://theportalwiki.com/wiki/Portal_developer_commentary), [GMTK](https://gmtk.substack.com/p/valves-secret-weapon))
+- Heather Desurvire & Charlotte Wiberg, PLAY Heuristics ([Springer](https://link.springer.com/chapter/10.1007/978-3-642-02774-1_60))
+- Ryan, Rigby & Przybylski, PENS / Self-Determination Theory ([SDT.org](https://selfdeterminationtheory.org/player-experience-of-needs-satisfaction-pens/))
+- Jakob Nielsen, 10 Usability Heuristics applied to video games ([NN/g](https://www.nngroup.com/articles/usability-heuristics-applied-video-games/))
+- Heatmap and eye-tracking in game UX ([Gamasutra](https://www.gamedeveloper.com/design/-read-player-s-mind-through-eyes-how-eye-tracking-works-in-game-user-research), [Helika](https://www.helika.io/heatmap-analysis-for-player-behavior-ultimate-guide/))
+- FDG 2025, "Where am I?" spatial orientation in 3D games ([ACM](https://dl.acm.org/doi/10.1145/3723498.3723826))
+- Mick Gordon / GDC, "Programming Responsiveness" ([Cowboy Programming](https://cowboyprogramming.com/2008/05/27/programming-responsiveness/))
+- PC Gamer, "Why I love Stellaris' slick interface" ([PC Gamer](https://www.pcgamer.com/why-i-love-stellaris-slick-interface/))
+- Machinations.io, "Feedback Loops" ([article](https://machinations.io/articles/game-systems-feedback-loops-and-how-they-help-craft-player-experiences))
+- Wayline.io, "Input Buffering: The Key to Responsive Game Feel" ([article](https://www.wayline.io/blog/input-buffering-responsive-game-feel))
+
+---
+
+### A.1 — Game Feel: The Science of "This Feels Right"
+
+**What is it?**
+
+Steve Swink defines "game feel" as *artificial kinesthesia* -- the pleasure of extending precise control over something outside your body. It is the gut-level, subconscious sense that an interaction is satisfying. It operates below conscious analysis: the user cannot explain *why* something feels good, but they immediately notice when it feels wrong.
+
+Swink identifies seven principles that create this sensation:
+
+1. **Predictable results.** The same input always produces the same output. Players build an internal model of cause-and-effect; breaking it feels like a betrayal.
+2. **Novelty.** The same input can produce *varied* results within a consistent framework. If every click does the exact same thing, the world feels dead.
+3. **Good feedback.** The system tells you what happened, immediately, through multiple sensory channels.
+4. **Low skill floor, high skill ceiling.** "Minutes to pick up, a lifetime to master."
+5. **Context.** Mechanics are grounded in spatial rules that make intuitive sense.
+6. **Impact and satisfying resolution.** Weight, collision, consequence. Actions feel like they *land*.
+7. **Appealing reaction.** Objects respond in visually pleasing ways regardless of what the player did.
+
+He also borrows the ADSR (Attack-Decay-Sustain-Release) model from sound synthesis: every interaction has an onset (how fast it starts), a peak (maximum intensity), a sustain (holding state), and a release (how it fades). The *shape* of this envelope is what separates "snappy" from "floaty" from "sluggish."
+
+**Why does it matter?**
+
+Because users will describe your app as "janky" or "smooth" without being able to articulate why. Game feel is the difference between an app that people close after 30 seconds and one they explore for an hour. It is tested at the subconscious level within 100ms of the first interaction.
+
+**How does it apply to our space explorer?**
+
+Our "verbs" (the things the user does) are: scroll to fly, click to select, drag to rotate, double-click to travel. Each verb has an ADSR envelope:
+
+- **Scroll to fly:** Attack = how fast the camera starts moving after scroll. Currently, this depends on frame rate and `scrollAccumulator` in `CameraController.tsx`. If the attack is instant (linear), it feels mechanical. If it has a short ramp (50-100ms ease-in), it feels physical.
+- **Click to select a star:** Attack = how fast the visual confirmation appears after click. In `StarInteraction.tsx`, the hovered star sprite changes, but there is no "click landed" flash. Adding a 1-frame scale-up on the star sprite would give the click an instant attack.
+- **Fly-to animation:** The S-curve easing in `src/core/cameraPhases.ts` (using `lerpVectors` and `slerpQuaternions`) creates a smooth attack and release. This is already good game feel -- the acceleration at the start and deceleration at the end match how a physical camera dolly would move.
+
+**Concrete example from our codebase:**
+
+In `src/core/cameraPhases.ts`, the flight phase interpolates camera position with:
+```
+_flightCurrent.lerpVectors(_flightStart, _flightEnd, eased);
+cameraQuat.slerpQuaternions(_lookStart, _lookEnd, eased);
+```
+The `eased` value comes from an S-curve function. This is a textbook ADSR envelope applied to camera movement -- smooth attack, sustained travel, soft release. Without the S-curve (using linear interpolation), the camera would start and stop abruptly, and users would describe the movement as "jerky" without knowing why.
+
+---
+
+### A.2 — "Juice": Making Interactions Feel Alive
+
+**What is it?**
+
+"Juice" is the term coined by Martin Jonasson and Petri Purho at GDC Europe 2012 for the layer of *excessive positive feedback* that makes actions feel significant. Their demo showed a boring Breakout clone transformed into something that *felt* amazing purely through feedback polish, with zero changes to game mechanics.
+
+The techniques fall into categories:
+
+- **Tweening (easing):** Never move anything linearly. Everything eases in, eases out, or bounces. A panel that slides in with `ease-out` feels like it has weight; a linear slide feels robotic.
+- **Scaling / Squash-and-stretch:** When something is hit or clicked, it briefly squashes (compresses) then stretches (expands). This comes from Disney's 12 Principles of Animation and communicates force and energy.
+- **Particles:** An action that spawns particles feels more impactful than one that does not. Even a few dots spreading from a click point communicates "something happened here."
+- **Screen shake:** Brief camera displacement (2-5 pixels for 100-200ms) communicates impact. Used sparingly, it makes events feel powerful; overused, it causes nausea.
+- **Color flash:** A brief white or bright flash on the affected object (1-3 frames) creates an optical "pop."
+- **Sound:** An audio cue synchronized to the visual feedback closes the sensory loop. Even a subtle click sound on selection makes the app feel more responsive.
+
+**The counterpoint:** Folmer Kelly's GDC 2014 talk "Don't Juice It or Lose It" warns that excessive juice can *reduce* immersion. In a contemplative experience (which a space explorer is), constant screen shake and particle bursts would feel like a mobile game, not a planetarium. The right amount of juice for our app is significantly less than for a breakout clone.
+
+**Why does it matter?**
+
+Because identical functionality with and without juice *feels* completely different. A button that does something with no visual feedback feels broken. The same button with a 50ms scale bounce and a subtle color shift feels alive. Juice is the difference between "this works" and "this is delightful."
+
+**How does it apply to our space explorer?**
+
+Our app is contemplative, not action-oriented. The right juice is subtle and spatial:
+
+- **Star hover:** When `StarInteraction.tsx` detects a hovered star, it renders a sprite at that position. Adding a brief scale-up tween (100ms ease-out from 0.5x to 1.0x) to the sprite appearance would make hovering feel like "discovering" the star, not just "pointing at" it.
+- **Planet selection:** When a planet is selected and the camera begins orbiting, the planet itself could do a subtle 5% scale pulse (100ms up, 300ms ease back to 1.0x). This communicates "you selected this" without being distracting.
+- **Panel opening:** The `POIPanel.tsx` and `InfoPanel.tsx` panels appear/disappear. Adding a CSS `transform: scale(0.95) -> scale(1.0)` with `ease-out` over 150ms on mount would make panels feel like they "pop into existence" rather than just appearing.
+- **Warp arrival:** When `sceneFading` transitions to false (arriving at a destination), a brief CSS radial gradient pulse at screen center (200ms, 10% opacity white, fading to 0%) would communicate "you have arrived" like a flash of light at the end of a tunnel.
+
+**Concrete example from our codebase:**
+
+In `src/App.css`, the warp effect uses:
+```css
+transition: transform 0.7s cubic-bezier(0.4, 0, 0.2, 1), filter 0.7s, opacity 0.6s;
+```
+This cubic-bezier curve is itself "juice" -- it is not linear, it has personality. The curve says "accelerate quickly, then ease into the destination." The fact that `transform`, `filter`, and `opacity` all animate simultaneously with the *same* timing function creates visual coherence. If each property used a different duration, it would feel disjointed.
+
+---
+
+### A.3 — Teaching Without Tutorials: Kishotenketsu and Invisible Design
+
+**What is it?**
+
+Kishotenketsu is a four-act narrative structure from Chinese poetry and Japanese manga, applied to game level design by Nintendo's Koichi Hayashida (lead designer on Super Mario Galaxy 2, Super Mario 3D World). The four stages:
+
+1. **Ki (Introduction):** Present the new mechanic in a safe, zero-risk environment. The player encounters it and naturally experiments. No enemies, no time pressure.
+2. **Sho (Development):** Add a small complication. The player uses the mechanic in a slightly more challenging context, building confidence.
+3. **Ten (Twist):** Subvert the expectation. Combine the mechanic with something unexpected, or present a scenario where the obvious approach fails.
+4. **Ketsu (Resolution):** The final test. The player demonstrates mastery by applying the mechanic in a complex scenario that combines everything learned.
+
+Valve's approach (documented in their Portal developer commentary and the "Cabal" process papers) is similar but empirically driven: they build a level, watch a playtester try it, and if the playtester gets stuck, they simplify. They split one complex puzzle into two simpler puzzles. They add an "impossible to miss" first encounter where the mechanic triggers automatically, so the player sees the effect before they need to produce it.
+
+The shared principle: **the first encounter with a mechanic should be impossible to fail.** The player must succeed the first time, building confidence and understanding before difficulty increases.
+
+**Why does it matter?**
+
+Because traditional tutorials (text boxes, button prompts, forced sequences) are universally despised. Playtesting consistently shows that players skip tutorial text, close popup hints, and button-mash through instructions. They learn by *doing*, not by reading. If your app requires reading to be understood, it has failed at teaching.
+
+The gold standard: Portal playtesting found that after 14 hand-crafted puzzles, playtesters said "that was a great tutorial, when does the real game start?" -- they had already been *playing the game* for an hour without realizing they were being taught.
+
+**How does it apply to our space explorer?**
+
+Our "first verb" is *scroll*. What happens when a new user opens the app and scrolls?
+
+Currently: the camera moves forward in free-flight. The user sees stars approaching. This is good -- it is immediately comprehensible. But there is no Kishotenketsu structure around it:
+
+- **Ki:** The user scrolls and the camera moves. They understand: scroll = movement. (This works already.)
+- **Sho:** The user sees a bright object (a planet? a star?) and scrolls toward it. A label appears when they get close enough. They learn: approach = discover. (This works partially -- `StarLabels` and planet labels do appear at distance thresholds.)
+- **Ten:** The user clicks an object. Something unexpected happens -- a panel opens, data streams in, the camera begins orbiting. The mechanic *changes*: now it is not just movement, it is *inspection*. (Our click-to-inspect flow does this.)
+- **Ketsu:** The user navigates to a constellation, opens the Codex, reads about a star, then flies to it. They have combined movement + selection + information + navigation. (This chain exists but is fragile -- the UX breaks documented in Parts 1-7.)
+
+The gap is in the **Ki** phase: there is no "impossible to fail" first encounter. A new user might scroll, see nothing interesting nearby, and close the app. One solution from game design: place a compelling, bright, labeled object directly in the user's initial view. Do not require scrolling to find the first point of interest. In Mario, the first Goomba walks *toward* you -- you cannot miss it.
+
+**Concrete example from our codebase:**
+
+The initial camera position is defined in `SolarSystem.tsx`:
+```tsx
+camera={{ position: [0, 0, 0], fov: 60, near: 0.01, far: 500000 }}
+```
+The camera starts at the origin, inside the solar system, with the Sun at [0,0,0]. The user's first view already contains the Sun, planets, and star labels. This is a reasonable Ki -- there are objects to discover immediately. The improvement would be ensuring the most visually striking object (Saturn with rings, or Jupiter) is visible in the initial FOV without requiring rotation, creating an immediate "I want to go there" impulse.
+
+---
+
+### A.4 — Anticipating User Behavior: How Studios Know What Players Will Do
+
+**What is it?**
+
+Game studios do not guess what users want -- they *observe* what users do, then design around actual behavior. The core methodology is iterative playtesting:
+
+**Valve's Cabal process:**
+- Teams of 6-8 people own a section of the game.
+- Every Friday, they bring in someone from outside the team to play through the section.
+- The team watches silently (no hints, no guidance).
+- They log every hesitation, wrong turn, confused expression, and frustrated quit.
+- Monday, they review the 100+ "action items" from Friday and redesign.
+- Over a full project, Valve runs 200+ playtest sessions.
+
+**Observation tools:**
+- **Heatmaps:** Track where players click, move, and die. Red zones = high activity; cold zones = ignored areas. If a button is in a cold zone, it is invisible to users regardless of how "obvious" it seems to the designer.
+- **Eye tracking:** Records where players look, revealing whether visual cues are actually seen. Killzone 3 playtesting discovered that players scanned the screen but could not find exits in dense jungle levels -- the visual language of "path" was not clear enough against the foliage.
+- **The 5-second test:** Show a user your interface for 5 seconds, then take it away. Ask "what was this about?" and "what could you do?" If they cannot answer, the app's purpose is not visually communicated.
+- **Path of least resistance:** Users will always do the easiest thing first. If scrolling is easier than clicking, they will scroll. If a big button is easier to find than a small one, they will click the big one. Design with this assumption, not against it.
+- **"Don't punish exploration":** Every click, scroll, and navigation action should lead somewhere useful or interesting. Dead ends frustrate users and train them to stop exploring. If clicking empty space does nothing and gives no feedback, users learn that clicking is risky and stop trying.
+
+**Why does it matter?**
+
+Because designers' mental models are not users' mental models. Every designer thinks their UI is obvious. Playtesting consistently proves it is not. The only way to know what users will do is to watch them do it.
+
+**How does it apply to our space explorer?**
+
+We do not have a formal playtesting pipeline, but we can apply the principles:
+
+- **Path of least resistance:** Our users' easiest actions are scroll (move camera) and click (select object). These must be the most rewarding actions. Currently, clicking empty space (the most common click in a mostly-empty scene) produces no feedback -- the user learns that clicking is often "wasted." A solution: clicking empty space should do *something* -- deselect the current object with a brief visual confirmation, or show the nearest object's label, or trigger a subtle particle effect that says "nothing here, but your input was received."
+
+- **Don't punish exploration:** If a user scrolls far from the solar system into deep space, they should find *something* -- distant star labels, a faint constellation outline, the Milky Way band. Currently, if they scroll far enough, they enter visual emptiness. The `SunBeacon` helps, but deep space should feel like "unexplored territory," not "you went too far."
+
+- **Heatmap thinking:** Without actual heatmaps, think about where users will click. The brightest objects (Sun, bright stars, planets with rings) will receive the most clicks. Are those interactions polished? Is clicking Saturn as satisfying as clicking the Sun? If Saturn has less feedback, users will unconsciously avoid it.
+
+**Concrete example from our codebase:**
+
+In `StarInteraction.tsx`, the hover detection is throttled to every 3rd frame and disabled during flight:
+```
+// Disable hover during flight -- stars flicker chaotically at warp speed
+```
+This comment reveals playtesting-style thinking: someone observed that stars flicker during flight, identified it as confusing, and disabled hover to prevent it. This is the Valve Cabal approach applied locally -- observe a problem, fix the interaction, move on.
+
+---
+
+### A.5 — User Psychology in 3D Spaces
+
+**What is it?**
+
+Humans evolved to navigate 2D surfaces with gravity as a constant reference. 3D virtual spaces with no gravity, no ground, and no horizon break fundamental spatial assumptions. Game designers have identified several psychological patterns:
+
+**Spatial disorientation -- the "lost in space" problem:**
+Without a fixed reference frame (ground, horizon, gravity), users lose track of up/down/left/right within seconds. Every 3D space game solves this differently:
+- **Fixed "up":** Most space games lock the camera's up-vector to a galactic plane, preventing roll. This is unrealistic (space has no up) but essential for orientation.
+- **Landmarks:** Prominent, always-visible objects that serve as spatial anchors. The Sun in our solar system. Earth in an Earth-orbit sim. A nebula or galactic center in a galaxy view.
+- **Breadcrumbs:** Visual traces of where the user has been, allowing them to retrace their path.
+- **The "North Star" pattern:** One object in the scene is always visible, always in the same relative position, and serves as an orientation anchor. In our app, this is the `SunBeacon`.
+
+**Scale perception:**
+Humans estimate size by comparing objects to known references. In a space scene, there are no known references -- a sphere could be a marble or a gas giant. Games communicate scale through:
+- **Comparative objects:** Show a familiar object (a spacecraft, a human figure, Earth) at the same scale. Solar System Scope does this with its "compare" overlay.
+- **Texture density:** A surface with fine detail (craters, clouds) reads as "large" because the brain assumes textures have real-world-sized features. A smooth surface reads as "small" or "close."
+- **Parallax:** Near objects move faster than far objects when the camera pans. This depth cue is automatic in 3D rendering but can be enhanced by ensuring objects at different depths are visible simultaneously.
+
+**The camera as the user's body:**
+In first-person and free-camera applications, the camera IS the user. Camera movement maps directly to the user's sense of self-motion. This is why:
+- **Camera shake = physical impact.** Even a 2-pixel shake triggers the vestibular system's expectation of physical force.
+- **Camera acceleration = bodily acceleration.** Smooth ease-in on camera movement prevents the jarring sensation of instantaneous velocity change.
+- **FOV changes = speed perception.** Widening the FOV during fast movement creates peripheral motion blur that communicates speed. Narrowing it creates a "tunnel vision" effect that communicates focused attention.
+- **Camera inertia = physical weight.** If the camera stops instantly when the user releases the drag, it feels weightless and cheap. If it decelerates over 200-400ms, it feels like it has mass.
+
+**Why does it matter?**
+
+Because 3D spatial UX failures cause *physical* discomfort, not just confusion. Sudden camera jumps can cause nausea. Loss of orientation causes anxiety. These are not metaphors -- they are physiological responses to conflicting spatial signals.
+
+**How does it apply to our space explorer?**
+
+Our app has several spatial orientation features already:
+- `SunBeacon.tsx` provides a persistent landmark (the North Star pattern).
+- The S-curve flight animation in `cameraPhases.ts` prevents jarring camera jumps (camera acceleration = bodily acceleration).
+- Stars provide parallax depth cues at galaxy scale (near stars move faster).
+
+The gaps relate to scale perception and camera-as-body:
+- **Scale perception:** When the user approaches a planet, there is no familiar reference object visible at the same scale. The planet grows from a dot to filling the screen, but the user has no intuitive sense of *how big* it is. Showing a faint Earth-sized circle overlay during approach would communicate "this planet is 11x Earth."
+- **Camera inertia:** When the user stops dragging to rotate, the rotation stops instantly. Adding 200ms of angular deceleration (storing angular velocity and applying it with decay in `useFrame`) would make the camera feel like it has physical mass.
+
+**Concrete example from our codebase:**
+
+The `SunBeacon` component is our implementation of the "North Star" orientation pattern. It renders a visible marker at the Sun's position that persists across all zoom levels, ensuring the user always has a spatial anchor. This is exactly what game designers mean by "landmarks prevent disorientation" -- without the beacon, users who scroll far from the origin would have no way to find their way back other than the ESC key.
+
+---
+
+### A.6 — Feedback Loops: Input, Response, Reward
+
+**What is it?**
+
+A feedback loop is the cycle: **Player acts -> System responds -> Player observes response -> Player adjusts behavior -> Player acts again.** The tighter this loop, the more engaging the experience. The longer any segment takes, the more disengaged the user becomes.
+
+The loop has measurable timing thresholds:
+
+| Delay | User perception |
+|-------|----------------|
+| < 50ms | Instantaneous. User feels direct control. |
+| 50-100ms | Responsive. User feels the system is reacting to them. |
+| 100-200ms | Noticeable delay. Acceptable for secondary feedback (tooltip, panel). |
+| 200-300ms | Sluggish. User begins to doubt whether their input registered. |
+| 300-500ms | Laggy. User may click again, causing double-actions. |
+| > 500ms | Broken. User assumes nothing happened and tries a different action. |
+
+The feedback loop is multi-channel:
+1. **Visual feedback** (immediate, < 50ms): The object changes appearance -- highlight, glow, scale pulse.
+2. **Audio feedback** (< 100ms): A click sound, a whoosh, a chime confirms the action.
+3. **State change** (< 200ms): The app state updates -- selection changes, panel opens, camera begins moving.
+4. **UI update** (< 300ms): Labels, tooltips, and panels reflect the new state.
+
+Input buffering is a technique where the game remembers player input for a short grace period (100-200ms) and applies it when the system is ready. This prevents the frustrating scenario where a click during an animation is silently discarded because the system was "busy."
+
+**Game design also distinguishes between two types of systemic feedback loops:**
+
+- **Positive (reinforcing) feedback loop:** Success makes further success easier. In Mario Kart, gaining speed creates a lead. In our app: visiting a planet -> Codex entry unlocks -> the user sees more related objects to visit -> they visit more. This creates engagement snowball.
+- **Negative (balancing) feedback loop:** Success makes further success harder, preventing runaway states. Mario Kart's item distribution (worse items for leaders, better items for those behind) is the canonical example. In our app: showing too many labels at once overwhelms the user, so distance-based label culling acts as a natural negative feedback loop.
+
+**Why does it matter?**
+
+Because every frame of delay between input and feedback is a frame where the user doubts the system. At 60fps, one frame is 16.7ms. A well-optimized game responds within 1-3 frames (17-50ms). A web application using React state updates may take 3-5 frames (50-83ms) for visual feedback. Anything beyond 6 frames (100ms) is perceptible lag.
+
+**How does it apply to our space explorer?**
+
+Our critical feedback loops:
+
+1. **Hover -> star highlight:** This goes through `useFrame` in `StarInteraction.tsx`, which runs per-frame. The highlight sprite position updates immediately. This is fast (~16ms). Good.
+
+2. **Click -> selection:** This triggers a Zustand store update (`set({ selectedPlanet })`) which causes a React re-render of the InfoPanel. React re-renders take 1-3 frames. The visual feedback (InfoPanel appearance) arrives at ~50-100ms. This is acceptable but could be improved by providing *immediate* visual feedback on the clicked object itself (a CSS flash at the click position) before React re-renders the panel.
+
+3. **Double-click -> fly-to:** This triggers `flyToTarget()` which sets `flyTarget` in the store. The camera begins moving on the next `useFrame` call. Delay: 1 frame (~16ms) from double-click to camera movement start. This is excellent -- the S-curve motion provides immediate visual confirmation that something is happening.
+
+4. **Panel button click -> content load:** If the Codex needs to fetch Wikipedia data, there is a network delay (500ms-3000ms). This breaks the < 300ms threshold. A loading skeleton or spinner must appear within 100ms of the click to bridge the gap.
+
+**Concrete example from our codebase:**
+
+The `starHoverState` in `src/core/starHoverState.ts` is a module-level mutable object (not a React state). This is a deliberate performance decision: updating a module-level ref is ~0ns, while updating Zustand state triggers a React reconciliation cycle. For hover (which happens every 3rd frame during mouse movement), module-level state keeps the feedback loop within the 16ms budget. This is game-dev thinking applied to React: bypass the framework for frame-critical operations.
+
+---
+
+### A.7 — Animation as Communication
+
+**What is it?**
+
+In game design, animation is not decoration -- it is information. Every movement communicates meaning. The 12 Principles of Animation (from Disney's *The Illusion of Life*) are directly applicable to UI:
+
+1. **Anticipation:** Before a big action, show a small preparatory motion. A panel that is about to open could briefly "pull back" (scale to 0.98x) before expanding (scale to 1.0x). This tells the user "something is about to happen" before it happens.
+
+2. **Follow-through:** After an action completes, elements continue moving slightly before settling. A panel that slides into position could overshoot by 2-3 pixels, then spring back. This communicates physical weight and creates satisfying resolution.
+
+3. **Easing (Slow in / Slow out):** Nothing in the physical world starts or stops instantly. Every motion should use an easing curve. CSS `ease-out` for elements entering the screen (fast start, slow arrival = "arriving with purpose"). CSS `ease-in` for elements leaving (slow start, fast exit = "getting out of the way").
+
+4. **Staging:** Direct the user's attention. When a panel opens, dim the background slightly. When a star is selected, increase its brightness while dimming surrounding stars. This is not just aesthetics -- it is *information architecture* expressed through visual hierarchy.
+
+5. **Secondary action:** While the main animation plays, smaller supporting animations reinforce it. When the camera flies to a planet, the stars should streak (motion blur or elongation in the star shader), supporting the primary motion with environmental reaction.
+
+**The core principle:** If an animation does not communicate information, remove it. Every animated element should answer one of:
+- "What just happened?" (feedback)
+- "What is about to happen?" (anticipation)
+- "Where should I look?" (staging)
+- "How does this relate to that?" (connection)
+
+**Why does it matter?**
+
+Because users read animation faster than they read text. A panel sliding in from the right says "I came from over there" in 200ms. A tooltip fading in says "I was here all along, now I am visible" in 150ms. A star pulsing says "look at me" in 100ms. These communications happen below conscious processing -- the user *understands* without *thinking*.
+
+**How does it apply to our space explorer?**
+
+Our app has several animation channels that could carry more information:
+
+- **Warp transition:** The CSS scale+blur+fade in `App.css` currently says "something is changing." It could say *more*: directional blur (blur more on the edges than the center) would say "you are moving *forward*." Chromatic aberration increasing during warp and decreasing on arrival would say "space is being distorted by your speed."
+
+- **Star brightness during approach:** As the camera approaches a star system (during fly-to in `cameraPhases.ts`), the target star could gradually increase in brightness in the star shader, while surrounding stars dim. This is **staging** -- directing attention to the destination.
+
+- **Panel transitions:** Our panels (`InfoPanel.tsx`, `POIPanel.tsx`) currently appear and disappear. Adding directional entrance animations would communicate *where* the information came from. A panel triggered by clicking an object on the left side of the screen should slide in from the left. A panel triggered by a top-bar button should slide down from the top.
+
+**Concrete example from our codebase:**
+
+The follow/orbit camera blend in `cameraPhases.ts` uses:
+```
+worldOffset.lerpVectors(refs.followStartPos.current, _orbitTarget, b);
+cameraQuat.slerpQuaternions(refs.followStartQuat.current, _blendQuat, b);
+```
+This simultaneous interpolation of position and rotation communicates "the camera is being drawn toward the planet" -- a gravitational pull metaphor. If position and rotation animated at different speeds (position arriving before rotation completes), it would feel like the camera "overshot and had to turn back," breaking the gravitational metaphor.
+
+---
+
+### A.8 — UX Heuristics: Systematic Evaluation Frameworks
+
+**What is it?**
+
+Game UX researchers have adapted Jakob Nielsen's 10 usability heuristics and developed game-specific frameworks to systematically evaluate interactive experiences:
+
+**Nielsen's 10 heuristics, adapted for games/3D apps:**
+
+1. **Visibility of system status.** The user always knows what is happening. In our app: is a flight in progress? Is data loading? Is the camera in orbit mode or free-flight? Every state must have a visible indicator.
+
+2. **Match between system and real world.** Use concepts users already understand. "Orbit" is intuitive for a space app. "Camera phase: ALIGN_3" is not. Labels and terminology should use astronomical vocabulary, not programmer vocabulary.
+
+3. **User control and freedom.** ESC always goes back. Every action is reversible. No navigation should be a one-way trip. Our `swapToConstellation()` must always have a clear "go back" path.
+
+4. **Consistency and standards.** If clicking a star opens the Codex, clicking a planet should open the Codex the same way, at the same screen position, with the same animation. Different interactions for similar objects breaks mental models.
+
+5. **Error prevention.** Do not let users navigate to empty space and get lost. Do not let them click during an animation and trigger a conflicting action. Input buffering and state-gating prevent these.
+
+6. **Recognition rather than recall.** Show available actions visually. Do not require users to remember that "double-click flies to a star." Show a "fly to" button on the hover tooltip. The POIPanel serves this role -- it externalizes the available destinations.
+
+7. **Flexibility and efficiency of use.** Keyboard shortcuts for power users (our ESC, scroll). Visual buttons for newcomers (the POIPanel). Both paths should reach the same destinations.
+
+8. **Aesthetic and minimalist design.** Every visual element competes for attention. Remove debug UIs from production. Cap label density. Use visual hierarchy (bright = important, dim = secondary).
+
+9. **Help users recognize, diagnose, and recover from errors.** If a fly-to fails (target not found, camera stuck), show a clear message and a "return home" action. Never leave the user in an ambiguous error state.
+
+10. **Help and documentation.** Available on request, not forced. A "?" icon that opens a controls overlay is better than a mandatory tutorial. Our app should have a discoverable controls reference, not a forced onboarding.
+
+**PLAY Heuristics (Desurvire & Wiberg, 2009):**
+
+Built from analysis of 54 gamers rating high-rated vs low-rated games across 116 candidate heuristics. The refined PLAY set covers:
+- Game story and challenge progression
+- Skill development curves (matches our Kishotenketsu discussion)
+- Strategy depth and meaningful choices
+- Controller/input intuition
+
+**PENS (Player Experience of Need Satisfaction):**
+
+Based on Ryan, Rigby & Przybylski's application of Self-Determination Theory to games. Three core psychological needs predict engagement:
+
+1. **Autonomy:** The user feels they are making *real choices*, not following a script. In our app: the user chooses where to fly, what to explore, what to read. The POIPanel suggests destinations but does not force them.
+
+2. **Competence:** The user feels they are *getting better* at using the app. In our app: after 5 minutes, the user should be faster at finding objects, navigating between scales, and reading data than they were at minute 1. Progressive Codex unlocking (Pattern 5.1) serves this -- seeing entries unlock communicates mastery.
+
+3. **Relatedness:** The user feels connected to something larger. In our app: the educational content connects celestial objects to human stories -- mythology, discovery history, space missions. This transforms "a dot in the sky" into "Betelgeuse, which Orion carries on his shoulder."
+
+**Why does it matter?**
+
+These frameworks transform "does this feel right?" (subjective) into "does this violate heuristic #3?" (systematic). They provide a shared vocabulary for discussing UX issues ("this is a visibility of system status problem") instead of vague complaints ("something feels off").
+
+**How does it apply to our space explorer?**
+
+A quick heuristic audit of our current state:
+
+| Heuristic | Status | Gap |
+|-----------|--------|-----|
+| 1. System status | Partial | No indicator for camera mode (free-flight vs orbit vs flying) |
+| 2. Real world match | Good | Astronomical vocabulary, orbital mechanics visuals |
+| 3. User control | Partial | ESC works but no "go back one step" in all contexts |
+| 4. Consistency | Gap | Stars vs planets have different interaction chains |
+| 5. Error prevention | Gap | User can fly into empty space with no recovery |
+| 6. Recognition > recall | Partial | POIPanel helps but hover tooltips lack action buttons |
+| 7. Flexibility | Good | Keyboard + click + panel navigation |
+| 8. Minimalist design | Gap | Debug toggles visible, label density unmanaged |
+| 9. Error recovery | Gap | No "return home" button |
+| 10. Help | Gap | No controls reference overlay |
+
+**Concrete example from our codebase:**
+
+The `POIPanel.tsx` search functionality addresses heuristic #6 (Recognition over Recall). Instead of requiring users to remember star names and type them, the panel presents a scrollable list of named objects. The search bar refines this list. This is recognition-based navigation: the user sees options and picks one, rather than recalling a name from memory. The improvement would be adding category icons (star, planet, constellation) next to each result to support faster visual scanning.
+
+---
+
+### A.9 — Information Density: Lessons from Stellaris, Elite Dangerous, and KSP
+
+**What is it?**
+
+These three games solve the same problem our app faces: how to present enormous amounts of data (thousands of objects, each with dozens of properties) without overwhelming the user.
+
+**Stellaris -- Layered Abstraction:**
+
+Stellaris manages a galaxy of thousands of star systems, each containing planets, stations, fleets, and populations. Its UI philosophy:
+
+- **Progressive zoom = progressive detail.** At galaxy scale, each system is a colored dot. Click to zoom in reveals the system view with individual planets. Click a planet reveals the surface view with districts and buildings. Each zoom level shows *only* the information relevant to that scale.
+- **Tooltips everywhere.** Every icon, number, and label has a hover tooltip. Holding the mouse longer reveals an *extended* tooltip with even more detail. This creates a three-tier information hierarchy: visible label -> tooltip -> extended tooltip.
+- **Color as data.** System dots are color-coded by owner (empire colors). Resources use standardized icon colors (minerals = brown, energy = yellow, food = green). The galaxy map is readable *without reading text*, purely through color patterns.
+- **Map modes.** Toggle buttons switch the entire galaxy view between "political," "economic," "military," and other modes. Each mode re-colors the same geometry to answer a different question. This avoids layering all information simultaneously.
+
+**Elite Dangerous -- Diegetic UI (Information as Environment):**
+
+Elite Dangerous places all information inside the game world itself:
+
+- **Cockpit panels.** Ship data appears on holographic panels within the cockpit. Looking left shows the navigation panel. Looking right shows the ship systems panel. The UI is *spatially organized* -- direction maps to information category.
+- **The compass sphere.** A small 3D sphere on the HUD shows the relative direction of the selected target. This single widget replaces minimap + compass + distance readout -- all in one glanceable element.
+- **Sound as UI.** The ship's engine sound changes pitch with throttle. The frame shift drive has a distinct charge-up whine. The fuel scoop makes sipping sounds. Audio carries information that would otherwise require visual elements, keeping the screen clean.
+
+**Kerbal Space Program -- Visualization over Numbers:**
+
+KSP makes orbital mechanics intuitive through visualization rather than data tables:
+
+- **Maneuver nodes.** Instead of typing delta-V values, the player drags handles on a visual orbit diagram. The orbit updates in real-time as they drag. This is direct manipulation -- the data *is* the interface.
+- **The map view.** Orbits are rendered as colored ellipses. Encounters are shown as colored spheres at intersection points. The patched conics approximation is visualized, not described. A player who has never heard the term "Hohmann transfer" can intuit one by dragging a maneuver node and watching the orbit change.
+- **Progressive tool unlocking.** In career/science mode, tools (maneuver nodes, patched conics) unlock as the player advances. This prevents information overload for beginners while giving experts full control.
+
+**Why does it matter?**
+
+Because our app faces exactly the same challenge: 119,600 stars, 8 planets, 5 dwarf planets, 22 moons, 88 constellations, 4553 exoplanet systems, and educational content for hundreds of objects. Showing all of this simultaneously would create visual chaos. The solution is not "show less" -- it is "show the right amount at the right time."
+
+**How does it apply to our space explorer?**
+
+We should adopt a hybrid approach:
+
+- **From Stellaris:** Progressive zoom = progressive detail. At galaxy scale, show only star labels for the brightest stars (limiting `StarLabels` to the top 20-30 by apparent magnitude from the current camera position). At solar system scale, show planet names and orbital lines. At planet scale, show surface features and moon labels. Each zoom level has its own information layer.
+
+- **From Elite Dangerous:** The `SunBeacon` is our compass -- it should be enhanced to also show distance to Sun (a single number next to the beacon icon), giving the user orientation + scale in one glanceable element.
+
+- **From KSP:** Our orbit visualization (`OrbitRing` components) is the KSP map view equivalent. The improvement would be making orbits interactive -- hovering an orbit ring could highlight the planet and show its name, creating a direct manipulation link between the spatial visualization and the object it represents.
+
+**Concrete example from our codebase:**
+
+The `Starfield.tsx` component renders 119,600 stars as a single `THREE.Points` draw call with a custom shader. The star shader controls brightness, color, and size per star. This is the Stellaris approach at the rendering level: all 120K objects exist, but the shader's brightness calculation effectively implements "progressive disclosure" -- distant/faint stars are rendered as sub-pixel points (invisible), while nearby/bright stars are rendered with visible sizes. The information density is *physically managed by the shader*, not by React conditional rendering. This is the optimal approach for GPU-rendered data.
+
+---
+
+### A.10 — The Meta-Principle: Think Like a Playtester, Not a Developer
+
+**What is it?**
+
+All of the above -- game feel, juice, Kishotenketsu, feedback loops, heuristics -- converge on one meta-principle:
+
+**The developer knows what the app does. The user does not. Every design decision must be evaluated from the perspective of someone who has never seen the app before and has no documentation.**
+
+This means:
+
+- **You cannot test your own work.** The developer's muscle memory, knowledge of keyboard shortcuts, and understanding of the codebase make them the worst possible tester. Every "obvious" interaction is obvious only because you built it.
+
+- **Watch, don't ask.** Asking "was this easy to use?" produces unreliable data (social desirability bias). Watching someone use it and counting their hesitations produces reliable data.
+
+- **If a user fails, the UI failed, not the user.** Blaming the user ("they should have read the tooltip") is the game design equivalent of blaming the player for not reading the manual. The solution is always to make the UI clearer, never to add more documentation.
+
+- **First contact is sacred.** The user's first 10 seconds with the app determine whether they stay or leave. In those 10 seconds, they must understand: (1) what this is, (2) what they can do, and (3) that doing things is rewarding. Our app's first 10 seconds: the user sees a star field with a bright Sun and planets. They scroll and the camera moves. They see labels appear. Three pieces of information are communicated without text: "this is space," "you can move," "there are things to discover." This is good. The risk is if those first 10 seconds show an empty view, a loading screen, or debug UI.
+
+- **Every interaction is a promise.** When you add a hover effect to a star, you are promising the user that clicking it will do something. If clicking does nothing (or does something confusing), you have broken the promise. Every visual affordance (glow, cursor change, label appearance) is a contract with the user.
+
+**Why does it matter?**
+
+Because the distance between "technically functional" and "intuitively usable" is where most applications fail. Our codebase is technically impressive -- 120K stars, real orbital mechanics, GLSL shaders, S-curve camera animations. But none of that matters if a user opens the app, sees a confusing interface, and closes the tab. Game developers understand this deeply because their revenue depends on retention, not features.
+
+**How does it apply to our space explorer?**
+
+Every agent working on this codebase should ask three questions before implementing a feature:
+
+1. **"If I had never seen this app before, would I understand what just happened?"** -- If a panel opens, is it obvious why? If the camera moves, is it clear where it is going? If a label appears, does it explain itself?
+
+2. **"What is the user's feedback loop for this action?"** -- What do they see within 50ms? Within 200ms? Within 1 second? Is there a gap where nothing visible happens?
+
+3. **"What does the user do *next*?"** -- After selecting a planet, what is the obvious next action? If there is no obvious next action, the user is stuck. The UI should always suggest (not force) the next step.
+
+**Concrete example from our codebase:**
+
+The `useEngagementStore.ts` tracks what objects the user has viewed, for how long, and whether they read the info panel. This is our version of playtesting data -- it captures user behavior programmatically. The store's `getRecommendations()` method uses engagement history to suggest next destinations. This is the positive feedback loop in action: engagement -> recommendations -> more engagement. The sophistication of this approach (weighting `readInfo`, `panelsOpened`, and `duration`) mirrors how AAA studios analyze telemetry data to tune their UX.
+
+---
+
+*Appendix generated 2026-03-22. Research sources listed at the top of this appendix.*
