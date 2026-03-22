@@ -1091,8 +1091,8 @@ Implementation order based on user impact and dependency chain:
 
 | Phase | Features | Effort | Impact |
 |-------|----------|--------|--------|
-| **1** | Atlas fixes (section 3), InfoPanel replacement (section 5), Global search (section 7) | Medium | High -- fixes the biggest usability gaps |
-| **2** | Navigation system (section 1), 3D/UI sync (section 6) | High | High -- makes the app actually usable for navigation |
+| **1** | Atlas fixes (section 3), InfoPanel replacement (section 5), Global search (section 7) | Medium | High -- ✅ DONE |
+| **2** | Navigation system (section 1), 3D/UI sync (section 6) | High | High -- ✅ DONE (solar system only — extend nav to constellations, deep space, missions, stars) |
 | **3** | Codex enhancement (section 4), Zoom-dependent HUD (section 8) | Medium | Medium -- polish and context-awareness |
 | **4** | Preview sphere (section 2), Panel behavior (section 9) | High | Medium -- delight features, operational polish |
 | **5** | Onboarding (section 10) | Low | Medium -- important but depends on all other features being done |

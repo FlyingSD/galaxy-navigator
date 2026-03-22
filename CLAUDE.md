@@ -12,6 +12,24 @@
 
 ---
 
+## ЗАДЪЛЖИТЕЛНА ДОКУМЕНТАЦИЯ — прочети ПРЕДИ да пишеш код
+
+| Документ | Какво съдържа | Кога да го четеш |
+|----------|--------------|-----------------|
+| `docs/CODE_CONNECTIONS.md` | Store fields, listeners, useFrame order, critical paths | **Винаги** — преди да пипнеш store или event handler |
+| `docs/ENGINE_FLOWS.md` | 21 user flows — expected vs actual behavior | Преди UI промени — проверявай дали flow-ът ще работи |
+| `docs/VISUAL_BUGS.md` | 20 known бъга с file:line | Преди да маркираш "complete" — не въвеждаш ли нов? |
+| `docs/UX_REQUIREMENTS.md` | User experience specs, feedback matrix, error states | Преди нова функционалност — спазваш ли UX правилата? |
+| `docs/COORDINATE_SYSTEM.md` | Units, floating origin, common mistakes | Преди камера/позиция код — правилни ли са мащабите? |
+| `docs/DATA_FLOW.md` | JSON routing, contentAccess, ID formats | Преди data промени — правилен ли е routing-ът? |
+| `docs/stack/STACK_REFERENCE.md` | R3F/drei/Three.js/Zustand patterns + pitfalls | Преди да ползваш stack feature — знаеш ли gotchas? |
+| `docs/stack/USE_CASES.md` | 16 use cases — защо ползваме какво | Преди алтернативен подход — вече имаме ли решение? |
+| `docs/GAMEDEV_UX_PATTERNS.md` | Camera, HUD, selection patterns от игри | За вдъхновение при UX решения |
+| `docs/TEST_CHECKLIST.md` | 132 manual test items | След промени — минавай checklist-а |
+| `docs/PRD_UI_UX_OVERHAUL.md` | Feature spec за UI/UX overhaul | PRD е spec-ът — следвай го |
+
+---
+
 ## СТАК — ПОЗНАВАЙ ГО ПРЕДИ ДА ПИШЕШ РЪЧНО
 
 ### Задължително ползвай drei компоненти вместо ръчни решения:
