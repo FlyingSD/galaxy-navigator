@@ -7,6 +7,7 @@ import { useAppStore } from '../stores/useAppStore';
 import { useManagedTexture } from '../hooks/useTexture';
 import { useDispose } from '../hooks/useDispose';
 import { dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
+import { planetPositions } from '../core/planetPositions';
 import atmosphereVert from '../shaders/atmosphere.vert.glsl';
 import atmosphereFrag from '../shaders/atmosphere.frag.glsl';
 import gasGiantVert from '../shaders/gasGiant.vert.glsl';
@@ -405,6 +406,11 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
       );
       groupRef.current.position.x = x;
       groupRef.current.position.z = z;
+
+      // Update shared position map for UI navigation (PlanetContextBar)
+      let pos = planetPositions.get(data.name);
+      if (!pos) { pos = new THREE.Vector3(); planetPositions.set(data.name, pos); }
+      pos.set(x, 0, z);
 
       // Start following when selected; keep following until Esc clears cameraTarget
       if (isSelected && !followingRef.current) {

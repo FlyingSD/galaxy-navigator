@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useAppStore } from '../../stores/useAppStore';
 import { PLANETS } from '../../data/planets';
+import { planetPositions } from '../../core/planetPositions';
 
 /**
  * Planet contextual bar — thin glass bar at the bottom when orbiting a planet.
@@ -18,10 +19,15 @@ export function PlanetContextBar() {
     : -1;
 
   const goToPlanet = useCallback((index: number) => {
-    // Wrap around
     const wrapped = ((index % PLANETS.length) + PLANETS.length) % PLANETS.length;
     const planet = PLANETS[wrapped];
-    useAppStore.getState().selectPlanet(planet);
+    const store = useAppStore.getState();
+    store.selectPlanet(planet);
+    // Move camera to planet's current orbital position
+    const pos = planetPositions.get(planet.name);
+    if (pos) {
+      store.setCameraTarget(pos.clone(), planet.visualRadius * 3 + 2);
+    }
   }, []);
 
   const goPrev = useCallback(() => {
