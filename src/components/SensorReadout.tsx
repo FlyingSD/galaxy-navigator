@@ -62,6 +62,7 @@ export function SensorReadout() {
   const selectedPlanet = useAppStore((s) => s.selectedPlanet);
   const [exiting, setExiting] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
+  const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isSun = selectedPlanet?.name === 'sun';
   const objectType = isSun ? 'sun' : 'planet';
@@ -78,18 +79,30 @@ export function SensorReadout() {
   const neonColor = `rgb(${neonRgb})`;
 
   const dismiss = useCallback(() => {
+    if (dismissTimerRef.current != null) {
+      clearTimeout(dismissTimerRef.current);
+    }
     setExiting(true);
-    setTimeout(() => {
-      useAppStore.getState().selectPlanet(null);
+    dismissTimerRef.current = setTimeout(() => {
+      dismissTimerRef.current = null;
+      const store = useAppStore.getState();
+      store.selectPlanet(null);
+      store.clearCameraTarget();
       setExiting(false);
     }, 200);
   }, []);
 
   // Fixed position — no tracking needed
 
-  // Reset exit state on new selection
+  // Reset exit state on new selection and cancel any pending dismiss timeout
   useEffect(() => {
-    if (selectedPlanet) setExiting(false);
+    if (selectedPlanet) {
+      if (dismissTimerRef.current != null) {
+        clearTimeout(dismissTimerRef.current);
+        dismissTimerRef.current = null;
+      }
+      setExiting(false);
+    }
   }, [selectedPlanet]);
 
   // Auto-dismiss on user scroll (not programmatic camera movement)

@@ -84,41 +84,19 @@ becomes true (either in the flight guard block or via an effect watching flight 
 
 ## 2. SensorReadout / SensorProjector
 
-### BUG #4: SensorReadout tether line SVG covers entire viewport, blocks clicks
+### BUG #4: SensorReadout tether line SVG covers entire viewport, blocks clicks — N/A (component removed)
 
-**FILE:** `src/components/SensorReadout.tsx:63-79`
+Tether line was removed; SensorReadout is now fixed-position with no SVG tether.
 
-**CAUSE:**
-The `TetherLine` SVG uses `position: fixed; inset: 0; width: 100%; height: 100%` (line 67)
-with `pointerEvents: 'none'`. This is correct for click-through but creates a full-viewport
-SVG element. On some browsers/compositors, this large invisible SVG can interfere with
-backdrop-filter performance on overlapping glass panels. Not a functional bug, but a
-performance and potential interaction issue.
-
-**FIX:**
-Size the SVG to just the bounding box of the tether line with appropriate margins,
-rather than using the full viewport.
-
-**SEVERITY:** LOW
+**SEVERITY:** ~~LOW~~ N/A
 
 ---
 
-### BUG #5: SensorReadout position snaps to (0,0) on first frame
+### BUG #5: SensorReadout position snaps to (0,0) on first frame — N/A (component removed)
 
-**FILE:** `src/components/SensorReadout.tsx:88,119`
+Position tracking was removed; SensorReadout now uses a fixed top-right layout.
 
-**CAUSE:**
-`screenPos` state initializes to `{ x: 0, y: 0 }` (line 88). The sync interval (line 117)
-only updates when `sensorScreenPos.valid` is true. On the first render frame after selecting
-a planet, the card renders at `left: 0, top: 0` for one interval tick (~33ms) before
-`SensorProjector` has a chance to compute the valid screen position. This causes a visible
-flash of the card at the top-left corner.
-
-**FIX:**
-Either delay the first render until `sensorScreenPos.valid` is true, or initialize
-`screenPos` from `sensorScreenPos` synchronously in the first effect run.
-
-**SEVERITY:** MEDIUM
+**SEVERITY:** ~~MEDIUM~~ N/A
 
 ---
 
@@ -194,38 +172,11 @@ Add `highlightedObject3D: null` to the `set()` calls in all `swapTo*` actions.
 
 ## 4. Z-Index Stacking Issues
 
-### BUG #9: SensorReadout (z:60) renders above CommandPalette overlay (z:100) visually correct, but tether SVG (z:59) can appear behind MainHUD (z:30)
+### BUG #9: SensorReadout (z:60) renders above CommandPalette overlay (z:100) visually correct, but tether SVG (z:59) can appear behind MainHUD (z:30) — N/A (component removed)
 
-**FILE:** `src/components/SensorReadout.tsx:67,209`, `src/components/ui/MainHUD.tsx:166,182`, `src/components/ui/CommandPalette.tsx:302`
+Tether SVG was removed entirely; the z-index stacking conflict no longer exists.
 
-**CAUSE:**
-Z-index map across the codebase:
-- GalacticCoordinates: z-index 5
-- POIPanel: z-10 (Tailwind class)
-- PlanetContextBar: z-index 15
-- ScaleIndicator: z-index 15
-- Panel system (.panel-container): z-index 20
-- DetailPanel: z-index 25
-- MainHUD (minimized): z-index 30
-- MainHUD (expanded): z-index 30
-- LocationBreadcrumb: z-index 40
-- StarTooltip: z-50 (Tailwind class)
-- StarInteraction Html: zIndexRange [50, 0]
-- SensorReadout tether: z-index 59
-- SensorReadout card: z-index 60
-- CommandPalette: z-index 100
-- ImageLightbox: z-index 9999
-
-The tether SVG at z:59 covers the full viewport. If the MainHUD panel (z:30) has
-`pointerEvents: auto`, clicks pass through the tether (pointerEvents: none), so this
-is not a click-blocking issue. However, the visual stacking can be confusing when both
-are visible: the tether line visually crosses over the MainHUD content.
-
-**FIX:**
-Consider rendering the tether line at the same z-index as the card (z:60) or clipping
-it to avoid the MainHUD area.
-
-**SEVERITY:** LOW
+**SEVERITY:** ~~LOW~~ N/A
 
 ---
 
@@ -308,23 +259,11 @@ Change to `'default'` for consistency.
 
 ## 6. Panel Dismiss / Cleanup
 
-### BUG #13: CommandPalette AnimatePresence exit animation never plays
+### BUG #13: CommandPalette AnimatePresence exit animation never plays — N/A (component removed)
 
-**FILE:** `src/components/ui/CommandPalette.tsx:296,305-311`
+CommandPalette component was removed from the codebase.
 
-**CAUSE:**
-When `isOpen` is false, the component returns `null` at line 296 (`if (!isOpen) return null`).
-The `AnimatePresence` wrapper at line 305 wraps the inner `motion.div`, but it is itself
-inside the `isOpen` guard. When `isOpen` becomes false, the entire component (including
-`AnimatePresence`) is removed from the DOM, so `AnimatePresence` never gets a chance to
-play the `exit` animation (`opacity: 0, y: -20` at line 310).
-
-**FIX:**
-Move the `isOpen` check to conditionally render the `motion.div` children INSIDE
-`AnimatePresence`, not outside it. The `AnimatePresence` must remain mounted to detect
-child unmounting.
-
-**SEVERITY:** MEDIUM
+**SEVERITY:** ~~MEDIUM~~ N/A
 
 ---
 
@@ -369,23 +308,11 @@ object changes, cross-fade the content instead.
 
 ---
 
-### BUG #16: sensor-exit animation has pointer-events:none but card ref is still accessible
+### BUG #16: sensor-exit animation has pointer-events:none but card ref is still accessible — N/A (component removed)
 
-**FILE:** `src/components/ui/glass.css:130`, `src/components/SensorReadout.tsx:191`
+Tether and dynamic positioning were removed; SensorReadout is now simplified with fixed layout, eliminating this race condition.
 
-**CAUSE:**
-The `.sensor-exit` class sets `pointer-events: none` (glass.css:130), which correctly
-prevents interaction during the exit animation. However, the `cardRef` (line 90) is still
-mounted and accessible. The auto-dismiss handler at line 147-160 checks
-`cardRef.current?.contains(target)` to prevent dismissing on self-click. During the exit
-animation, the card is visually fading but `cardRef.current` still exists, so rapid clicks
-during the 200ms exit window could interact with the fading card. The CSS `pointer-events:none`
-on the parent prevents this in practice, but it is a fragile assumption.
-
-**FIX:**
-Guard dismiss handlers with the `exiting` state flag.
-
-**SEVERITY:** LOW
+**SEVERITY:** ~~LOW~~ N/A
 
 ---
 
@@ -489,19 +416,19 @@ Same as BUG #19.
 | 1 | StarInteraction/StarTooltip | CRITICAL | Stuck label during fly-to |
 | 2 | StarInteraction | LOW | Ghost screen coordinates |
 | 3 | StarInteraction | MEDIUM | Info card survives scene swap |
-| 4 | SensorReadout | LOW | Full-viewport SVG performance |
-| 5 | SensorReadout | MEDIUM | Position flash at (0,0) |
+| 4 | ~~SensorReadout~~ | ~~LOW~~ N/A | ~~Full-viewport SVG performance~~ (tether removed) |
+| 5 | ~~SensorReadout~~ | ~~MEDIUM~~ N/A | ~~Position flash at (0,0)~~ (fixed position) |
 | 6 | SensorReadout | HIGH | Dismiss timeout race condition |
 | 7 | Planet | LOW | Emissive glow on material swap |
 | 8 | useAppStore | MEDIUM | highlightedObject3D not cleared |
-| 9 | Z-index stacking | LOW | Tether line crosses MainHUD |
+| 9 | ~~Z-index stacking~~ | ~~LOW~~ N/A | ~~Tether line crosses MainHUD~~ (tether removed) |
 | 10 | POIPanel | LOW | Horizontal overflow on small screens |
 | 11 | Cursor management | HIGH | Multiple components fight over cursor |
 | 12 | SunBeacon | LOW | Uses 'auto' instead of 'default' |
-| 13 | CommandPalette | MEDIUM | Exit animation never plays |
+| 13 | ~~CommandPalette~~ | ~~MEDIUM~~ N/A | ~~Exit animation never plays~~ (component removed) |
 | 14 | MainHUD | LOW | Search persists across categories |
 | 15 | DetailPanel | MEDIUM | Slide animation replays |
-| 16 | SensorReadout | LOW | Exit animation click race |
+| 16 | ~~SensorReadout~~ | ~~LOW~~ N/A | ~~Exit animation click race~~ (tether removed) |
 | 17 | GalacticCoordinates | LOW | Overlap during zoom transition |
 | 18 | MainHUD/DetailPanel | MEDIUM | Both open on narrow screens |
 | 19 | StarLabels | HIGH | Cursor stuck on unmount |

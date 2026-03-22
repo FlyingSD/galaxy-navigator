@@ -305,6 +305,22 @@ export function StarInteraction() {
     };
   }, [spriteMat, pinMat]);
 
+  // Clear star selection when flight starts (prevents info card surviving scene swap)
+  useEffect(() => {
+    let frameId: number;
+    const check = () => {
+      if (flightState.active && (selectedInfo || starHoverState.selected)) {
+        setSelectedInfo(null);
+        starHoverState.selected = null;
+        starHoverState.selectVersion++;
+        starHoverState.version++;
+      }
+      frameId = requestAnimationFrame(check);
+    };
+    frameId = requestAnimationFrame(check);
+    return () => cancelAnimationFrame(frameId);
+  }, [selectedInfo]);
+
   // Track mouse + click/dblclick handlers
   useEffect(() => {
     const canvas = gl.domElement;

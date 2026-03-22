@@ -133,7 +133,7 @@ export function SunBeacon() {
 
   const handlePointerOut = useCallback(() => {
     isHovered.current = false;
-    document.body.style.cursor = 'auto';
+    document.body.style.cursor = 'default';
   }, []);
 
   return (

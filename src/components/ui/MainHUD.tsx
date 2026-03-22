@@ -97,7 +97,7 @@ export function MainHUD() {
   const panelRef = useRef<HTMLDivElement>(null);
 
   const breadcrumb = useBreadcrumb();
-  const handleCategory = useCallback((id: Category) => { setActiveCategory(id); setSelectedItemLabel(null); }, []);
+  const handleCategory = useCallback((id: Category) => { setActiveCategory(id); setSelectedItemLabel(null); setSearch(''); }, []);
 
   const handleItemDetail = useCallback((label: string, _type: SelectedObject['type'] = 'planet') => {
     const catDef = CATEGORIES.find((c) => c.id === activeCategory);

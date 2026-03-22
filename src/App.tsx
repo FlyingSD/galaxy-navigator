@@ -182,7 +182,7 @@ function App() {
       <DetailPanel />
 
       {/* ═══ GALAXY LEVEL: Galactic coordinates — bottom center ═══ */}
-      {isGalaxy && <GalacticCoordinates />}
+      {isGalaxy && !selectedPlanet && <GalacticCoordinates />}
 
       {/* ═══ SYSTEM LEVEL: Planet context bar — bottom center ═══ */}
       {isSystem && selectedPlanet && <PlanetContextBar />}
