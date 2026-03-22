@@ -325,6 +325,13 @@ function SolarSystemContent({ search, onDetail, rgb, selectedLabel }: { search: 
   }, []);
 
   const handlePlanetNav = useCallback((planet: typeof PLANETS[number]) => {
+    const store = useAppStore.getState();
+    // If user is NOT in galaxy scene (e.g. viewing a star system), show preview hologram
+    // instead of navigation — they can't see the planet from here
+    if (store.activeScene.type !== 'galaxy') {
+      store.setPreviewTarget(planet);
+      return;
+    }
     setNavTarget(planet.name);
   }, []);
 

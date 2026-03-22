@@ -531,8 +531,8 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
     }
   });
 
-  // Distance-based preview threshold: if planet < 30px on screen, show preview
-  const PREVIEW_SCREEN_PX = 30;
+  // Preview triggers from Atlas when object is NOT in current scene (e.g. user is in KOI, wants to see Pluto).
+  // Direct 3D click on a visible planet always selects — never preview. If you can click it, you can see it.
 
   const handleClick = useCallback(
     (e: ThreeEvent<MouseEvent>) => {
@@ -540,22 +540,6 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
       e.stopPropagation();
       const store = useAppStore.getState();
       if (store.previewLock) return;
-
-      // Check if planet is distant — show holographic preview instead of selecting
-      if (groupRef.current) {
-        _worldPos.copy(groupRef.current.position);
-        const dist = _worldPos.sub(e.camera.position).length();
-        const fovFactor =
-          e.camera instanceof THREE.PerspectiveCamera
-            ? window.innerHeight / (2 * Math.tan((e.camera.fov * Math.PI) / 360))
-            : window.innerHeight;
-        const screenPx = (data.radius / Math.max(dist, 0.1)) * fovFactor;
-
-        if (screenPx < PREVIEW_SCREEN_PX) {
-          store.setPreviewTarget(data);
-          return;
-        }
-      }
 
       store.selectPlanet(data);
       store.setHighlightedObject({ type: 'planet', id: data.name });
