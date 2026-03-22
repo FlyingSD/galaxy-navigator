@@ -25,6 +25,31 @@
 
 ---
 
+## ЗАДЪЛЖИТЕЛНИ MCP TOOLS — ползвай преди промени
+
+### Serena (символно навигиране)
+**ПРЕДИ** да промениш функция, **ВИНАГИ** провери кой я ползва:
+```
+mcp__plugin_serena_serena__find_referencing_symbols(name_path="selectPlanet", relative_path="src/stores/useAppStore.ts")
+```
+Ако не знаеш какво има във файл:
+```
+mcp__plugin_serena_serena__get_symbols_overview(relative_path="src/components/Planet.tsx")
+```
+Ако търсиш pattern в целия код:
+```
+mcp__plugin_serena_serena__search_for_pattern(substring_pattern="setCameraTarget")
+```
+
+### context7 (документация на библиотеки)
+Преди да ползваш R3F/drei/Three.js feature — провери документацията:
+```
+mcp__plugin_context7_context7__resolve-library-id(libraryName="@react-three/drei")
+mcp__plugin_context7_context7__query-docs(context7CompatibleLibraryID="...", topic="Html component")
+```
+
+---
+
 ## ЗАДЪЛЖИТЕЛНА ДОКУМЕНТАЦИЯ — прочети ПРЕДИ да пишеш код
 
 | Документ | Какво съдържа | Кога да го четеш |
