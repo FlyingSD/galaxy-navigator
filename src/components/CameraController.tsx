@@ -24,6 +24,15 @@ const _tmpQuat = new THREE.Quaternion();
 // Mouse rotation sensitivity
 const ROTATE_SPEED = 0.003;
 
+// ── Rotation inertia (module-level, zero allocations in useFrame) ──
+const _rotVelocity = { x: 0, y: 0 };
+/** Damping per reference frame (1/60s). Lower = stops faster. 0.85 ≈ 0.5s coast. */
+const ROT_DAMPING = 0.85;
+/** Reference frame time for frame-rate-independent damping */
+const REF_DT = 1 / 60;
+/** Below this threshold, snap velocity to zero to avoid micro-drift */
+const ROT_EPSILON = 1e-5;
+
 export function CameraController() {
   const { camera } = useThree();
 
@@ -88,15 +97,15 @@ export function CameraController() {
           Math.min(Math.PI - 0.1, refs.followPhi.current - dy * ROTATE_SPEED),
         );
       } else {
-        _euler.set(-dy * ROTATE_SPEED, -dx * ROTATE_SPEED, 0, 'YXZ');
-        _tmpQuat.setFromEuler(_euler);
-        cameraQuat.multiply(_tmpQuat);
-        cameraQuat.normalize();
+        // Store velocity for inertia — applied in useFrame
+        _rotVelocity.x = dx * ROTATE_SPEED;
+        _rotVelocity.y = dy * ROTATE_SPEED;
       }
     };
 
     const onPointerUp = () => {
       refs.isPointerDown.current = false;
+      // _rotVelocity retains its last value → inertia coast in useFrame
     };
 
     const onWheel = (e: WheelEvent) => {
@@ -155,10 +164,14 @@ export function CameraController() {
           refs.cameraState.current = 'idle';
           flightState.intensity = 0;
           store.setFlyTarget(null);
+          _rotVelocity.x = 0;
+          _rotVelocity.y = 0;
           handled = true;
         } else if (store.selectedPlanet || store.cameraTarget) {
           store.selectPlanet(null);
           store.clearCameraTarget();
+          _rotVelocity.x = 0;
+          _rotVelocity.y = 0;
           handled = true;
         } else if (store.focusedConstellation) {
           store.setFocusedConstellation(null);
@@ -200,6 +213,35 @@ export function CameraController() {
   // ── Single useFrame — calls phase handlers in order ──
   useFrame((_state, dt) => {
     if (useAppStore.getState().activeScene.type === 'spacecraft-detail') return;
+
+    // ── Apply rotation inertia (free-flight only, not during follow/flight) ──
+    if (
+      !refs.followInitialized.current &&
+      refs.cameraState.current === 'idle' &&
+      (Math.abs(_rotVelocity.x) > ROT_EPSILON ||
+        Math.abs(_rotVelocity.y) > ROT_EPSILON)
+    ) {
+      _euler.set(
+        -_rotVelocity.y,
+        -_rotVelocity.x,
+        0,
+        'YXZ',
+      );
+      _tmpQuat.setFromEuler(_euler);
+      cameraQuat.multiply(_tmpQuat);
+      cameraQuat.normalize();
+
+      // Decay velocity only when not dragging (coast phase)
+      if (!refs.isPointerDown.current) {
+        const decay = Math.pow(ROT_DAMPING, dt / REF_DT);
+        _rotVelocity.x *= decay;
+        _rotVelocity.y *= decay;
+
+        // Snap to zero to prevent infinite micro-drift
+        if (Math.abs(_rotVelocity.x) < ROT_EPSILON) _rotVelocity.x = 0;
+        if (Math.abs(_rotVelocity.y) < ROT_EPSILON) _rotVelocity.y = 0;
+      }
+    }
 
     handleFlightInit(refs);
     handleAligning(refs, dt);
