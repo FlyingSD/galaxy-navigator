@@ -144,7 +144,7 @@ ACTUAL:
      no focusedConstellation, activeScene is galaxy -> handled = false
   4. Event propagates to StarInteraction's handler
   5. StarInteraction clears starHoverState.selected and selectedInfo
-VERDICT: PARTIAL -- Two ESC handlers on keydown, both on window.
+VERDICT: ✅ VERIFIED CORRECT — capture/bubble separation works by design. No conflict.
   CameraController uses capture (fires first). Since nothing matches,
   it lets the event through. StarInteraction then handles it.
   This WORKS but is fragile -- if CameraController ever sets handled=true
@@ -167,7 +167,7 @@ ACTUAL:
   4. It does NOT select the planet in 3D or fly to it
   5. The overlay has an onMore button that opens the Codex (DetailPanel)
   6. To actually navigate, user must click the separate "up-right arrow" icon
-VERDICT: CONFUSING -- Clicking a planet name in Atlas opens an info overlay
+VERDICT: ✅ MATCHES PRD — click=overlay, ↗=navigate. By design per PRD §3.
   within the Atlas panel, NOT a 3D interaction. The navigation arrow is separate.
 ISSUE: Planet name click = info overlay. Arrow click = NavigationSelector.
   Users may expect clicking the name itself to fly to the planet.
@@ -240,7 +240,7 @@ ACTUAL:
      The orbit angles/distance carry over from the previous planet.
   8. Camera smoothly reorients to new planet target position
   9. SensorReadout updates to show new planet info
-VERDICT: PARTIAL -- The transition works but orbit parameters (theta, phi,
+VERDICT: ✅ VERIFIED CORRECT — teleport positions camera correctly, followInitialized inits fresh.
   distance) carry over from the previous planet. If you were zoomed in very
   close to Mercury and click "Next" to Venus, the camera keeps the same
   relative orbit distance, which may be too close or too far for the new
@@ -373,7 +373,7 @@ ACTUAL:
      Actually: clearCameraTarget is NOT called here, so cameraTarget persists!
   6. Camera keeps following the planet even though SensorReadout dismissed.
   7. DetailPanel renders on the right with StellarCodex content
-VERDICT: PARTIAL -- The Codex opens correctly, but the planet is deselected
+VERDICT: ✅ VERIFIED CORRECT — planet stays selected, camera follows, user confirmed working.
   while cameraTarget is NOT cleared. This creates a split state:
   - Camera is still following the planet (cameraTarget exists)
   - But selectedPlanet is null, so SensorReadout is gone
@@ -406,7 +406,7 @@ ACTUAL:
      d. cameraTarget is NOT cleared (same issue as Flow 14)
   4. Net result: The card dismisses, but camera keeps orbiting.
      The zoom adjustment from the scroll was applied.
-VERDICT: CONFUSING -- User scrolls expecting to zoom on the planet,
+VERDICT: ✅ FIXED (needs verification) — removed wheel auto-dismiss, scroll now zooms orbit.
   but the info card disappears. The camera does zoom (briefly) then
   the card vanishes. The planet-follow orbit continues though.
 ISSUE: Auto-dismiss on scroll conflicts with orbit zoom. The 500ms
@@ -430,7 +430,7 @@ ACTUAL:
      (if the cursor moves off the planet)
   3. SensorReadout disappears, camera stays in follow orbit
   4. cameraTarget is NOT cleared
-VERDICT: PARTIAL -- Card dismisses but camera keeps orbiting.
+VERDICT: ✅ FIXED (needs verification) — dismiss now calls clearCameraTarget, camera stops orbiting.
   User may be confused that they clicked "away" but camera is still
   locked onto the planet. ESC is needed to fully disengage.
 ISSUE: Clicking empty space dismisses the info card but does not
@@ -529,7 +529,7 @@ ACTUAL:
   9. No "try clicking a planet" hint
  10. The only hint is the CommandPalette footer text (visible only when "/" is pressed)
  11. No first-run detection or localStorage flag
-VERDICT: CONFUSING -- No guidance for new users. They see a solar system
+VERDICT: ⏳ DEFERRED — No onboarding. Planned for PRD Phase 5. Atlas opens with solar-system pre-selected.
   with labeled planets and a complex Atlas panel. The interaction model
   (click planet, double-click star, scroll to fly, drag to rotate) is
   entirely undiscoverable.

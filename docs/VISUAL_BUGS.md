@@ -53,7 +53,7 @@ Zero out `hoveredScreenX`/`hoveredScreenY` when clearing hover state.
 
 ---
 
-### BUG #3: Selected star info card (drei Html) survives scene swap
+### BUG #3: Selected star info card (drei Html) survives scene swap — ✅ FIXED (needs verification)
 
 **FILE:** `src/components/StarInteraction.tsx:264,584-637`
 
@@ -100,7 +100,7 @@ Position tracking was removed; SensorReadout now uses a fixed top-right layout.
 
 ---
 
-### BUG #6: SensorReadout dismiss timeout leaves orphaned state
+### BUG #6: SensorReadout dismiss timeout leaves orphaned state — ✅ FIXED (needs verification)
 
 **FILE:** `src/components/SensorReadout.tsx:106-112`
 
@@ -120,7 +120,7 @@ Store the timeout ID in a ref and clear it when `selectedPlanet` changes or when
 
 ## 3. Planet Hover State
 
-### BUG #7: Planet emissive glow stuck after hover if material changes
+### BUG #7: Planet emissive glow stuck after hover if material changes — ✅ FIXED (needs verification)
 
 **FILE:** `src/components/Planet.tsx:529-549`
 
@@ -180,7 +180,7 @@ Tether SVG was removed entirely; the z-index stacking conflict no longer exists.
 
 ---
 
-### BUG #10: POIPanel (z-10) renders behind MainHUD (z-30) when both are open
+### BUG #10: POIPanel (z-10) renders behind MainHUD (z-30) when both are open — ✅ FIXED (needs verification)
 
 **FILE:** `src/components/POIPanel.tsx:266`, `src/components/ui/MainHUD.tsx:166`
 
@@ -240,7 +240,7 @@ highest-priority active cursor wins.
 
 ---
 
-### BUG #12: SunBeacon uses 'auto' while everything else uses 'default'
+### BUG #12: SunBeacon uses 'auto' while everything else uses 'default' — ✅ FIXED (needs verification)
 
 **FILE:** `src/components/SunBeacon.tsx:136`
 
@@ -267,7 +267,7 @@ CommandPalette component was removed from the codebase.
 
 ---
 
-### BUG #14: MainHUD search input retains value across category switches
+### BUG #14: MainHUD search input retains value across category switches — ✅ FIXED (needs verification)
 
 **FILE:** `src/components/ui/MainHUD.tsx:95-96,100`
 
@@ -288,7 +288,7 @@ tabs to signal that it is global.
 
 ## 7. CSS Transition / Animation Issues
 
-### BUG #15: DetailPanel slide animation replays on every content update
+### BUG #15: DetailPanel slide animation replays on every content update — ✅ FIXED (needs verification)
 
 **FILE:** `src/components/ui/DetailPanel.tsx:18`
 
@@ -318,7 +318,7 @@ Tether and dynamic positioning were removed; SensorReadout is now simplified wit
 
 ## 8. Responsive / Viewport Issues
 
-### BUG #17: GalacticCoordinates overlaps PlanetContextBar at bottom center
+### BUG #17: GalacticCoordinates overlaps PlanetContextBar at bottom center — ✅ FIXED (needs verification)
 
 **FILE:** `src/components/ui/GalacticCoordinates.tsx:95-98`, `src/components/ui/PlanetContextBar.tsx:49-53`
 
