@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useEffect, useCallback } from 'react';
 import * as THREE from 'three';
 import { SolarSystem } from './components/SolarSystem';
 import { SensorReadout } from './components/SensorReadout';
@@ -12,7 +12,6 @@ import { flyToTarget } from './core/flyTo';
 import { SolarCompass } from './components/ui/SolarCompass';
 import { MainHUD } from './components/ui/MainHUD';
 import { DetailPanel } from './components/ui/DetailPanel';
-import { CommandPalette } from './components/ui/CommandPalette';
 import { GalacticCoordinates } from './components/ui/GalacticCoordinates';
 import { PlanetContextBar } from './components/ui/PlanetContextBar';
 import { useZoomLevel } from './hooks/useZoomLevel';
@@ -31,9 +30,6 @@ function App() {
 
   const zoomLevel = useZoomLevel();
 
-  // Command palette state
-  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
-  const paletteResetRef = useRef<(() => void) | null>(null);
 
   // rAF loop to update camera distance (drives useZoomLevel)
   useEffect(() => {
@@ -51,16 +47,6 @@ function App() {
     const handler = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement)?.isContentEditable) return;
-      if (isCommandPaletteOpen) return;
-
-      // "/" or "F" — open command palette
-      if (e.key === '/' || e.key === 'f' || e.key === 'F') {
-        e.preventDefault();
-        paletteResetRef.current?.();
-        setIsCommandPaletteOpen(true);
-        return;
-      }
-
       // 1-8 — teleport to planet by order (1=Mercury … 8=Neptune)
       const digit = parseInt(e.key, 10);
       if (digit >= 1 && digit <= 8) {
@@ -97,10 +83,7 @@ function App() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [isCommandPaletteOpen]);
-
-  const closeCommandPalette = useCallback(() => setIsCommandPaletteOpen(false), []);
-  const openCommandPalette = useCallback(() => { paletteResetRef.current?.(); setIsCommandPaletteOpen(true); }, []);
+  }, []);
 
   // Clear sceneFading after scene swap settles
   useEffect(() => {
@@ -197,7 +180,7 @@ function App() {
       </div>
 
       {/* ═══ MAIN HUD — left panel ═══ */}
-      <MainHUD onOpenSearch={openCommandPalette} />
+      <MainHUD />
 
       {/* ═══ DETAIL PANEL — right, opens on object selection ═══ */}
       <DetailPanel />
@@ -230,8 +213,6 @@ function App() {
       {!viewingConstellation && <POIPanel />}
       <SensorReadout />
 
-      {/* ═══ COMMAND PALETTE — "/" or "F" to open ═══ */}
-      <CommandPalette isOpen={isCommandPaletteOpen} onClose={closeCommandPalette} resetRef={paletteResetRef} />
     </div>
   );
 }

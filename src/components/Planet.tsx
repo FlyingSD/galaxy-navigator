@@ -1,4 +1,4 @@
-import { useRef, useMemo, useCallback, memo } from 'react';
+import { useRef, useMemo, useCallback, useEffect, memo } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { Html, Text, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
@@ -227,6 +227,17 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
   const moonRefs = useRef<(THREE.Group | null)[]>([]);
 
   const hoveredRef = useRef(false);
+
+  // Reset cursor on unmount — prevents stuck 'pointer' when planet unmounts
+  // while hovered (e.g., GalaxyContent visibility toggle, scene swap) (BUG #11)
+  useEffect(() => {
+    return () => {
+      if (hoveredRef.current) {
+        document.body.style.cursor = 'default';
+        hoveredRef.current = false;
+      }
+    };
+  }, []);
 
   const fallbackColor = PLANET_COLORS[data.name.toLowerCase()] ?? 0xcccccc;
   const texturePath = PLANET_TEXTURES[data.name.toLowerCase()] ?? '';

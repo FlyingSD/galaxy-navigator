@@ -1,4 +1,4 @@
-import { useMemo, useCallback } from 'react';
+import { useMemo, useCallback, useEffect } from 'react';
 import { Text, Billboard } from '@react-three/drei';
 import {
   computeConstellationCenters,
@@ -17,6 +17,14 @@ const _lookAt = new THREE.Vector3();
 const FLY_SCALE = 0.55;
 
 export function ConstellationLabels() {
+  // Reset cursor on unmount — prevents stuck 'pointer' when SpaceBackdrop
+  // unmounts during scene swap while hovering a constellation label (BUG #20)
+  useEffect(() => {
+    return () => {
+      document.body.style.cursor = 'default';
+    };
+  }, []);
+
   const centers = useMemo(() => computeConstellationCenters(), []);
 
   const handleClick = useCallback((center: ConstellationCenter) => {

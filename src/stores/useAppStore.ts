@@ -220,6 +220,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       focusedConstellation: null,
       selectedPlanet: null,
       cameraTarget: null,
+      highlightedObject3D: null,
       sceneFading: false,
     });
   },
@@ -310,6 +311,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       },
       selectedPlanet: null,
       cameraTarget: null,
+      highlightedObject3D: null,
       focusedConstellation: null,
       sceneFading: false,
     });
@@ -327,6 +329,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       viewingSpacecraft: spacecraftId,
       selectedPlanet: null,
       cameraTarget: null,
+      highlightedObject3D: null,
       sceneFading: false,
     });
   },
@@ -337,6 +340,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       activeScene: { type: 'galaxy' },
       selectedPlanet: null,
       cameraTarget: null,
+      highlightedObject3D: null,
       viewingStar: null,
       viewingStarGalaxyPos: null,
       viewingConstellation: null,

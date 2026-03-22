@@ -158,6 +158,12 @@ function SceneContent() {
   const isConstellation = activeScene.type === 'constellation-detail';
   const isSpacecraft = activeScene.type === 'spacecraft-detail';
 
+  // Reset cursor on every scene swap — prevents stuck 'pointer' when
+  // components unmount without firing onPointerOut (BUG #11)
+  useEffect(() => {
+    document.body.style.cursor = 'default';
+  }, [activeScene.type]);
+
   return (
     <>
       <ConstellationLinesGate />

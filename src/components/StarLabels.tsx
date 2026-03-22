@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useEffect } from 'react';
 import { Text, Billboard } from '@react-three/drei';
 import { BRIGHT_STARS } from '../data/brightStars';
 
@@ -9,6 +9,14 @@ const FONT_SCALE = 0.015;
 const OFFSET_SCALE = 0.012;
 
 export function StarLabels() {
+  // Reset cursor on unmount — prevents stuck 'pointer' when SpaceBackdrop
+  // unmounts during scene swap while hovering a star label (BUG #19)
+  useEffect(() => {
+    return () => {
+      document.body.style.cursor = 'default';
+    };
+  }, []);
+
   // Pre-compute distance-scaled font sizes and offsets
   const starsWithLayout = useMemo(
     () =>

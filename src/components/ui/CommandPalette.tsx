@@ -152,6 +152,7 @@ export function CommandPalette({ isOpen, onClose, resetRef }: CommandPaletteProp
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [debouncedQuery, setDebouncedQuery] = useState('');
 
+
   // Expose reset function to parent (called before opening)
   useEffect(() => {
     resetRef.current = () => {
@@ -297,6 +298,10 @@ export function CommandPalette({ isOpen, onClose, resetRef }: CommandPaletteProp
 
   const isSearching = query.length > 0 && debouncedQuery !== query;
 
+  // Center palette in viewport, simply use left: 50% + translateX(-50%)
+  // This is the most reliable centering approach
+  const centerCalc = '50%';
+
   return (
     <div
       style={{ position: 'fixed', inset: 0, zIndex: 100 }}
@@ -311,11 +316,12 @@ export function CommandPalette({ isOpen, onClose, resetRef }: CommandPaletteProp
           transition={{ duration: 0.25, ease: 'easeOut' }}
           className="glass glass-glow"
           style={{
-            position: 'absolute',
+            position: 'fixed',
             top: 80,
-            left: '50%',
+            left: '50vw',
             transform: 'translateX(-50%)',
             width: 560,
+            maxWidth: 'calc(100vw - 32px)',
             maxHeight: 440,
             display: 'flex',
             flexDirection: 'column',

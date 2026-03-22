@@ -12,6 +12,7 @@ import { NEBULAE } from '../../data/nebulae';
 import { ConstellationsContent, DeepSpaceContent } from './MainHUDContent';
 import { MissionsContent, MISSIONS } from './MissionsContent';
 import { ItemOverlay, type OverlayRow } from './ItemOverlay';
+import { planetPositions } from '../../core/planetPositions';
 import { getCosmicObjectsByCategory, type EducationalEntry } from '../../data/contentAccess';
 
 export type Category = 'solar-system' | 'constellations' | 'deep-space' | 'missions';
@@ -88,7 +89,7 @@ const PLANET_MISSIONS: Record<string, string[]> = {
   Neptune: ['Voyager 2'],
 };
 
-export function MainHUD({ onOpenSearch }: { onOpenSearch?: () => void }) {
+export function MainHUD() {
   const atlasState: PanelState = usePanelStore((s) => s.panels.atlas);
   const [activeCategory, setActiveCategory] = useState<Category>('solar-system');
   const [search, setSearch] = useState('');
@@ -169,10 +170,6 @@ export function MainHUD({ onOpenSearch }: { onOpenSearch?: () => void }) {
           const r = cat.rgb[0], g = cat.rgb[1], b = cat.rgb[2];
           return <button ref={cat.id === 'solar-system' ? pulseRef : undefined} key={cat.id} onClick={() => { usePanelStore.getState().open('atlas'); setActiveCategory(cat.id); }} style={{ width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, borderRadius: 4, background: isActive ? `rgba(${r},${g},${b},0.1)` : 'none', border: 'none', color: isActive ? `rgb(${r},${g},${b})` : '#666', cursor: 'pointer', transition: 'all 0.2s', boxShadow: isActive ? `0 0 12px rgba(${r},${g},${b},0.2)` : 'none' }} onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.color = '#aaa'; }} onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.color = '#666'; }} title={cat.label}>{cat.icon}</button>;
         })}
-        {/* Search button */}
-        {onOpenSearch && (
-          <button onClick={onOpenSearch} style={{ width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, borderRadius: 4, background: 'none', border: 'none', color: '#555', cursor: 'pointer', transition: 'color 0.2s', marginTop: 'auto', marginBottom: 14 }} onMouseEnter={(e) => { e.currentTarget.style.color = '#3edae0'; }} onMouseLeave={(e) => { e.currentTarget.style.color = '#555'; }} title="Търси навсякъде ( / )">⌕</button>
-        )}
       </div>
     );
   }
@@ -425,14 +422,28 @@ function SolarSystemContent({ search, onDetail, rgb, selectedLabel }: { search: 
   );
 }
 
-/** Build a NavigationTarget for a planet (fly-to position near planet) */
+/** Build a NavigationTarget for a planet using its REAL orbital position */
 function buildPlanetNavTarget(planet: typeof PLANETS[number]): NavigationTarget {
-  // Planet position along its orbit (approximate: use distance as Z)
+  const realPos = planetPositions.get(planet.name);
+  if (realPos) {
+    // Camera slightly above and behind the planet, looking at it
+    const pos = new THREE.Vector3(
+      realPos.x,
+      planet.radius * 2.5,
+      realPos.z + planet.radius * 4,
+    );
+    return {
+      position: pos,
+      lookAt: realPos.clone(),
+      label: planet.nameBg,
+      planetName: planet.name,
+    };
+  }
+  // Fallback: approximate from mean orbital distance
   const pos = new THREE.Vector3(0, planet.radius * 2, planet.distance + planet.radius * 3);
-  const lookAt = new THREE.Vector3(0, 0, planet.distance);
   return {
     position: pos,
-    lookAt,
+    lookAt: new THREE.Vector3(0, 0, planet.distance),
     label: planet.nameBg,
     planetName: planet.name,
   };

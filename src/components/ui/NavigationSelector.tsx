@@ -90,6 +90,15 @@ export function NavigationSelector({ target, rgb, onClose }: Props) {
         systemId: target.systemId,
         galaxyPosition: target.galaxyPosition,
       });
+
+      // Select planet so camera orbits on arrival (same as teleport path)
+      if (target.planetName) {
+        const planet = PLANETS.find((p) => p.name === target.planetName);
+        if (planet && target.lookAt) {
+          store.selectPlanet(planet);
+          store.setCameraTarget(target.lookAt.clone(), planet.radius);
+        }
+      }
     } else {
       store.teleportToTarget(
         _targetPos.clone(),
@@ -98,7 +107,13 @@ export function NavigationSelector({ target, rgb, onClose }: Props) {
 
       if (target.planetName) {
         const planet = PLANETS.find((p) => p.name === target.planetName);
-        if (planet) store.selectPlanet(planet);
+        if (planet) {
+          store.selectPlanet(planet);
+          // Also set camera target so Planet.tsx starts following (same as 3D click)
+          if (target.lookAt) {
+            store.setCameraTarget(target.lookAt.clone(), planet.radius);
+          }
+        }
       }
     }
 

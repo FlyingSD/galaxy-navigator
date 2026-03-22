@@ -335,6 +335,9 @@ export function StarInteraction() {
 
       setSelectedInfo(null);
       starHoverState.selected = null;
+      starHoverState.hovered = null;
+      starHoverState.hoveredScreenX = 0;
+      starHoverState.hoveredScreenY = 0;
       hoveredRef.current = null;
       starHoverState.active = false;
       starHoverState.star = null;
@@ -404,6 +407,9 @@ export function StarInteraction() {
       starHoverState.active = false;
       starHoverState.star = null;
       starHoverState.selected = null;
+      starHoverState.hovered = null;
+      starHoverState.hoveredScreenX = 0;
+      starHoverState.hoveredScreenY = 0;
       starHoverState.version++;
     };
   }, [gl]);
@@ -419,8 +425,11 @@ export function StarInteraction() {
 
     // Disable hover during flight — stars flicker chaotically at warp speed
     if (flightState.intensity > 0) {
-      if (hoveredRef.current) {
+      if (hoveredRef.current || starHoverState.hovered) {
         hoveredRef.current = null;
+        starHoverState.hovered = null;
+        starHoverState.hoveredScreenX = 0;
+        starHoverState.hoveredScreenY = 0;
         starHoverState.active = false;
         starHoverState.star = null;
         starHoverState.version++;
@@ -433,8 +442,11 @@ export function StarInteraction() {
     // Active in galaxy AND star-detail views (enables star-to-star hops)
     const { activeScene } = useAppStore.getState();
     if (activeScene.type === 'constellation-detail') {
-      if (hoveredRef.current) {
+      if (hoveredRef.current || starHoverState.hovered) {
         hoveredRef.current = null;
+        starHoverState.hovered = null;
+        starHoverState.hoveredScreenX = 0;
+        starHoverState.hoveredScreenY = 0;
         starHoverState.active = false;
         starHoverState.star = null;
         starHoverState.version++;
