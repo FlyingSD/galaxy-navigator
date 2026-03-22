@@ -105,16 +105,8 @@ export function SensorReadout() {
     }
   }, [selectedPlanet]);
 
-  // Auto-dismiss on user scroll (not programmatic camera movement)
-  useEffect(() => {
-    if (!selectedPlanet) return;
-    // Grace period: ignore scroll for 500ms after planet selection (camera may be moving programmatically)
-    let armed = false;
-    const timer = setTimeout(() => { armed = true; }, 500);
-    const handleWheel = () => { if (armed) dismiss(); };
-    window.addEventListener('wheel', handleWheel, { passive: true });
-    return () => { clearTimeout(timer); window.removeEventListener('wheel', handleWheel); };
-  }, [selectedPlanet, dismiss]);
+  // No wheel auto-dismiss — scroll is used for orbit zoom, not for closing the card.
+  // Dismiss only on click outside (below).
 
   // Auto-dismiss on empty click (skip clicks on UI panels)
   useEffect(() => {

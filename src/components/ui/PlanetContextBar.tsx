@@ -22,14 +22,19 @@ export function PlanetContextBar() {
     const wrapped = ((index % PLANETS.length) + PLANETS.length) % PLANETS.length;
     const planet = PLANETS[wrapped];
     const store = useAppStore.getState();
-    // Select + set camera target in same synchronous batch
-    // This ensures Planet.tsx sees isSelected=true AND cameraTarget set in the same frame
+    // Clear cameraTarget first to reset followInitialized in cameraPhases.ts
+    // Without this, orbit params (theta/phi/distance) carry over from previous planet
+    store.clearCameraTarget();
     store.selectPlanet(planet);
     store.setHighlightedObject({ type: 'planet', id: planet.name });
-    const pos = planetPositions.get(planet.name);
-    if (pos) {
-      store.setCameraTarget(pos.clone(), planet.radius);
-    }
+    // Use requestAnimationFrame so the null cameraTarget is seen for 1 frame
+    // This triggers followInitialized=false in handleFollow, allowing fresh orbit init
+    requestAnimationFrame(() => {
+      const pos = planetPositions.get(planet.name);
+      if (pos) {
+        useAppStore.getState().setCameraTarget(pos.clone(), planet.radius);
+      }
+    });
   }, []);
 
   const goPrev = useCallback(() => {
