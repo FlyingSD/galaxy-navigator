@@ -130,19 +130,26 @@ export function SensorReadout() {
     if (selectedPlanet) setExiting(false);
   }, [selectedPlanet]);
 
-  // Auto-dismiss on scroll
+  // Auto-dismiss on user scroll (not programmatic camera movement)
   useEffect(() => {
     if (!selectedPlanet) return;
-    const handleWheel = () => dismiss();
+    // Grace period: ignore scroll for 500ms after planet selection (camera may be moving programmatically)
+    let armed = false;
+    const timer = setTimeout(() => { armed = true; }, 500);
+    const handleWheel = () => { if (armed) dismiss(); };
     window.addEventListener('wheel', handleWheel, { passive: true });
-    return () => window.removeEventListener('wheel', handleWheel);
+    return () => { clearTimeout(timer); window.removeEventListener('wheel', handleWheel); };
   }, [selectedPlanet, dismiss]);
 
-  // Auto-dismiss on empty click
+  // Auto-dismiss on empty click (skip clicks on UI panels)
   useEffect(() => {
     if (!selectedPlanet) return;
     const handlePointerDown = (e: PointerEvent) => {
-      if (cardRef.current?.contains(e.target as Node)) return;
+      const target = e.target as HTMLElement;
+      // Don't dismiss if clicking inside the sensor card itself
+      if (cardRef.current?.contains(target)) return;
+      // Don't dismiss if clicking any UI panel (PlanetContextBar, MainHUD, etc.)
+      if (target.closest?.('[data-ui-panel]') || target.closest?.('.glass') || target.closest?.('.panel-container')) return;
       requestAnimationFrame(() => {
         const current = useAppStore.getState().selectedPlanet;
         if (current === selectedPlanet) dismiss();

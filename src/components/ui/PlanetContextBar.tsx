@@ -22,11 +22,13 @@ export function PlanetContextBar() {
     const wrapped = ((index % PLANETS.length) + PLANETS.length) % PLANETS.length;
     const planet = PLANETS[wrapped];
     const store = useAppStore.getState();
+    // Select + set camera target in same synchronous batch
+    // This ensures Planet.tsx sees isSelected=true AND cameraTarget set in the same frame
     store.selectPlanet(planet);
-    // Move camera to planet's current orbital position
+    store.setHighlightedObject({ type: 'planet', id: planet.name });
     const pos = planetPositions.get(planet.name);
     if (pos) {
-      store.setCameraTarget(pos.clone(), planet.visualRadius * 3 + 2);
+      store.setCameraTarget(pos.clone(), planet.radius);
     }
   }, []);
 
