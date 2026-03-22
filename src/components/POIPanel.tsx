@@ -263,7 +263,7 @@ export function POIPanel() {
   }, []);
 
   return (
-    <div className="absolute bottom-6 right-6 z-10">
+    <div className="absolute bottom-6 right-6 z-40">
       {/* Toggle button */}
       <button
         onClick={() => setOpen(!open)}

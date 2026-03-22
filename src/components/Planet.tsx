@@ -458,13 +458,24 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
       }
     }
 
-    // Planet self-rotation + gas giant time uniform
+    // Planet self-rotation + gas giant time uniform + emissive reset (BUG #7)
     if (meshRef.current) {
       meshRef.current.rotation.y += rotSpeed * 0.016;
       // Update gas planet shader time
       if (isGasGiant) {
         const mat = meshRef.current.material as THREE.ShaderMaterial;
         if (mat.uniforms?.u_time) mat.uniforms.u_time.value = t;
+      }
+      // Reset emissive when not hovered — survives material swaps (LOD changes)
+      // Hover sets emissiveIntensity=0.3, which is distinct from all base values
+      // (0 for fallback, 0.08 for rocky, 0.6 for Earth night). Only reset if
+      // intensity matches the hover value to avoid clobbering base emissive. (BUG #7)
+      if (!hoveredRef.current && !isGasGiant) {
+        const mat = meshRef.current.material as THREE.MeshStandardMaterial | THREE.MeshLambertMaterial;
+        if ('emissive' in mat && Math.abs(mat.emissiveIntensity - 0.3) < 0.01) {
+          mat.emissive.set('#000');
+          mat.emissiveIntensity = 0;
+        }
       }
     }
 
