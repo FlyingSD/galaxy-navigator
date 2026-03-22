@@ -39,6 +39,10 @@ interface AppState {
   // 3D ↔ UI sync: highlighted object from Atlas hover/click or 3D click
   highlightedObject3D: HighlightedObject3D | null;
 
+  // Preview sphere (holographic scan)
+  previewTarget: PlanetData | null;
+  previewLock: boolean;
+
   // Scene system
   activeScene: CanvasScene;
   pendingStarSystem: string | null; // pre-mounted next star for star-to-star hops
@@ -59,6 +63,10 @@ interface AppState {
   setWebGLLost: (lost: boolean) => void;
 
   setPendingStarSystem: (systemId: string | null, galaxyPos?: [number, number, number]) => void;
+
+  // Preview sphere
+  setPreviewTarget: (planet: PlanetData | null) => void;
+  clearPreview: () => void;
 
   // Spacecraft detail
   viewingSpacecraft: string | null;
@@ -91,6 +99,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   webglLost: false,
 
   highlightedObject3D: null,
+
+  previewTarget: null,
+  previewLock: false,
 
   activeScene: { type: 'galaxy' } as CanvasScene,
   pendingStarSystem: null,
@@ -149,6 +160,14 @@ export const useAppStore = create<AppState>((set, get) => ({
       pendingStarSystem: systemId,
       pendingStarGalaxyPos: galaxyPos ?? null,
     });
+  },
+
+  setPreviewTarget: (planet) => {
+    set({ previewTarget: planet, previewLock: planet != null });
+  },
+
+  clearPreview: () => {
+    set({ previewTarget: null, previewLock: false });
   },
 
   setReturnToConstellation: (abbr) => {
@@ -221,6 +240,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       selectedPlanet: null,
       cameraTarget: null,
       highlightedObject3D: null,
+      previewTarget: null,
+      previewLock: false,
       sceneFading: false,
     });
   },
@@ -313,6 +334,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       cameraTarget: null,
       highlightedObject3D: null,
       focusedConstellation: null,
+      previewTarget: null,
+      previewLock: false,
       sceneFading: false,
     });
   },
@@ -330,6 +353,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       selectedPlanet: null,
       cameraTarget: null,
       highlightedObject3D: null,
+      previewTarget: null,
+      previewLock: false,
       sceneFading: false,
     });
   },
@@ -341,6 +366,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       selectedPlanet: null,
       cameraTarget: null,
       highlightedObject3D: null,
+      previewTarget: null,
+      previewLock: false,
       viewingStar: null,
       viewingStarGalaxyPos: null,
       viewingConstellation: null,

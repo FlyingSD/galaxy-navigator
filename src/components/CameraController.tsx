@@ -74,6 +74,7 @@ export function CameraController() {
 
     const onPointerDown = (e: PointerEvent) => {
       if (useAppStore.getState().activeScene.type === 'spacecraft-detail') return;
+      if (useAppStore.getState().previewLock) return;
       if (e.button === 0 || e.button === 2) {
         refs.isPointerDown.current = true;
         dragState.distance = 0;
@@ -110,6 +111,7 @@ export function CameraController() {
 
     const onWheel = (e: WheelEvent) => {
       if (useAppStore.getState().activeScene.type === 'spacecraft-detail') return;
+      if (useAppStore.getState().previewLock) { e.preventDefault(); return; }
       e.preventDefault();
 
       const store = useAppStore.getState();
@@ -156,7 +158,11 @@ export function CameraController() {
         const store = useAppStore.getState();
         let handled = false;
 
-        if (
+        // Preview sphere — highest priority dismiss
+        if (store.previewLock) {
+          store.clearPreview();
+          handled = true;
+        } else if (
           refs.cameraState.current === 'flying' ||
           refs.cameraState.current === 'aligning' ||
           refs.cameraState.current === 'pausing'

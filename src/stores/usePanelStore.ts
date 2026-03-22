@@ -32,13 +32,25 @@ interface PanelStore {
   panels: Record<PanelId, PanelState>;
   zStack: PanelId[];
   selectedObject: SelectedObject | null;
+
+  // PRD §9: track which panels the user opened manually vs auto-opened
+  manuallyOpened: Partial<Record<PanelId, boolean>>;
+  // PRD §9: snapshot of panel states before flight auto-minimization
+  preFlightState: Record<PanelId, PanelState> | null;
+  // PRD §9: true while panels are auto-minimized for flight
+  flightMinimized: boolean;
+
   selectObject: (obj: SelectedObject | null) => void;
-  open: (id: PanelId) => void;
+  open: (id: PanelId, manual?: boolean) => void;
   close: (id: PanelId) => void;
   minimize: (id: PanelId) => void;
   toggle: (id: PanelId) => void;
   bringToFront: (id: PanelId) => void;
   closePosition: (position: PanelPosition) => void;
+
+  // PRD §9: flight panel coordination
+  minimizeForFlight: () => void;
+  restoreAfterFlight: () => void;
 }
 
 const INITIAL_PANELS: Record<PanelId, PanelState> = {
@@ -52,16 +64,27 @@ export const usePanelStore = create<PanelStore>((set) => ({
   panels: { ...INITIAL_PANELS },
   zStack: [],
   selectedObject: null,
+  manuallyOpened: {},
+  preFlightState: null,
+  flightMinimized: false,
 
   selectObject: (obj) =>
-    set(() => {
+    set((state) => {
       if (obj) {
-        return { selectedObject: obj, panels: { ...usePanelStore.getState().panels, codex: 'open' as PanelState } };
+        // Auto-open codex — mark as NOT manually opened
+        return {
+          selectedObject: obj,
+          panels: { ...state.panels, codex: 'open' as PanelState },
+          manuallyOpened: { ...state.manuallyOpened, codex: false },
+        };
       }
-      return { selectedObject: null, panels: { ...usePanelStore.getState().panels, codex: 'hidden' as PanelState } };
+      return {
+        selectedObject: null,
+        panels: { ...state.panels, codex: 'hidden' as PanelState },
+      };
     }),
 
-  open: (id) =>
+  open: (id, manual = true) =>
     set((state) => {
       const config = PANEL_CONFIG[id];
       const next = { ...state.panels, [id]: 'open' as PanelState };
@@ -77,10 +100,18 @@ export const usePanelStore = create<PanelStore>((set) => ({
       }
       const zStack = state.zStack.filter((p) => p !== id);
       zStack.push(id);
-      return { panels: next, zStack };
+      return {
+        panels: next,
+        zStack,
+        manuallyOpened: { ...state.manuallyOpened, [id]: manual },
+      };
     }),
 
-  close: (id) => set((state) => ({ panels: { ...state.panels, [id]: 'hidden' }, zStack: state.zStack.filter((p) => p !== id) })),
+  close: (id) => set((state) => ({
+    panels: { ...state.panels, [id]: 'hidden' },
+    zStack: state.zStack.filter((p) => p !== id),
+    manuallyOpened: { ...state.manuallyOpened, [id]: false },
+  })),
   minimize: (id) => set((state) => ({ panels: { ...state.panels, [id]: 'minimized' } })),
   toggle: (id) => set((state) => {
     const current = state.panels[id];
@@ -100,5 +131,29 @@ export const usePanelStore = create<PanelStore>((set) => ({
       if (PANEL_CONFIG[pid].position === position && next[pid] !== 'hidden') next[pid] = 'hidden';
     }
     return { panels: next };
+  }),
+
+  // PRD §9: Save current panel state and minimize all open panels for flight
+  minimizeForFlight: () => set((state) => {
+    if (state.flightMinimized) return state;
+    const next = { ...state.panels };
+    for (const pid of ALL_PANEL_IDS) {
+      if (next[pid] === 'open') next[pid] = 'minimized';
+    }
+    return {
+      preFlightState: { ...state.panels },
+      panels: next,
+      flightMinimized: true,
+    };
+  }),
+
+  // PRD §9: Restore panel state saved before flight
+  restoreAfterFlight: () => set((state) => {
+    if (!state.flightMinimized || !state.preFlightState) return state;
+    return {
+      panels: { ...state.preFlightState },
+      preFlightState: null,
+      flightMinimized: false,
+    };
   }),
 }));

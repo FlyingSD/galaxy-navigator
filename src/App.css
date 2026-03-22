@@ -32,6 +32,31 @@
   transition: none;
 }
 
+/* PRD §9: HUD elements during warp transition (sceneFading) */
+.hud-warping {
+  transition: opacity 300ms, transform 300ms, filter 300ms;
+  opacity: 0.5;
+  transform: scale(0.97);
+  filter: blur(0.5px);
+}
+
+/* PRD §9: Panel slide-out during flight (ease-in = accelerating away) */
+.hud-slide-out-left {
+  animation: hud-slide-out-left 0.4s ease-in both;
+}
+.hud-slide-out-right {
+  animation: hud-slide-out-right 0.4s ease-in both;
+}
+
+@keyframes hud-slide-out-left {
+  from { opacity: 1; transform: translateX(0); filter: blur(0); }
+  to   { opacity: 0; transform: translateX(-40px); filter: blur(1px); }
+}
+@keyframes hud-slide-out-right {
+  from { opacity: 1; transform: translateX(0); filter: blur(0); }
+  to   { opacity: 0; transform: translateX(40px); filter: blur(1px); }
+}
+
 /* --- Star hover reticle (targeting circle) --- */
 
 /* Focus spin: scale down from 2.5× + full rotation in 1s */

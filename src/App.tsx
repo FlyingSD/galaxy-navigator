@@ -2,11 +2,13 @@ import { useEffect, useCallback } from 'react';
 import * as THREE from 'three';
 import { SolarSystem } from './components/SolarSystem';
 import { SensorReadout } from './components/SensorReadout';
+import { PreviewCard } from './components/ui/PreviewCard';
 import { POIPanel } from './components/POIPanel';
 import { StarTooltip } from './components/StarTooltip';
 import { DebugOverlay } from './components/DebugOverlay';
 import { WebGLErrorBoundary } from './components/WebGLErrorBoundary';
 import { useAppStore } from './stores/useAppStore';
+import { usePanelStore } from './stores/usePanelStore';
 import { PLANETS } from './data/planets';
 import { flyToTarget } from './core/flyTo';
 import { SolarCompass } from './components/ui/SolarCompass';
@@ -94,6 +96,23 @@ function App() {
     return () => clearTimeout(timer);
   }, [viewingConstellation, sceneFading]);
 
+  // PRD §9: Minimize panels when flight starts, restore when it ends
+  const flyTarget = useAppStore((s) => s.flyTarget);
+  useEffect(() => {
+    const ps = usePanelStore.getState();
+    if (flyTarget) {
+      ps.minimizeForFlight();
+    } else if (ps.flightMinimized) {
+      ps.restoreAfterFlight();
+      // PRD §9: Auto-open Codex with planet info on arrival
+      const planet = useAppStore.getState().selectedPlanet;
+      if (planet) {
+        const rgb: [number, number, number] = [62, 218, 224];
+        ps.selectObject({ label: planet.nameBg ?? planet.name, type: 'planet', rgb });
+      }
+    }
+  }, [flyTarget]);
+
   // Exit detail view → swap back to galaxy
   const handleExitConstellation = useCallback(() => {
     useAppStore.getState().swapToGalaxy();
@@ -113,7 +132,8 @@ function App() {
         </WebGLErrorBoundary>
       </div>
 
-      {/* Breadcrumb is inside MainHUD header */}
+      {/* PRD §9: HUD overlay — applies hud-warping during scene transitions */}
+      <div className={sceneFading ? 'hud-warping' : ''} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
 
       {/* ═══ DETAIL LEVEL: Back buttons ═══ */}
       {isDetail && viewingConstellation && (
@@ -204,10 +224,13 @@ function App() {
         Орбита на Нептун = 30 AU
       </div>
 
+      </div>{/* end hud-warping wrapper */}
+
       <StarTooltip />
       <DebugOverlay />
       {!viewingConstellation && <POIPanel />}
       <SensorReadout />
+      <PreviewCard />
 
     </div>
   );

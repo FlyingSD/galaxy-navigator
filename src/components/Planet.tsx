@@ -531,11 +531,32 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
     }
   });
 
+  // Distance-based preview threshold: if planet < 30px on screen, show preview
+  const PREVIEW_SCREEN_PX = 30;
+
   const handleClick = useCallback(
     (e: ThreeEvent<MouseEvent>) => {
       if (dragState.distance > DRAG_THRESHOLD) return;
       e.stopPropagation();
       const store = useAppStore.getState();
+      if (store.previewLock) return;
+
+      // Check if planet is distant — show holographic preview instead of selecting
+      if (groupRef.current) {
+        _worldPos.copy(groupRef.current.position);
+        const dist = _worldPos.sub(e.camera.position).length();
+        const fovFactor =
+          e.camera instanceof THREE.PerspectiveCamera
+            ? window.innerHeight / (2 * Math.tan((e.camera.fov * Math.PI) / 360))
+            : window.innerHeight;
+        const screenPx = (data.radius / Math.max(dist, 0.1)) * fovFactor;
+
+        if (screenPx < PREVIEW_SCREEN_PX) {
+          store.setPreviewTarget(data);
+          return;
+        }
+      }
+
       store.selectPlanet(data);
       store.setHighlightedObject({ type: 'planet', id: data.name });
       // Immediately set camera target so follow starts this frame

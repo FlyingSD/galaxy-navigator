@@ -151,3 +151,14 @@
   transform: scale(1);
   pointer-events: auto;
 }
+
+/* --- Preview Sphere Card --- */
+.preview-card-container {
+  opacity: 0;
+  transform: translate(-30%, -50%) scale(0.85);
+  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease-out;
+}
+.preview-card-container.preview-visible {
+  opacity: 1;
+  transform: translate(-30%, -50%) scale(1);
+}
