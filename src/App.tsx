@@ -142,11 +142,7 @@ function App() {
 
       {/* ═══ GALAXY LEVEL: Constellation + Octree toggles ═══ */}
       <div
-        className={`fixed top-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 zoom-hud-element ${
-          isGalaxy && !viewingConstellation && !focusedConstellation
-            ? 'zoom-hud-visible'
-            : 'zoom-hud-hidden'
-        }`}
+        className="fixed top-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3"
       >
         <button
           onClick={() => useAppStore.getState().toggleConstellations()}

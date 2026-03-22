@@ -2,7 +2,6 @@ import { useRef, useEffect, useCallback, useState } from 'react';
 import { useAppStore } from '../stores/useAppStore';
 import { usePanelStore, type SelectedObject } from '../stores/usePanelStore';
 import { SUN_DATA, type PlanetData } from '../data/planets';
-import { sensorScreenPos } from '../core/sensorState';
 
 // ─── Category neon colors (matching glass.css tokens) ─────────────────────
 const CATEGORY_COLORS: Record<string, { r: number; g: number; b: number }> = {
@@ -19,9 +18,6 @@ function getCatColor(type: string) {
 
 // ─── Card constants ─────────────────────────────────────────────────────
 const CARD_W = 300;
-const CARD_H_EST = 240;
-const MARGIN = 16;
-const TETHER_GAP = 24;
 const NOTCH_CLIP = 'polygon(8px 0, 100% 0, 100% 100%, 0 100%, 0 8px)';
 
 // ─── Planet stats ───────────────────────────────────────────────────────
@@ -57,35 +53,13 @@ function buildSunStats() {
   };
 }
 
-// ─── Tether SVG ─────────────────────────────────────────────────────────
-function TetherLine({
-  x1, y1, x2, y2, color, visible,
-}: { x1: number; y1: number; x2: number; y2: number; color: string; visible: boolean }) {
-  if (!visible || (x1 === 0 && y1 === 0)) return null;
-  return (
-    <svg
-      style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 59 }}
-    >
-      <line
-        x1={x1} y1={y1} x2={x2} y2={y2}
-        stroke={color}
-        strokeWidth={1}
-        strokeDasharray="6 4"
-        strokeOpacity={0.5}
-        className="sensor-tether"
-      />
-      <circle cx={x1} cy={y1} r={3} fill={color} fillOpacity={0.7} />
-    </svg>
-  );
-}
 
 // ═══════════════════════════════════════════════════════════════════════════
 // SensorReadout — screen-space data card overlay (rendered outside Canvas)
-// Position comes from sensorScreenPos, written by SensorProjector inside Canvas.
+// Fixed position card — top-right corner, does not follow 3D object.
 // ═══════════════════════════════════════════════════════════════════════════
 export function SensorReadout() {
   const selectedPlanet = useAppStore((s) => s.selectedPlanet);
-  const [screenPos, setScreenPos] = useState({ x: 0, y: 0 });
   const [exiting, setExiting] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -111,19 +85,7 @@ export function SensorReadout() {
     }, 200);
   }, []);
 
-  // Sync projected position at ~30fps
-  useEffect(() => {
-    if (!selectedPlanet) return;
-    const interval = setInterval(() => {
-      if (!sensorScreenPos.valid) return;
-      const { x, y } = sensorScreenPos;
-      setScreenPos((prev) => {
-        if (Math.abs(prev.x - x) < 1 && Math.abs(prev.y - y) < 1) return prev;
-        return { x, y };
-      });
-    }, 33);
-    return () => clearInterval(interval);
-  }, [selectedPlanet]);
+  // Fixed position — no tracking needed
 
   // Reset exit state on new selection
   useEffect(() => {
@@ -172,39 +134,17 @@ export function SensorReadout() {
 
   if (!selectedPlanet || !content) return null;
 
-  // Card positioning
-  const vw = typeof window !== 'undefined' ? window.innerWidth : 1920;
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 1080;
-  const objectInLeftZone = screenPos.x < vw * 0.6;
-
-  let cardX = objectInLeftZone
-    ? screenPos.x + TETHER_GAP
-    : screenPos.x - TETHER_GAP - CARD_W;
-  let cardY = screenPos.y - CARD_H_EST / 2;
-
-  // Clamp to viewport
-  cardX = Math.max(MARGIN, Math.min(cardX, vw - CARD_W - MARGIN));
-  cardY = Math.max(MARGIN, Math.min(cardY, vh - CARD_H_EST - MARGIN));
-
-  const tetherCardX = objectInLeftZone ? cardX : cardX + CARD_W;
-  const tetherCardY = cardY + CARD_H_EST / 2;
   const animClass = exiting ? 'sensor-exit' : 'sensor-enter';
 
   return (
     <>
-      <TetherLine
-        x1={screenPos.x} y1={screenPos.y}
-        x2={tetherCardX} y2={tetherCardY}
-        color={neonColor} visible={!exiting}
-      />
-
       <div
         ref={cardRef}
         className={`glass glass-glow ${animClass}`}
         style={{
           position: 'fixed',
-          left: cardX,
-          top: cardY,
+          top: 16,
+          right: 16,
           width: CARD_W,
           zIndex: 60,
           clipPath: NOTCH_CLIP,
