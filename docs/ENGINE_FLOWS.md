@@ -196,9 +196,8 @@ ACTUAL:
   7. After flight ends, camera is at the planet but NOT orbiting it
   8. The planet is NOT selected in the store
   9. No SensorReadout appears, no following starts
-VERDICT: BROKEN -- Flight mode flies the camera TO the planet's vicinity
-  but does not actually select or follow the planet. User arrives near
-  Jupiter but the camera is in free-flight, not orbiting.
+VERDICT: ✅ FIXED (needs verification) -- Was: flight mode didn't selectPlanet/setCameraTarget.
+  Fix: Added selectPlanet + setCameraTarget after flyToTarget (same as teleport path).
 ISSUE: NavigationSelector.handleNavigate('flight') at line 85-92 calls
   flyToTarget but never calls selectPlanet/setCameraTarget. Compare with
   the 'teleport' path at lines 93-108 which correctly calls selectPlanet
@@ -271,12 +270,8 @@ ACTUAL:
      c. Closes the CommandPalette
   5. The camera does NOT move. No navigation happens.
   6. Only the Codex panel opens on the right side with wiki/data content
-VERDICT: CONFUSING -- Enter opens the Codex (info panel), NOT navigation.
-  The footer hint says "Enter = open" and "Shift+Enter = fly to".
-  However, users who type and hit Enter likely expect to GO there.
-ISSUE: The distinction between "open info" and "fly to" requires reading
-  the footer hint. Enter = Codex is counterintuitive for a search that
-  shows planets in space. Most users expect Enter = navigate.
+VERDICT: N/A — CommandPalette REMOVED. Atlas search is the single search entry point.
+  Previous issue: Enter opened Codex instead of navigating. Moot since component removed.
 ```
 
 ## FLOW 10: Press "/" -> CommandPalette -> Shift+Enter
@@ -295,11 +290,7 @@ ACTUAL:
        }, [onClose]);
   4. There's a TODO comment above it (lines 242-245):
      "// TODO: Wire fly-to navigation once object position resolver is available."
-VERDICT: BROKEN -- Shift+Enter is advertised in the footer as "fly to"
-  but the handler is a stub. It just closes the palette.
-ISSUE: src/components/ui/CommandPalette.tsx lines 246-251. The navigateToResult
-  function is unimplemented. The footer at line 494 promises "Shift+Enter = fly to"
-  but nothing happens. This is a shipped TODO.
+VERDICT: N/A — CommandPalette REMOVED. Shift+Enter was a stub; moot since component removed.
 ```
 
 ## FLOW 11: Press keys 1-8

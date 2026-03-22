@@ -7,7 +7,7 @@ Branch: `earthcloseup`
 
 ## 1. StarInteraction / StarTooltip — Star Name Sticking
 
-### BUG #1: Star hover name label sticks on screen during fly-to
+### BUG #1: Star hover name label sticks on screen during fly-to — ✅ FIXED (needs verification)
 
 **FILE:** `src/components/StarInteraction.tsx:319-341`, `src/components/StarTooltip.tsx:20-31`
 
@@ -34,7 +34,7 @@ In the flight guard block (around line 424), add: `starHoverState.hovered = null
 
 ---
 
-### BUG #2: starHoverState.hoveredScreenX/Y not cleared, ghost coordinates persist
+### BUG #2: starHoverState.hoveredScreenX/Y not cleared, ghost coordinates persist — ✅ FIXED (needs verification)
 
 **FILE:** `src/components/StarInteraction.tsx:557-561`, `src/components/StarTooltip.tsx:30`
 
@@ -170,7 +170,7 @@ event handler pairing.
 
 ---
 
-### BUG #8: highlightedObject3D never cleared on scene swap
+### BUG #8: highlightedObject3D never cleared on scene swap — ✅ FIXED (needs verification)
 
 **FILE:** `src/stores/useAppStore.ts:217-224,334-348`, `src/components/Planet.tsx:479-509`
 
@@ -254,7 +254,7 @@ horizontal overflow.
 
 ## 5. Cursor State Issues
 
-### BUG #11: Multiple components fight over document.body.style.cursor
+### BUG #11: Multiple components fight over document.body.style.cursor — ⚠️ PARTIALLY FIXED (needs verification)
 
 **FILE:** Multiple files (see cursor grep results)
 
@@ -443,7 +443,7 @@ On viewports under 700px, treat left+right as exclusive (only one open at a time
 
 ## 9. Three.js Object Lifecycle
 
-### BUG #19: StarLabels drei Text onPointerOver/Out never cleans up cursor on unmount
+### BUG #19: StarLabels drei Text onPointerOver/Out never cleans up cursor on unmount — ✅ FIXED (needs verification)
 
 **FILE:** `src/components/StarLabels.tsx:43-48`
 
@@ -465,7 +465,7 @@ system proposed in BUG #11.
 
 ---
 
-### BUG #20: ConstellationLabels cursor stuck after flying to constellation
+### BUG #20: ConstellationLabels cursor stuck after flying to constellation — ✅ FIXED (needs verification)
 
 **FILE:** `src/components/ConstellationLabels.tsx:54-59`
 
