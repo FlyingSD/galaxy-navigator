@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useAppStore } from '../../stores/useAppStore';
+import { usePanelStore } from '../../stores/usePanelStore';
 import { PLANETS } from '../../data/planets';
 import { planetPositions } from '../../core/planetPositions';
 
@@ -22,19 +23,17 @@ export function PlanetContextBar() {
     const wrapped = ((index % PLANETS.length) + PLANETS.length) % PLANETS.length;
     const planet = PLANETS[wrapped];
     const store = useAppStore.getState();
-    // Clear cameraTarget first to reset followInitialized in cameraPhases.ts
-    // Without this, orbit params (theta/phi/distance) carry over from previous planet
-    store.clearCameraTarget();
     store.selectPlanet(planet);
     store.setHighlightedObject({ type: 'planet', id: planet.name });
-    // Use requestAnimationFrame so the null cameraTarget is seen for 1 frame
-    // This triggers followInitialized=false in handleFollow, allowing fresh orbit init
-    requestAnimationFrame(() => {
-      const pos = planetPositions.get(planet.name);
-      if (pos) {
-        useAppStore.getState().setCameraTarget(pos.clone(), planet.radius);
-      }
-    });
+    const pos = planetPositions.get(planet.name);
+    if (pos) {
+      store.setCameraTarget(pos.clone(), planet.radius);
+    }
+    // Update Codex if it's open
+    const ps = usePanelStore.getState();
+    if (ps.panels.codex === 'open') {
+      ps.selectObject({ label: planet.nameBg, type: 'planet', rgb: [62, 218, 224] });
+    }
   }, []);
 
   const goPrev = useCallback(() => {
@@ -49,6 +48,7 @@ export function PlanetContextBar() {
 
   return (
     <div
+      data-ui-panel="planet-context"
       style={{
         position: 'fixed',
         bottom: 12,
@@ -58,7 +58,8 @@ export function PlanetContextBar() {
         display: 'flex',
         alignItems: 'center',
         gap: 0,
-        zIndex: 15,
+        zIndex: 50,
+        pointerEvents: 'auto',
         padding: '0 6px',
         background: 'radial-gradient(ellipse at 50% 50%, rgba(8,12,20,0.6) 0%, rgba(8,12,20,0.0) 100%)',
         backdropFilter: 'blur(8px)',

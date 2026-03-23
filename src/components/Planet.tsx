@@ -4,6 +4,7 @@ import { Html, Text, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
 import { type PlanetData, type MoonData, orbitSpeedFromPeriod } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
+import { usePanelStore } from '../stores/usePanelStore';
 import { useManagedTexture } from '../hooks/useTexture';
 import { useDispose } from '../hooks/useDispose';
 import { dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
@@ -423,18 +424,20 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
       if (!pos) { pos = new THREE.Vector3(); planetPositions.set(data.name, pos); }
       pos.set(x, 0, z);
 
-      // Start following when selected; keep following until Esc clears cameraTarget
-      if (isSelected && !followingRef.current) {
+      // Follow: use getState() for instant reactivity (not stale React closure)
+      const isSelectedNow = useAppStore.getState().selectedPlanet?.name === data.name;
+      if (isSelectedNow && !followingRef.current) {
         followingRef.current = true;
+      }
+      if (!isSelectedNow && followingRef.current) {
+        followingRef.current = false;
       }
       if (followingRef.current) {
         const store = useAppStore.getState();
         if (store.cameraTarget) {
-          // Update target position as planet orbits
           _worldPos.copy(groupRef.current.position);
           store.setCameraTarget(_worldPos, data.radius);
         } else {
-          // Esc was pressed — stop following
           followingRef.current = false;
         }
       }
@@ -534,6 +537,7 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
   // Preview triggers from Atlas when object is NOT in current scene (e.g. user is in KOI, wants to see Pluto).
   // Direct 3D click on a visible planet always selects — never preview. If you can click it, you can see it.
 
+  // Single click = SensorReadout (info only, no follow)
   const handleClick = useCallback(
     (e: ThreeEvent<MouseEvent>) => {
       if (dragState.distance > DRAG_THRESHOLD) return;
@@ -543,12 +547,35 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
 
       store.selectPlanet(data);
       store.setHighlightedObject({ type: 'planet', id: data.name });
-      // Immediately set camera target so follow starts this frame
+      // Update Codex if it's open
+      const ps = usePanelStore.getState();
+      if (ps.panels.codex === 'open') {
+        ps.selectObject({ label: data.nameBg, type: 'planet', rgb: [62, 218, 224] });
+      }
+    },
+    [data],
+  );
+
+  // Double click = follow + orbit
+  const handleDoubleClick = useCallback(
+    (e: ThreeEvent<MouseEvent>) => {
+      if (dragState.distance > DRAG_THRESHOLD) return;
+      e.stopPropagation();
+      const store = useAppStore.getState();
+      if (store.previewLock) return;
+
+      store.selectPlanet(data);
+      store.setHighlightedObject({ type: 'planet', id: data.name });
       if (groupRef.current) {
         _worldPos.copy(groupRef.current.position);
         store.setCameraTarget(_worldPos, data.radius);
       }
       followingRef.current = true;
+      // Update Codex if it's open
+      const ps = usePanelStore.getState();
+      if (ps.panels.codex === 'open') {
+        ps.selectObject({ label: data.nameBg, type: 'planet', rgb: [62, 218, 224] });
+      }
     },
     [data],
   );
@@ -581,6 +608,7 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
         ref={meshRef}
         rotation={[data.tilt, 0, 0]}
         onClick={handleClick}
+        onDoubleClick={handleDoubleClick}
         onPointerOver={handlePointerOver}
         onPointerOut={handlePointerOut}
         geometry={planetGeo}

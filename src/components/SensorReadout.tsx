@@ -84,8 +84,12 @@ export function SensorReadout() {
     dismissTimerRef.current = setTimeout(() => {
       dismissTimerRef.current = null;
       const store = useAppStore.getState();
+      // Don't dismiss if follow mode started (double-click set cameraTarget)
+      if (store.cameraTarget) {
+        setExiting(false);
+        return;
+      }
       store.selectPlanet(null);
-      store.clearCameraTarget();
       setExiting(false);
     }, 200);
   }, []);
@@ -106,22 +110,39 @@ export function SensorReadout() {
   // No wheel auto-dismiss — scroll is used for orbit zoom, not for closing the card.
   // Dismiss only on click outside (below).
 
-  // Auto-dismiss on empty click (skip clicks on UI panels)
+  // Auto-dismiss on empty click (skip drags and UI panel clicks)
   useEffect(() => {
     if (!selectedPlanet) return;
+    let startX = 0, startY = 0;
+    let tracked = false;
+    const DRAG_THRESHOLD = 5;
     const handlePointerDown = (e: PointerEvent) => {
+      tracked = false;
       const target = e.target as HTMLElement;
       // Don't dismiss if clicking inside the sensor card itself
       if (cardRef.current?.contains(target)) return;
       // Don't dismiss if clicking any UI panel (PlanetContextBar, MainHUD, etc.)
       if (target.closest?.('[data-ui-panel]') || target.closest?.('.glass') || target.closest?.('.panel-container')) return;
+      startX = e.clientX;
+      startY = e.clientY;
+      tracked = true;
+    };
+    const handlePointerUp = (e: PointerEvent) => {
+      if (!tracked) return; // pointerdown was on UI panel — skip
+      tracked = false;
+      const dist = Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY);
+      if (dist > DRAG_THRESHOLD) return; // Drag — don't dismiss
       requestAnimationFrame(() => {
         const current = useAppStore.getState().selectedPlanet;
         if (current === selectedPlanet) dismiss();
       });
     };
     window.addEventListener('pointerdown', handlePointerDown);
-    return () => window.removeEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('pointerup', handlePointerUp);
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('pointerup', handlePointerUp);
+    };
   }, [selectedPlanet, dismiss]);
 
   const handleCodex = useCallback(() => {
@@ -132,10 +153,11 @@ export function SensorReadout() {
       rgb: [catColor.r, catColor.g, catColor.b],
     };
     usePanelStore.getState().selectObject(obj);
-    useAppStore.getState().selectPlanet(null);
   }, [selectedPlanet, isSun, catColor]);
 
-  if (!selectedPlanet || !content) return null;
+  const codexOpen = usePanelStore((s) => s.panels.codex === 'open');
+
+  if (!selectedPlanet || !content || codexOpen) return null;
 
   const animClass = exiting ? 'sensor-exit' : 'sensor-enter';
 

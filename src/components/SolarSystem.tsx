@@ -18,7 +18,7 @@ import { SunLensFlare } from './SunLensFlare';
 import { PLANETS } from '../data/planets';
 import { AsteroidBelt } from './AsteroidBelt';
 import { Oumuamua } from './Oumuamua';
-import { SpacecraftSprites } from './SpacecraftSprites';
+import { Satellites } from './Satellites';
 import { SensorProjector } from './SensorProjector';
 import { PreviewSphere } from './PreviewSphere';
 
@@ -61,7 +61,6 @@ const ORBIT_COLORS: Record<string, string> = {
 /** Solar system content — Sun, planets, orbit rings (hidden when far away or in star-detail) */
 function GalaxyContent() {
   const showOctree = useAppStore((s) => s.showOctree);
-  const selectedPlanetName = useAppStore((s) => s.selectedPlanet?.name);
   const solarSystemRef = useRef<THREE.Group>(null);
 
   // Hide Sun/planets/orbits when camera is far from origin OR in star-detail
@@ -85,12 +84,13 @@ function GalaxyContent() {
             color={ORBIT_COLORS[planet.name] ?? '#555566'}
           />
         ))}
-        {PLANETS.map((planet) => {
-          const show = !selectedPlanetName || selectedPlanetName === planet.name;
-          return show ? <Planet key={planet.name} data={planet} /> : null;
-        })}
+        {PLANETS.map((planet) => (
+          <Planet key={planet.name} data={planet} />
+        ))}
         <AsteroidBelt />
-        <SpacecraftSprites />
+        <Suspense fallback={null}>
+          <Satellites />
+        </Suspense>
         <Oumuamua />
       </group>
       <OctreeVisualization visible={showOctree} />

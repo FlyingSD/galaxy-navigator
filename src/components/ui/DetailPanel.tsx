@@ -27,7 +27,7 @@ export function DetailPanel() {
   const handleClose = () => { usePanelStore.getState().selectObject(null); };
 
   return (
-    <div className={`holo-panel-right ${shouldSlide ? 'hud-slide-right' : ''}`} style={{ position: 'absolute', top: 12, right: 0, bottom: 12, width: '28vw', minWidth: 340, maxWidth: 480, zIndex: 25, display: 'flex', flexDirection: 'column', overflow: 'hidden', pointerEvents: 'auto', color: '#e0e0e0' }}>
+    <div data-ui-panel="codex" className={`holo-panel-right ${shouldSlide ? 'hud-slide-right' : ''}`} style={{ position: 'absolute', top: 12, right: 0, bottom: 12, width: '28vw', minWidth: 340, maxWidth: 480, zIndex: 25, display: 'flex', flexDirection: 'column', overflow: 'hidden', pointerEvents: 'auto', color: '#e0e0e0' }}>
       {/* Neon edge — right side */}
       <div style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 3, background: accentColor, zIndex: 2, transition: 'background 1.2s ease', boxShadow: `0 0 12px rgba(${r},${g},${b},0.35)` }} />
       <div style={{ position: 'absolute', top: 0, right: 3, bottom: 0, width: 24, background: `linear-gradient(to left, rgba(${r},${g},${b},0.3), transparent)`, zIndex: 1, pointerEvents: 'none', transition: 'background 1.2s ease' }} />

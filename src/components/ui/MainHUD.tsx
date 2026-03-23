@@ -110,7 +110,7 @@ export function MainHUD() {
 
   if (atlasState === 'minimized') {
     return (
-      <div style={{ position: 'absolute', top: 12, left: 0, bottom: 12, zIndex: 30, width: 46, display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 20, gap: 16, pointerEvents: 'auto', background: 'linear-gradient(to right, rgba(8,12,20,0.6), transparent)' }}>
+      <div data-ui-panel="navigator-mini" style={{ position: 'absolute', top: 12, left: 0, bottom: 12, zIndex: 30, width: 46, display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 20, gap: 16, pointerEvents: 'auto', background: 'linear-gradient(to right, rgba(8,12,20,0.6), transparent)' }}>
         {/* Neon edge — inner div */}
         <div style={{ position: 'absolute', top: 0, left: 0, bottom: 0, width: 2, background: `rgb(${activeDef.rgb[0]},${activeDef.rgb[1]},${activeDef.rgb[2]})`, transition: 'background 1.2s ease', boxShadow: `0 0 8px rgba(${activeDef.rgb[0]},${activeDef.rgb[1]},${activeDef.rgb[2]},0.25)`, animation: 'neon-pulse 3s ease-in-out infinite' }} />
         <div style={{ position: 'absolute', top: 0, left: 2, bottom: 0, width: 14, background: `linear-gradient(to right, rgba(${activeDef.rgb[0]},${activeDef.rgb[1]},${activeDef.rgb[2]},0.2), transparent)`, pointerEvents: 'none', transition: 'background 1.2s ease' }} />
@@ -124,7 +124,7 @@ export function MainHUD() {
   }
 
   return (
-    <div ref={panelRef} tabIndex={-1} className={`holo-panel-left hud-slide-left`} style={{ ...colorVars, position: 'absolute', top: 12, left: 0, bottom: 12, width: '28vw', minWidth: 340, maxWidth: 480, zIndex: 30, display: 'flex', flexDirection: 'column', overflow: 'hidden', pointerEvents: 'auto', color: '#e0e0e0', outline: 'none' } as CSSProperties}>
+    <div ref={panelRef} tabIndex={-1} data-ui-panel="navigator" className={`holo-panel-left hud-slide-left`} style={{ ...colorVars, position: 'absolute', top: 12, left: 0, bottom: 12, width: '28vw', minWidth: 340, maxWidth: 480, zIndex: 30, display: 'flex', flexDirection: 'column', overflow: 'hidden', pointerEvents: 'auto', color: '#e0e0e0', outline: 'none' } as CSSProperties}>
       {/* Neon edge — inner div, not pseudo-element, so clip-path contains it */}
       <div style={{ position: 'absolute', top: 0, left: 0, bottom: 0, width: 3, background: `rgb(${activeDef.rgb[0]},${activeDef.rgb[1]},${activeDef.rgb[2]})`, zIndex: 2, transition: 'background 1.2s ease', boxShadow: `0 0 12px rgba(${activeDef.rgb[0]},${activeDef.rgb[1]},${activeDef.rgb[2]},0.35)` }} />
       <div style={{ position: 'absolute', top: 0, left: 3, bottom: 0, width: 24, background: `linear-gradient(to right, rgba(${activeDef.rgb[0]},${activeDef.rgb[1]},${activeDef.rgb[2]},0.3), transparent)`, zIndex: 1, pointerEvents: 'none', transition: 'background 1.2s ease' }} />
