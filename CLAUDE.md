@@ -50,6 +50,71 @@ mcp__plugin_context7_context7__query-docs(context7CompatibleLibraryID="...", top
 
 ---
 
+## ЗАДЪЛЖИТЕЛНИ ПРОВЕРКИ — ПРЕДИ И СЛЕД ВСЯКА ПРОМЯНА
+
+### 1. Serena ПЪРВО — преди да пипнеш функция
+**НЕ ПРОМЕНЯЙ функция без да провериш кой я ползва.** Това е #1 причина за бъгове.
+```bash
+# Кой вика selectPlanet? Кой чете selectedExoplanet?
+mcp__plugin_serena_serena__find_referencing_symbols(name_path="selectPlanet", relative_path="src/stores/useAppStore.ts")
+# Какво има във файла?
+mcp__plugin_serena_serena__get_symbols_overview(relative_path="src/components/StarDetail.tsx", depth=1)
+```
+**НЕ ползвай Grep/Read за code navigation** когато Serena може. Grep е за текст, Serena е за символни връзки.
+
+### 2. ESLint ПРЕДИ commit
+```bash
+# Провери САМО променените файлове:
+npx eslint src/components/Planet.tsx src/components/SensorReadout.tsx
+# Пълен check:
+npm run lint
+```
+**ZERO нови errors** в променените файлове. Pre-existing errors са ОК но НЕ добавяй нови.
+
+### 3. TypeScript ПРЕДИ commit
+```bash
+npx tsc --noEmit
+```
+**ZERO errors.** Ако добавиш нов store field — провери че всички `set()` calls го включват.
+
+### 4. npm run check ПРЕДИ push (full pipeline)
+```bash
+npm run check  # tsc → eslint → prettier → knip → vitest
+```
+
+### 5. knip — dead code detection
+```bash
+npm run knip
+```
+Провери дали промените ти не са създали нов dead code (unused imports, exports, files).
+
+### 6. Consistency между scenes
+**Galaxy view и StarDetail ТРЯБВА да имат еднакво поведение:**
+- Single click = info (SensorReadout), Double click = follow + orbit
+- PlanetContextBar работи и в двете сцени
+- Zoom limits еднакви (базирани на visual size)
+- SensorReadout показва данни за planets И exoplanets
+- ESC деселектира и в двата случая
+**При промяна в единия — провери другия с Serena.**
+
+### 7. SensorReadout auto-dismiss правила
+SensorReadout dismiss-ва при click на canvas. **Всеки UI panel ТРЯБВА да има `data-ui-panel` атрибут** за да не бъде dismiss-нат:
+- `data-ui-panel="navigator"` — MainHUD (open + minimized)
+- `data-ui-panel="codex"` — DetailPanel
+- `data-ui-panel="planet-context"` — PlanetContextBar
+**Ако добавиш нов UI panel — добави `data-ui-panel`!**
+
+### 8. Store field checklist при добавяне на ново поле
+Когато добавяш ново поле в useAppStore:
+1. Добави в `interface AppState`
+2. Добави initial value в `create<AppState>()`
+3. Добави action (setter)
+4. Провери `swapToGalaxy()` — трябва ли да чисти новото поле?
+5. Провери ESC handler в `CameraController.tsx` — трябва ли да го чисти?
+6. Обнови `docs/CODE_CONNECTIONS.md` с новите writers/readers
+
+---
+
 ## ЗАДЪЛЖИТЕЛНА ДОКУМЕНТАЦИЯ — прочети ПРЕДИ да пишеш код
 
 | Документ | Какво съдържа | Кога да го четеш |
