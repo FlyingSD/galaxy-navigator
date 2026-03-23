@@ -1,50 +1,77 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useAppStore } from '../../stores/useAppStore';
 import { usePanelStore } from '../../stores/usePanelStore';
 import { PLANETS } from '../../data/planets';
 import { planetPositions } from '../../core/planetPositions';
+import { getAllSystemsCached } from '../../data/exoplanetLoader';
 
 /**
- * Planet contextual bar — thin glass bar at the bottom when orbiting a planet.
+ * Context bar — thin glass bar at the bottom when orbiting a planet/exoplanet.
  *
- * ◄ Предишна │ ЮПИТЕР │ Следваща ►
+ * ◄ Предишна │ ТЕКУЩА │ Следваща ►
  *
- * Previous/Next cycle through PLANETS array and select the next planet.
+ * Works in both galaxy (solar system planets) and star-detail (exoplanets) scenes.
  */
+
+interface ContextItem {
+  name: string;
+  label: string;
+}
 
 export function PlanetContextBar() {
   const selectedPlanet = useAppStore((s) => s.selectedPlanet);
+  const selectedExoplanet = useAppStore((s) => s.selectedExoplanet);
+  const activeScene = useAppStore((s) => s.activeScene);
+  const isExoMode = !!selectedExoplanet;
 
-  const currentIndex = selectedPlanet
-    ? PLANETS.findIndex((p) => p.name === selectedPlanet.name)
-    : -1;
+  // Normalized item list — same shape for both solar system and exoplanets
+  const { items, currentIndex } = useMemo(() => {
+    if (isExoMode && activeScene.type === 'star-detail') {
+      const cached = getAllSystemsCached();
+      const system = cached?.find((s) => s.id === (activeScene as { systemId: string }).systemId);
+      const planets = system?.planets ?? [];
+      const mapped: ContextItem[] = planets.map((p) => ({ name: p.name, label: p.nameBg || p.name }));
+      const idx = selectedExoplanet ? planets.findIndex((p) => p.name === selectedExoplanet.name) : -1;
+      return { items: mapped, currentIndex: idx };
+    }
+    const mapped: ContextItem[] = PLANETS.map((p) => ({ name: p.name, label: p.nameBg }));
+    const idx = selectedPlanet ? PLANETS.findIndex((p) => p.name === selectedPlanet.name) : -1;
+    return { items: mapped, currentIndex: idx };
+  }, [isExoMode, activeScene, selectedPlanet, selectedExoplanet]);
 
-  const goToPlanet = useCallback((index: number) => {
-    const wrapped = ((index % PLANETS.length) + PLANETS.length) % PLANETS.length;
-    const planet = PLANETS[wrapped];
+  const goTo = useCallback((index: number) => {
+    if (items.length === 0) return;
+    const wrapped = ((index % items.length) + items.length) % items.length;
     const store = useAppStore.getState();
-    store.selectPlanet(planet);
-    store.setHighlightedObject({ type: 'planet', id: planet.name });
-    const pos = planetPositions.get(planet.name);
-    if (pos) {
-      store.setCameraTarget(pos.clone(), planet.radius);
-    }
-    // Update Codex if it's open
     const ps = usePanelStore.getState();
-    if (ps.panels.codex === 'open') {
-      ps.selectObject({ label: planet.nameBg, type: 'planet', rgb: [62, 218, 224] });
+
+    if (isExoMode && activeScene.type === 'star-detail') {
+      const cached = getAllSystemsCached();
+      const system = cached?.find((s) => s.id === (activeScene as { systemId: string }).systemId);
+      const exo = system?.planets?.[wrapped];
+      if (!exo) return;
+      store.selectExoplanet(exo);
+      if (ps.panels.codex === 'open') {
+        ps.selectObject({ label: exo.nameBg || exo.name, type: 'planet', rgb: [62, 218, 224] });
+      }
+    } else {
+      const planet = PLANETS[wrapped];
+      store.selectPlanet(planet);
+      store.setHighlightedObject({ type: 'planet', id: planet.name });
+      const pos = planetPositions.get(planet.name);
+      if (pos) store.setCameraTarget(pos.clone(), planet.radius);
+      if (ps.panels.codex === 'open') {
+        ps.selectObject({ label: planet.nameBg, type: 'planet', rgb: [62, 218, 224] });
+      }
     }
-  }, []);
+  }, [isExoMode, activeScene, items.length]);
 
-  const goPrev = useCallback(() => {
-    goToPlanet(currentIndex - 1);
-  }, [currentIndex, goToPlanet]);
+  if (items.length === 0 || currentIndex < 0) return null;
 
-  const goNext = useCallback(() => {
-    goToPlanet(currentIndex + 1);
-  }, [currentIndex, goToPlanet]);
-
-  if (!selectedPlanet || currentIndex < 0) return null;
+  const wrap = (i: number) => ((i % items.length) + items.length) % items.length;
+  const currentLabel = items[currentIndex].label;
+  const prevLabel = items.length > 1 ? items[wrap(currentIndex - 1)].label : null;
+  const nextLabel = items.length > 1 ? items[wrap(currentIndex + 1)].label : null;
 
   return (
     <div
@@ -67,29 +94,32 @@ export function PlanetContextBar() {
         border: 'none',
       }}
     >
-      <button onClick={goPrev} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.35)', cursor: 'pointer', padding: '4px 14px', fontSize: 11, fontWeight: 500, fontFamily: "'Outfit', system-ui, sans-serif", transition: 'color 200ms', whiteSpace: 'nowrap' }}
-        onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.8)'; }}
-        onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.35)'; }}
-      >
-        ← {PLANETS[((currentIndex - 1) % PLANETS.length + PLANETS.length) % PLANETS.length].nameBg}
-      </button>
+      {prevLabel && (
+        <button onClick={() => goTo(currentIndex - 1)} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.35)', cursor: 'pointer', padding: '4px 14px', fontSize: 11, fontWeight: 500, fontFamily: "'Outfit', system-ui, sans-serif", transition: 'color 200ms', whiteSpace: 'nowrap' }}
+          onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.8)'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.35)'; }}
+        >
+          ← {prevLabel}
+        </button>
+      )}
 
-      <span style={{ color: 'rgba(255,255,255,0.12)', fontSize: 10, padding: '0 6px' }}>·</span>
+      {prevLabel && <span style={{ color: 'rgba(255,255,255,0.12)', fontSize: 10, padding: '0 6px' }}>·</span>}
 
-      {/* Current — cyan with glow dot */}
       <span style={{ position: 'relative', padding: '0 12px', fontSize: 12, fontWeight: 600, color: '#3edae0', fontFamily: "'Outfit', system-ui, sans-serif", letterSpacing: '0.06em', textShadow: '0 0 8px rgba(62,218,224,0.3)' }}>
-        {selectedPlanet.nameBg}
+        {currentLabel}
         <span style={{ position: 'absolute', bottom: -6, left: '50%', transform: 'translateX(-50%)', width: 3, height: 3, borderRadius: '50%', background: '#3edae0', boxShadow: '0 0 6px rgba(62,218,224,0.5)' }} />
       </span>
 
-      <span style={{ color: 'rgba(255,255,255,0.12)', fontSize: 10, padding: '0 6px' }}>·</span>
+      {nextLabel && <span style={{ color: 'rgba(255,255,255,0.12)', fontSize: 10, padding: '0 6px' }}>·</span>}
 
-      <button onClick={goNext} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.35)', cursor: 'pointer', padding: '4px 14px', fontSize: 11, fontWeight: 500, fontFamily: "'Outfit', system-ui, sans-serif", transition: 'color 200ms', whiteSpace: 'nowrap' }}
-        onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.8)'; }}
-        onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.35)'; }}
-      >
-        {PLANETS[((currentIndex + 1) % PLANETS.length + PLANETS.length) % PLANETS.length].nameBg} →
-      </button>
+      {nextLabel && (
+        <button onClick={() => goTo(currentIndex + 1)} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.35)', cursor: 'pointer', padding: '4px 14px', fontSize: 11, fontWeight: 500, fontFamily: "'Outfit', system-ui, sans-serif", transition: 'color 200ms', whiteSpace: 'nowrap' }}
+          onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.8)'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.35)'; }}
+        >
+          {nextLabel} →
+        </button>
+      )}
     </div>
   );
 }

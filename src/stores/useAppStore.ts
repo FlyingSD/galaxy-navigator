@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import * as THREE from 'three';
 import type { PlanetData } from '../data/planets';
+import type { Exoplanet } from '../data/starSystems';
 import type { FlyTarget, CanvasScene } from '../core/types';
 import {
   worldOffset,
@@ -39,6 +40,9 @@ interface AppState {
   // 3D ↔ UI sync: highlighted object from Atlas hover/click or 3D click
   highlightedObject3D: HighlightedObject3D | null;
 
+  // Exoplanet selection (star-detail scene)
+  selectedExoplanet: Exoplanet | null;
+
   // Preview sphere (holographic scan)
   previewTarget: PlanetData | null;
   previewLock: boolean;
@@ -52,6 +56,7 @@ interface AppState {
   toggleOctree: () => void;
   toggleConstellations: () => void;
   selectPlanet: (planet: PlanetData | null) => void;
+  selectExoplanet: (exo: Exoplanet | null) => void;
   setCameraTarget: (position: THREE.Vector3, radius: number) => void;
   clearCameraTarget: () => void;
   setFlyTarget: (target: FlyTarget | null) => void;
@@ -99,6 +104,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   webglLost: false,
 
   highlightedObject3D: null,
+  selectedExoplanet: null,
 
   previewTarget: null,
   previewLock: false,
@@ -113,9 +119,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   selectPlanet: (planet) => {
-    set({ selectedPlanet: planet });
-    // Don't clear cameraTarget here — closing the info panel
-    // should NOT stop following the planet. Esc handles both.
+    set({ selectedPlanet: planet, selectedExoplanet: null });
+  },
+
+  selectExoplanet: (exo) => {
+    set({ selectedExoplanet: exo, selectedPlanet: null });
   },
 
   setCameraTarget: (position, radius) => {
@@ -364,6 +372,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({
       activeScene: { type: 'galaxy' },
       selectedPlanet: null,
+      selectedExoplanet: null,
       cameraTarget: null,
       highlightedObject3D: null,
       previewTarget: null,

@@ -175,8 +175,9 @@ export function CameraController() {
           _rotVelocity.x = 0;
           _rotVelocity.y = 0;
           handled = true;
-        } else if (store.selectedPlanet || store.cameraTarget) {
+        } else if (store.selectedPlanet || store.selectedExoplanet || store.cameraTarget) {
           store.selectPlanet(null);
+          store.selectExoplanet(null);
           store.clearCameraTarget();
           _rotVelocity.x = 0;
           _rotVelocity.y = 0;

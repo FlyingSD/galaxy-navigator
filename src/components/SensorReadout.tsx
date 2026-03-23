@@ -2,6 +2,7 @@ import { useRef, useEffect, useCallback, useState } from 'react';
 import { useAppStore } from '../stores/useAppStore';
 import { usePanelStore, type SelectedObject } from '../stores/usePanelStore';
 import { SUN_DATA, type PlanetData } from '../data/planets';
+import type { Exoplanet } from '../data/starSystems';
 
 // ─── Category neon colors (matching glass.css tokens) ─────────────────────
 const CATEGORY_COLORS: Record<string, { r: number; g: number; b: number }> = {
@@ -56,21 +57,33 @@ function buildSunStats() {
 // SensorReadout — screen-space data card overlay (rendered outside Canvas)
 // Fixed position card — top-right corner, does not follow 3D object.
 // ═══════════════════════════════════════════════════════════════════════════
+function buildExoplanetStats(exo: Exoplanet) {
+  const stats: { label: string; value: string }[] = [];
+  if (exo.radius) stats.push({ label: 'РАДИУС', value: `${exo.radius.toFixed(1)} × Земя` });
+  if (exo.mass) stats.push({ label: 'МАСА', value: `${exo.mass.toFixed(1)} × Земя` });
+  if (exo.orbitRadius) stats.push({ label: 'ОРБИТА', value: `${exo.orbitRadius.toFixed(3)} AU` });
+  if (exo.eqTemp) stats.push({ label: 'ТЕМПЕРАТУРА', value: `${Math.round(exo.eqTemp - 273)}°C` });
+  return { stats, quote: exo.habitable ? 'В обитаемата зона на звездата' : null };
+}
+
 export function SensorReadout() {
   const selectedPlanet = useAppStore((s) => s.selectedPlanet);
+  const selectedExoplanet = useAppStore((s) => s.selectedExoplanet);
+  const activeObject = selectedPlanet || selectedExoplanet;
   const [exiting, setExiting] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isSun = selectedPlanet?.name === 'sun';
-  const objectType = isSun ? 'sun' : 'planet';
-  const objectName = selectedPlanet?.nameBg ?? '';
+  const isExo = !!selectedExoplanet;
+  const objectType = isSun ? 'sun' : isExo ? 'star' : 'planet';
+  const objectName = isExo ? (selectedExoplanet.nameBg || selectedExoplanet.name) : (selectedPlanet?.nameBg ?? '');
   const content = selectedPlanet
     ? isSun ? buildSunStats() : buildPlanetStats(selectedPlanet)
-    : null;
+    : selectedExoplanet ? buildExoplanetStats(selectedExoplanet) : null;
   const subtitle = selectedPlanet
     ? isSun ? SUN_DATA.info.type : `${selectedPlanet.info.type} · ${PLANET_ORDINAL[selectedPlanet.name] ?? ''}`
-    : '';
+    : selectedExoplanet ? `Екзопланета · ${selectedExoplanet.hostStar}` : '';
 
   const catColor = getCatColor(objectType);
   const neonRgb = `${catColor.r}, ${catColor.g}, ${catColor.b}`;
@@ -90,6 +103,7 @@ export function SensorReadout() {
         return;
       }
       store.selectPlanet(null);
+      store.selectExoplanet(null);
       setExiting(false);
     }, 200);
   }, []);
@@ -98,21 +112,21 @@ export function SensorReadout() {
 
   // Reset exit state on new selection and cancel any pending dismiss timeout
   useEffect(() => {
-    if (selectedPlanet) {
+    if (activeObject) {
       if (dismissTimerRef.current != null) {
         clearTimeout(dismissTimerRef.current);
         dismissTimerRef.current = null;
       }
       setExiting(false);
     }
-  }, [selectedPlanet]);
+  }, [activeObject]);
 
   // No wheel auto-dismiss — scroll is used for orbit zoom, not for closing the card.
   // Dismiss only on click outside (below).
 
   // Auto-dismiss on empty click (skip drags and UI panel clicks)
   useEffect(() => {
-    if (!selectedPlanet) return;
+    if (!activeObject) return;
     let startX = 0, startY = 0;
     let tracked = false;
     const DRAG_THRESHOLD = 5;
@@ -133,8 +147,9 @@ export function SensorReadout() {
       const dist = Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY);
       if (dist > DRAG_THRESHOLD) return; // Drag — don't dismiss
       requestAnimationFrame(() => {
-        const current = useAppStore.getState().selectedPlanet;
-        if (current === selectedPlanet) dismiss();
+        const s = useAppStore.getState();
+        const current = s.selectedPlanet || s.selectedExoplanet;
+        if (current === activeObject) dismiss();
       });
     };
     window.addEventListener('pointerdown', handlePointerDown);
@@ -143,21 +158,21 @@ export function SensorReadout() {
       window.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('pointerup', handlePointerUp);
     };
-  }, [selectedPlanet, dismiss]);
+  }, [activeObject, dismiss]);
 
   const handleCodex = useCallback(() => {
-    if (!selectedPlanet) return;
+    if (!activeObject) return;
     const obj: SelectedObject = {
-      label: selectedPlanet.nameBg,
-      type: isSun ? 'sun' : 'planet',
+      label: objectName,
+      type: isExo ? 'planet' : isSun ? 'sun' : 'planet',
       rgb: [catColor.r, catColor.g, catColor.b],
     };
     usePanelStore.getState().selectObject(obj);
-  }, [selectedPlanet, isSun, catColor]);
+  }, [activeObject, objectName, isExo, isSun, catColor]);
 
   const codexOpen = usePanelStore((s) => s.panels.codex === 'open');
 
-  if (!selectedPlanet || !content || codexOpen) return null;
+  if (!activeObject || !content || codexOpen) return null;
 
   const animClass = exiting ? 'sensor-exit' : 'sensor-enter';
 

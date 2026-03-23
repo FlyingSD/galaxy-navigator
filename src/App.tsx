@@ -33,6 +33,7 @@ function App() {
   const sceneFading = useAppStore((s) => s.sceneFading);
   const activeScene = useAppStore((s) => s.activeScene);
   const selectedPlanet = useAppStore((s) => s.selectedPlanet);
+  const selectedExoplanet = useAppStore((s) => s.selectedExoplanet);
 
   const zoomLevel = useZoomLevel();
 
@@ -228,8 +229,8 @@ function App() {
       {/* ═══ GALAXY LEVEL: Galactic coordinates — bottom center ═══ */}
       {isGalaxy && !selectedPlanet && <GalacticCoordinates />}
 
-      {/* ═══ SYSTEM LEVEL: Planet context bar — bottom center ═══ */}
-      {isSystem && selectedPlanet && <PlanetContextBar />}
+      {/* ═══ SYSTEM LEVEL: Planet/Exoplanet context bar — bottom center ═══ */}
+      {(selectedPlanet || selectedExoplanet) && <PlanetContextBar />}
 
       {/* ═══ SYSTEM LEVEL: Scale reference — bottom right ═══ */}
       <div

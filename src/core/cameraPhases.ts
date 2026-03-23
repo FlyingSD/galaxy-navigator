@@ -336,6 +336,9 @@ export function handleFlying(refs: CameraRefs, dt: number, camera: THREE.Camera)
     setFlyTarget(null);
     refs.cameraState.current = 'idle';
     flightState.intensity = 0;
+    flightState.active = false;
+    flightState.progressOffset = 0;
+    flightState.peakSpeed = 0;
     refs.swapDone.current = true;
     return;
   }
@@ -346,6 +349,9 @@ export function handleFlying(refs: CameraRefs, dt: number, camera: THREE.Camera)
     setFlyTarget(null);
     refs.cameraState.current = 'idle';
     flightState.intensity = 0;
+    flightState.active = false;
+    flightState.progressOffset = 0;
+    flightState.peakSpeed = 0;
   }
 }
 
@@ -357,6 +363,14 @@ export function handleFollow(refs: CameraRefs, dt: number): void {
     const tp = cameraTarget.position;
     const r = cameraTarget.radius;
     const orbitDist = r >= 0.3 ? r * 4 + 2 : r * 3;
+
+    // Re-init blend if target jumped significantly (planet switch via context bar)
+    if (refs.followInitialized.current) {
+      const jumpDist = _orbitTarget.distanceTo(tp);
+      if (jumpDist > orbitDist * 2) {
+        refs.followInitialized.current = false;
+      }
+    }
 
     if (!refs.followInitialized.current) {
       refs.followDistance.current = orbitDist;

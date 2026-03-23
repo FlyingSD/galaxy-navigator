@@ -3,6 +3,7 @@ import { Text, Billboard } from '@react-three/drei';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useAppStore } from '../stores/useAppStore';
+import { usePanelStore } from '../stores/usePanelStore';
 import { STAR_SYSTEMS, type StarSystemStar, type Exoplanet } from '../data/starSystems';
 import { getAllSystemsCached, loadAllSystems, type UnifiedSystem } from '../data/exoplanetLoader';
 import { getRgbFromTemperature } from '../lib/specrend';
@@ -1010,36 +1011,55 @@ function ExoplanetMesh({
     }
 
     // When selected, camera follows — world position = galaxyPosition + localPosition
-    if (_selectedExoplanet === planet.name) {
-      const store = useAppStore.getState();
+    const store = useAppStore.getState();
+    const isSelectedNow = store.selectedExoplanet?.name === planet.name;
+    if (isSelectedNow) {
+      // Sync module var for backward compat
+      _selectedExoplanet = planet.name;
       if (!store.cameraTarget) {
         _selectedExoplanet = null;
+        store.selectExoplanet(null);
         return;
       }
       _worldPos.copy(groupRef.current.position);
-      // Add galaxy offset — StarDetail is inside <group position={galaxyPos}>
       const sc = store.activeScene;
       if (sc.type === 'star-detail') {
         _worldPos.x += sc.galaxyPosition[0];
         _worldPos.y += sc.galaxyPosition[1];
         _worldPos.z += sc.galaxyPosition[2];
       }
-      const followRadius = Math.max(size * 3, orbitRadius * 0.2);
-      store.setCameraTarget(_worldPos, followRadius);
+      store.setCameraTarget(_worldPos, size);
+    } else if (_selectedExoplanet === planet.name) {
+      // Was selected, now deselected (context bar switched) — clear module var
+      _selectedExoplanet = null;
     }
   });
 
-  // Click → select this planet, camera will follow via setCameraTarget
+  // Single click = info only (SensorReadout + Codex update), no follow
   const handleClick = useCallback(
     (e: ThreeEvent<MouseEvent>) => {
       if (dragState.distance > DRAG_THRESHOLD) return;
       e.stopPropagation();
-      if (!groupRef.current) return;
-
-      // Set selection — useFrame will continuously write setCameraTarget
       _selectedExoplanet = planet.name;
+      useAppStore.getState().selectExoplanet(planet);
+      // Update Codex if open
+      const ps = usePanelStore.getState();
+      if (ps.panels.codex === 'open') {
+        ps.selectObject({ label: planet.nameBg || planet.name, type: 'planet', rgb: [62, 218, 224] });
+      }
+    },
+    [planet],
+  );
 
-      // Initial camera target — world position = galaxyPosition + localPosition
+  // Double click = follow + orbit
+  const handleDoubleClick = useCallback(
+    (e: ThreeEvent<MouseEvent>) => {
+      if (dragState.distance > DRAG_THRESHOLD) return;
+      e.stopPropagation();
+      if (!groupRef.current) return;
+      _selectedExoplanet = planet.name;
+      useAppStore.getState().selectExoplanet(planet);
+      // Camera target — world position = galaxyPosition + localPosition
       _worldPos.copy(groupRef.current.position);
       const store = useAppStore.getState();
       const sc = store.activeScene;
@@ -1048,10 +1068,14 @@ function ExoplanetMesh({
         _worldPos.y += sc.galaxyPosition[1];
         _worldPos.z += sc.galaxyPosition[2];
       }
-      const followRadius = Math.max(size * 3, orbitRadius * 0.2);
-      store.setCameraTarget(_worldPos, followRadius);
+      store.setCameraTarget(_worldPos, size);
+      // Update Codex if open
+      const ps = usePanelStore.getState();
+      if (ps.panels.codex === 'open') {
+        ps.selectObject({ label: planet.nameBg || planet.name, type: 'planet', rgb: [62, 218, 224] });
+      }
     },
-    [planet.name, size, orbitRadius],
+    [planet, size, orbitRadius],
   );
 
   const handlePointerOver = useCallback((_e: ThreeEvent<PointerEvent>) => {
@@ -1079,6 +1103,7 @@ function ExoplanetMesh({
         {/* Invisible hit area — 3x planet size for easy clicking */}
         <mesh
           onClick={handleClick}
+          onDoubleClick={handleDoubleClick}
           onPointerOver={handlePointerOver}
           onPointerOut={handlePointerOut}
         >
