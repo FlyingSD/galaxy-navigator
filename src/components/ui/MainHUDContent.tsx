@@ -49,18 +49,6 @@ const CONSTELLATION_STARS: Record<string, string[]> = {
   Cru: ['Акрукс', 'Мимоза'],
 };
 
-// Visibility seasons
-const CONSTELLATION_VISIBILITY: Record<string, string> = {
-  Ori: 'Ноември – Февруари', UMa: 'Цяла година (север)', UMi: 'Цяла година (север)',
-  Cas: 'Цяла година (север)', Cyg: 'Юни – Октомври', Leo: 'Февруари – Май',
-  Sco: 'Юни – Август', Sgr: 'Юли – Септември', Tau: 'Ноември – Март',
-  Gem: 'Декември – Април', Vir: 'Март – Юни', Ari: 'Октомври – Декември',
-  Cnc: 'Февруари – Април', Lib: 'Май – Юли', Cap: 'Август – Октомври',
-  Aqr: 'Септември – Ноември', Psc: 'Октомври – Декември',
-  And: 'Септември – Януари', Per: 'Октомври – Март', Peg: 'Август – Декември',
-  Dra: 'Цяла година (север)', Her: 'Май – Август', CMa: 'Декември – Март',
-  Cen: 'Април – Юни', Cru: 'Април – Юни', Lyr: 'Юни – Октомври', Aql: 'Юли – Октомври',
-};
 
 interface ConstellationEntry {
   abbr: string;
@@ -299,12 +287,6 @@ const NEBULA_TYPE_BG: Record<NebulaData['type'], string> = {
   cluster: 'Звезден куп', galaxy: 'Галактика',
 };
 
-const DSO_TYPE_BG: Record<string, string> = {
-  oc: 'Разсеян куп', gc: 'Кълбовиден куп', sfr: 'Звездообразуване',
-  s: 'Спирална галактика', sd: 'Неправилна галактика', en: 'Емисионна мъглявина',
-  i: 'Неправилна', pos: 'Астеризъм', e: 'Елиптична галактика',
-  pn: 'Планетарна мъглявина', snr: 'Остатък от свръхнова', rn: 'Отражателна мъглявина',
-};
 
 interface BrightDSOFeature {
   id: string;

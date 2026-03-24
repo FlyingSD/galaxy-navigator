@@ -28,7 +28,6 @@ import './App.css';
 function App() {
   const showOctree = useAppStore((s) => s.showOctree);
   const showConstellations = useAppStore((s) => s.showConstellations);
-  const focusedConstellation = useAppStore((s) => s.focusedConstellation);
   const viewingConstellation = useAppStore((s) => s.viewingConstellation);
   const sceneFading = useAppStore((s) => s.sceneFading);
   const activeScene = useAppStore((s) => s.activeScene);

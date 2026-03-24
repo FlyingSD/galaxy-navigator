@@ -18,7 +18,7 @@ import { SunLensFlare } from './SunLensFlare';
 import { PLANETS } from '../data/planets';
 import { AsteroidBelt } from './AsteroidBelt';
 import { Oumuamua } from './Oumuamua';
-import { Satellites } from './Satellites';
+import { SpacecraftSprites } from './SpacecraftSprites';
 import { SensorProjector } from './SensorProjector';
 import { PreviewSphere } from './PreviewSphere';
 
@@ -89,7 +89,7 @@ function GalaxyContent() {
         ))}
         <AsteroidBelt />
         <Suspense fallback={null}>
-          <Satellites />
+          <SpacecraftSprites />
         </Suspense>
         <Oumuamua />
       </group>
