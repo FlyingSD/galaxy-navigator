@@ -5,7 +5,7 @@ import { BRIGHT_STARS } from '../data/brightStars';
 import { PLANETS } from '../data/planets';
 import { HR_TO_SYSTEM } from '../data/starSystems';
 import { loadAllSystems, getAllSystemsCached, type UnifiedSystem } from '../data/exoplanetLoader';
-import { SPACECRAFT, getSpacecraftWorldPosition } from './Satellites';
+import { SPACECRAFT } from './Satellites';
 import { flyToTarget } from '../core/flyTo';
 import { PARSEC_TO_UNIT } from '../core/starPositions';
 import { useAppStore } from '../stores/useAppStore';
@@ -238,16 +238,8 @@ export function POIPanel() {
   }, []);
 
   const handleSpacecraftClick = useCallback((index: number) => {
-    const store = useAppStore.getState();
-    if (store.activeScene.type !== 'galaxy') {
-      store.swapToGalaxy();
-    }
-
     const sc = SPACECRAFT[index];
-    const elapsed = performance.now() / 1000;
-    const pos = getSpacecraftWorldPosition(sc, elapsed);
-    store.selectPlanet(null);
-    store.setCameraTarget(pos.clone(), 0.07);
+    useAppStore.getState().swapToSpacecraft(sc.nameBg);
     setOpen(false);
     setSearch('');
   }, []);

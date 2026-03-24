@@ -117,12 +117,6 @@ export const SPACECRAFT: SpacecraftData[] = [
 // ── Module-level scratch: avoid alloc in useFrame ──
 const _parentPos = { x: 0, z: 0 };
 const _scPos = new THREE.Vector3();
-const _clickPos = new THREE.Vector3();
-
-// Camera follow radius — matches visual model size (~0.13 units across)
-// CameraController: small objects (r<0.3) → orbitDist=r*3, minDist=r*2.5
-// With 0.07: orbitDist=0.21 (model fills ~60% screen), minDist=0.175
-const SPACECRAFT_CAM_RADIUS = 0.07;
 
 /** Find planet visual distance and compute its current orbit position */
 function getParentPosition(parentBody: string, elapsed: number): { x: number; z: number } {
@@ -169,13 +163,9 @@ function SpacecraftModel({ data }: { data: SpacecraftData }) {
   const handleClick = useCallback(
     (e: ThreeEvent<MouseEvent>) => {
       e.stopPropagation();
-      if (!groupRef.current) return;
-      const store = useAppStore.getState();
-      store.selectPlanet(null);
-      _clickPos.copy(groupRef.current.position);
-      store.setCameraTarget(_clickPos, SPACECRAFT_CAM_RADIUS);
+      useAppStore.getState().swapToSpacecraft(data.nameBg);
     },
-    [],
+    [data.nameBg],
   );
 
   useFrame(({ clock }) => {

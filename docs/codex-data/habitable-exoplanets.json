@@ -1,0 +1,689 @@
+{
+  "_meta": {
+    "source": "Stellarium stellarium-data",
+    "license": "GPL-2.0+",
+    "count": 68
+  },
+  "planets": [
+    {
+      "#number(unused)": "1",
+      "system name": "GJ 163",
+      "planet name": "c",
+      "planet type": "M-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "141",
+      "equilibrium temperature": "277",
+      "Earth Similarity Index": "67"
+    },
+    {
+      "#number(unused)": "2",
+      "system name": "GJ 273",
+      "planet name": "b",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "106",
+      "equilibrium temperature": "258",
+      "Earth Similarity Index": "85"
+    },
+    {
+      "#number(unused)": "3",
+      "system name": "GJ 3293",
+      "planet name": "d",
+      "planet type": "M-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "59",
+      "equilibrium temperature": "223",
+      "Earth Similarity Index": "63"
+    },
+    {
+      "#number(unused)": "4",
+      "system name": "GJ 357",
+      "planet name": "d",
+      "planet type": "M-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "38",
+      "equilibrium temperature": "200",
+      "Earth Similarity Index": "58"
+    },
+    {
+      "#number(unused)": "5",
+      "system name": "GJ 667 C",
+      "planet name": "c",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "88",
+      "equilibrium temperature": "247",
+      "Earth Similarity Index": "80"
+    },
+    {
+      "#number(unused)": "5",
+      "system name": "GJ 667C",
+      "planet name": "c",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "88",
+      "equilibrium temperature": "247",
+      "Earth Similarity Index": "80"
+    },
+    {
+      "#number(unused)": "6",
+      "system name": "GJ 667 C",
+      "planet name": "e",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "30",
+      "equilibrium temperature": "189",
+      "Earth Similarity Index": "60"
+    },
+    {
+      "#number(unused)": "6",
+      "system name": "GJ 667C",
+      "planet name": "e",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "30",
+      "equilibrium temperature": "189",
+      "Earth Similarity Index": "60"
+    },
+    {
+      "#number(unused)": "7",
+      "system name": "GJ 667 C",
+      "planet name": "f",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "56",
+      "equilibrium temperature": "221",
+      "Earth Similarity Index": "77"
+    },
+    {
+      "#number(unused)": "7",
+      "system name": "GJ 667C",
+      "planet name": "f",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "56",
+      "equilibrium temperature": "221",
+      "Earth Similarity Index": "77"
+    },
+    {
+      "#number(unused)": "8",
+      "system name": "GJ 832",
+      "planet name": "c",
+      "planet type": "M-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "99",
+      "equilibrium temperature": "253",
+      "Earth Similarity Index": "74"
+    },
+    {
+      "#number(unused)": "9",
+      "system name": "HD 40307",
+      "planet name": "g",
+      "planet type": "K-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "67",
+      "equilibrium temperature": "226",
+      "Earth Similarity Index": "66"
+    },
+    {
+      "#number(unused)": "10",
+      "system name": "K2-18",
+      "planet name": "b",
+      "planet type": "M-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "108",
+      "equilibrium temperature": "257",
+      "Earth Similarity Index": "71"
+    },
+    {
+      "#number(unused)": "11",
+      "system name": "K2-288 B",
+      "planet name": "b",
+      "planet type": "M-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "44",
+      "equilibrium temperature": "207",
+      "Earth Similarity Index": "65"
+    },
+    {
+      "#number(unused)": "11",
+      "system name": "K2-288B",
+      "planet name": "b",
+      "planet type": "M-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "44",
+      "equilibrium temperature": "207",
+      "Earth Similarity Index": "65"
+    },
+    {
+      "#number(unused)": "12",
+      "system name": "K2-3",
+      "planet name": "d",
+      "planet type": "M-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "150",
+      "equilibrium temperature": "282",
+      "Earth Similarity Index": "78"
+    },
+    {
+      "#number(unused)": "13",
+      "system name": "K2-72",
+      "planet name": "e",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "111",
+      "equilibrium temperature": "261",
+      "Earth Similarity Index": "90"
+    },
+    {
+      "#number(unused)": "14",
+      "system name": "K2-9",
+      "planet name": "b",
+      "planet type": "M-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "145",
+      "equilibrium temperature": "279",
+      "Earth Similarity Index": "70"
+    },
+    {
+      "#number(unused)": "15",
+      "system name": "Kepler-1090",
+      "planet name": "b",
+      "planet type": "G-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "120",
+      "equilibrium temperature": "267",
+      "Earth Similarity Index": "72"
+    },
+    {
+      "#number(unused)": "16",
+      "system name": "Kepler-1229",
+      "planet name": "b",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "49",
+      "equilibrium temperature": "213",
+      "Earth Similarity Index": "73"
+    },
+    {
+      "#number(unused)": "17",
+      "system name": "Kepler-1410",
+      "planet name": "b",
+      "planet type": "K-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "134",
+      "equilibrium temperature": "274",
+      "Earth Similarity Index": "78"
+    },
+    {
+      "#number(unused)": "18",
+      "system name": "Kepler-1540",
+      "planet name": "b",
+      "planet type": "K-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "92",
+      "equilibrium temperature": "250",
+      "Earth Similarity Index": "70"
+    },
+    {
+      "#number(unused)": "19",
+      "system name": "Kepler-1544",
+      "planet name": "b",
+      "planet type": "K-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "90",
+      "equilibrium temperature": "248",
+      "Earth Similarity Index": "80"
+    },
+    {
+      "#number(unused)": "20",
+      "system name": "Kepler-1552",
+      "planet name": "b",
+      "planet type": "K-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "110",
+      "equilibrium temperature": "261",
+      "Earth Similarity Index": "70"
+    },
+    {
+      "#number(unused)": "21",
+      "system name": "Kepler-1606",
+      "planet name": "b",
+      "planet type": "G-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "141",
+      "equilibrium temperature": "277",
+      "Earth Similarity Index": "73"
+    },
+    {
+      "#number(unused)": "22",
+      "system name": "Kepler-1632",
+      "planet name": "b",
+      "planet type": "F-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "127",
+      "equilibrium temperature": "270",
+      "Earth Similarity Index": "69"
+    },
+    {
+      "#number(unused)": "23",
+      "system name": "Kepler-1638",
+      "planet name": "b",
+      "planet type": "G-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "139",
+      "equilibrium temperature": "276",
+      "Earth Similarity Index": "76"
+    },
+    {
+      "#number(unused)": "24",
+      "system name": "Kepler-1652",
+      "planet name": "b",
+      "planet type": "M-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "84",
+      "equilibrium temperature": "244",
+      "Earth Similarity Index": "83"
+    },
+    {
+      "#number(unused)": "25",
+      "system name": "Kepler-1653",
+      "planet name": "b",
+      "planet type": "K-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "104",
+      "equilibrium temperature": "258",
+      "Earth Similarity Index": "74"
+    },
+    {
+      "#number(unused)": "26",
+      "system name": "Kepler-174",
+      "planet name": "d",
+      "planet type": "K-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "43",
+      "equilibrium temperature": "206",
+      "Earth Similarity Index": "61"
+    },
+    {
+      "#number(unused)": "27",
+      "system name": "Kepler-186",
+      "planet name": "f",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "29",
+      "equilibrium temperature": "188",
+      "Earth Similarity Index": "61"
+    },
+    {
+      "#number(unused)": "28",
+      "system name": "Kepler-22",
+      "planet name": "b",
+      "planet type": "G-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "110",
+      "equilibrium temperature": "261",
+      "Earth Similarity Index": "71"
+    },
+    {
+      "#number(unused)": "29",
+      "system name": "Kepler-283",
+      "planet name": "c",
+      "planet type": "K-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "90",
+      "equilibrium temperature": "248",
+      "Earth Similarity Index": "79"
+    },
+    {
+      "#number(unused)": "30",
+      "system name": "Kepler-296",
+      "planet name": "e",
+      "planet type": "M-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "150",
+      "equilibrium temperature": "276",
+      "Earth Similarity Index": "80"
+    },
+    {
+      "#number(unused)": "31",
+      "system name": "Kepler-296",
+      "planet name": "f",
+      "planet type": "M-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "66",
+      "equilibrium temperature": "225",
+      "Earth Similarity Index": "75"
+    },
+    {
+      "#number(unused)": "32",
+      "system name": "Kepler-298",
+      "planet name": "d",
+      "planet type": "K-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "129",
+      "equilibrium temperature": "271",
+      "Earth Similarity Index": "68"
+    },
+    {
+      "#number(unused)": "33",
+      "system name": "Kepler-440",
+      "planet name": "b",
+      "planet type": "K-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "144",
+      "equilibrium temperature": "273",
+      "Earth Similarity Index": "75"
+    },
+    {
+      "#number(unused)": "34",
+      "system name": "Kepler-442",
+      "planet name": "b",
+      "planet type": "K-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "70",
+      "equilibrium temperature": "233",
+      "Earth Similarity Index": "84"
+    },
+    {
+      "#number(unused)": "35",
+      "system name": "Kepler-443",
+      "planet name": "b",
+      "planet type": "K-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "89",
+      "equilibrium temperature": "247",
+      "Earth Similarity Index": "71"
+    },
+    {
+      "#number(unused)": "36",
+      "system name": "Kepler-452",
+      "planet name": "b",
+      "planet type": "G-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "111",
+      "equilibrium temperature": "261",
+      "Earth Similarity Index": "83"
+    },
+    {
+      "#number(unused)": "37",
+      "system name": "Kepler-61",
+      "planet name": "b",
+      "planet type": "K-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "139",
+      "equilibrium temperature": "273",
+      "Earth Similarity Index": "72"
+    },
+    {
+      "#number(unused)": "38",
+      "system name": "Kepler-62",
+      "planet name": "e",
+      "planet type": "K-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "115",
+      "equilibrium temperature": "264",
+      "Earth Similarity Index": "83"
+    },
+    {
+      "#number(unused)": "39",
+      "system name": "Kepler-62",
+      "planet name": "f",
+      "planet type": "K-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "41",
+      "equilibrium temperature": "204",
+      "Earth Similarity Index": "68"
+    },
+    {
+      "#number(unused)": "40",
+      "system name": "Kepler-705",
+      "planet name": "b",
+      "planet type": "M-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "83",
+      "equilibrium temperature": "243",
+      "Earth Similarity Index": "74"
+    },
+    {
+      "#number(unused)": "41",
+      "system name": "LHS 1140",
+      "planet name": "b",
+      "planet type": "M-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "50",
+      "equilibrium temperature": "214",
+      "Earth Similarity Index": "70"
+    },
+    {
+      "#number(unused)": "42",
+      "system name": "Proxima Cen",
+      "planet name": "b",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "70",
+      "equilibrium temperature": "228",
+      "Earth Similarity Index": "87"
+    },
+    {
+      "#number(unused)": "42",
+      "system name": "Proxima Centauri",
+      "planet name": "b",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "70",
+      "equilibrium temperature": "228",
+      "Earth Similarity Index": "87"
+    },
+    {
+      "#number(unused)": "43",
+      "system name": "TRAPPIST-1",
+      "planet name": "d",
+      "planet type": "M-Warm Subterran",
+      "conservative sample flag": "1",
+      "flux": "114",
+      "equilibrium temperature": "263",
+      "Earth Similarity Index": "90"
+    },
+    {
+      "#number(unused)": "44",
+      "system name": "TRAPPIST-1",
+      "planet name": "e",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "66",
+      "equilibrium temperature": "230",
+      "Earth Similarity Index": "85"
+    },
+    {
+      "#number(unused)": "45",
+      "system name": "TRAPPIST-1",
+      "planet name": "f",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "38",
+      "equilibrium temperature": "200",
+      "Earth Similarity Index": "68"
+    },
+    {
+      "#number(unused)": "46",
+      "system name": "TRAPPIST-1",
+      "planet name": "g",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "26",
+      "equilibrium temperature": "181",
+      "Earth Similarity Index": "58"
+    },
+    {
+      "#number(unused)": "47",
+      "system name": "Teegarden's Star",
+      "planet name": "b",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "115",
+      "equilibrium temperature": "264",
+      "Earth Similarity Index": "95"
+    },
+    {
+      "#number(unused)": "47",
+      "system name": "Teegarden's",
+      "planet name": "b",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "115",
+      "equilibrium temperature": "264",
+      "Earth Similarity Index": "95"
+    },
+    {
+      "#number(unused)": "48",
+      "system name": "Teegarden's Star",
+      "planet name": "c",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "37",
+      "equilibrium temperature": "199",
+      "Earth Similarity Index": "68"
+    },
+    {
+      "#number(unused)": "48",
+      "system name": "Teegarden's",
+      "planet name": "c",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "37",
+      "equilibrium temperature": "199",
+      "Earth Similarity Index": "68"
+    },
+    {
+      "#number(unused)": "49",
+      "system name": "Wolf 1061",
+      "planet name": "c",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "130",
+      "equilibrium temperature": "271",
+      "Earth Similarity Index": "80"
+    },
+    {
+      "#number(unused)": "50",
+      "system name": "tau Cet",
+      "planet name": "f",
+      "planet type": "G-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "32",
+      "equilibrium temperature": "190",
+      "Earth Similarity Index": "58"
+    },
+    {
+      "#number(unused)": "50",
+      "system name": "tau Ceti",
+      "planet name": "f",
+      "planet type": "G-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "32",
+      "equilibrium temperature": "190",
+      "Earth Similarity Index": "58"
+    },
+    {
+      "#number(unused)": "51",
+      "system name": "K2-296",
+      "planet name": "b",
+      "planet type": "M-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "115",
+      "equilibrium temperature": "264",
+      "Earth Similarity Index": "78"
+    },
+    {
+      "#number(unused)": "52",
+      "system name": "GJ 1061",
+      "planet name": "c",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "145",
+      "equilibrium temperature": "275",
+      "Earth Similarity Index": "86"
+    },
+    {
+      "#number(unused)": "53",
+      "system name": "GJ 1061",
+      "planet name": "d",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "69",
+      "equilibrium temperature": "218",
+      "Earth Similarity Index": "86"
+    },
+    {
+      "#number(unused)": "54",
+      "system name": "TOI-700",
+      "planet name": "d",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "87",
+      "equilibrium temperature": "246",
+      "Earth Similarity Index": "93"
+    },
+    {
+      "#number(unused)": "55",
+      "system name": "Kepler-1649",
+      "planet name": "c",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "75",
+      "equilibrium temperature": "237",
+      "Earth Similarity Index": "90"
+    },
+    {
+      "#number(unused)": "56",
+      "system name": "Kepler-1701",
+      "planet name": "b",
+      "planet type": "K-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "137",
+      "equilibrium temperature": "275",
+      "Earth Similarity Index": "71"
+    },
+    {
+      "#number(unused)": "57",
+      "system name": "GJ 229 A",
+      "planet name": "c",
+      "planet type": "M-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "53",
+      "equilibrium temperature": "216",
+      "Earth Similarity Index": "62"
+    },
+    {
+      "#number(unused)": "57",
+      "system name": "GJ 229A",
+      "planet name": "c",
+      "planet type": "M-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "53",
+      "equilibrium temperature": "216",
+      "Earth Similarity Index": "62"
+    },
+    {
+      "#number(unused)": "58",
+      "system name": "Ross 128",
+      "planet name": "b",
+      "planet type": "M-Warm Terran",
+      "conservative sample flag": "1",
+      "flux": "148",
+      "equilibrium temperature": "280",
+      "Earth Similarity Index": "86"
+    },
+    {
+      "#number(unused)": "59",
+      "system name": "GJ 180",
+      "planet name": "c",
+      "planet type": "M-Warm Superterran",
+      "conservative sample flag": "0",
+      "flux": "78",
+      "equilibrium temperature": "239",
+      "Earth Similarity Index": "70"
+    }
+  ]
+}

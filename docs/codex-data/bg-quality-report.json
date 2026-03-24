@@ -1,0 +1,181 @@
+{
+  "generated": "2026-03-22T11:29:08.376Z",
+  "total": 25,
+  "issues": [
+    {
+      "type": "LATIN_NAME",
+      "cat": "constellation",
+      "id": "Ant",
+      "problem": "Intro starts with Latin: \"Antlia\"",
+      "fix": "Replace with \"Помпа (Antlia)\""
+    },
+    {
+      "type": "TRANSLITERATION",
+      "cat": "constellation",
+      "id": "Aur",
+      "problem": "Uses transliteration \"Аурига\"",
+      "fix": "Use BG name \"Колар\""
+    },
+    {
+      "type": "LATIN_NAME",
+      "cat": "constellation",
+      "id": "Cam",
+      "problem": "Intro starts with Latin: \"Camelopardis\"",
+      "fix": "Replace with \"Жираф (Camelopardis)\""
+    },
+    {
+      "type": "TRANSLITERATION",
+      "cat": "constellation",
+      "id": "Car",
+      "problem": "Uses transliteration \"Карина\"",
+      "fix": "Use BG name \"Кил\""
+    },
+    {
+      "type": "TRANSLITERATION",
+      "cat": "constellation",
+      "id": "Cep",
+      "problem": "Uses transliteration \"Камелопардалис\"",
+      "fix": "Use BG name \"Жираф\""
+    },
+    {
+      "type": "LATIN_NAME",
+      "cat": "constellation",
+      "id": "Cet",
+      "problem": "Intro starts with Latin: \"Cetus\"",
+      "fix": "Replace with \"Кит (Cetus)\""
+    },
+    {
+      "type": "LATIN_NAME",
+      "cat": "constellation",
+      "id": "Cir",
+      "problem": "Intro starts with Latin: \"Circinus\"",
+      "fix": "Replace with \"Пергел (Circinus)\""
+    },
+    {
+      "type": "LATIN_NAME",
+      "cat": "constellation",
+      "id": "Crv",
+      "problem": "Intro starts with Latin: \"Corvus\"",
+      "fix": "Replace with \"Гарван (Corvus)\""
+    },
+    {
+      "type": "LATIN_NAME",
+      "cat": "constellation",
+      "id": "Equ",
+      "problem": "Intro starts with Latin: \"Equuleus\"",
+      "fix": "Replace with \"Малко конче (Equuleus)\""
+    },
+    {
+      "type": "LATIN_NAME",
+      "cat": "constellation",
+      "id": "For",
+      "problem": "Intro starts with Latin: \"Fornax\"",
+      "fix": "Replace with \"Пещ (Fornax)\""
+    },
+    {
+      "type": "LATIN_NAME",
+      "cat": "constellation",
+      "id": "Gru",
+      "problem": "Intro starts with Latin: \"Grus\"",
+      "fix": "Replace with \"Жерав (Grus)\""
+    },
+    {
+      "type": "LATIN_NAME",
+      "cat": "constellation",
+      "id": "Hor",
+      "problem": "Intro starts with Latin: \"Horologium\"",
+      "fix": "Replace with \"Часовник (Horologium)\""
+    },
+    {
+      "type": "LATIN_NAME",
+      "cat": "constellation",
+      "id": "Hyi",
+      "problem": "Intro starts with Latin: \"Hydrus\"",
+      "fix": "Replace with \"Южна водна змия (Hydrus)\""
+    },
+    {
+      "type": "LATIN_NAME",
+      "cat": "constellation",
+      "id": "Lac",
+      "problem": "Intro starts with Latin: \"Lacerta\"",
+      "fix": "Replace with \"Гущер (Lacerta)\""
+    },
+    {
+      "type": "LATIN_NAME",
+      "cat": "constellation",
+      "id": "Mon",
+      "problem": "Intro starts with Latin: \"Monoceros\"",
+      "fix": "Replace with \"Еднорог (Monoceros)\""
+    },
+    {
+      "type": "LATIN_NAME",
+      "cat": "constellation",
+      "id": "Pav",
+      "problem": "Intro starts with Latin: \"Pavo\"",
+      "fix": "Replace with \"Паун (Pavo)\""
+    },
+    {
+      "type": "TRANSLITERATION",
+      "cat": "constellation",
+      "id": "Pic",
+      "problem": "Uses transliteration \"Пиктор\"",
+      "fix": "Use BG name \"Живописец\""
+    },
+    {
+      "type": "LATIN_NAME",
+      "cat": "constellation",
+      "id": "PsA",
+      "problem": "Intro starts with Latin: \"Austrinus\"",
+      "fix": "Replace with \"Южна риба (Austrinus)\""
+    },
+    {
+      "type": "LATIN_NAME",
+      "cat": "constellation",
+      "id": "Pup",
+      "problem": "Intro starts with Latin: \"Puppis\"",
+      "fix": "Replace with \"Кърма (Puppis)\""
+    },
+    {
+      "type": "TRANSLITERATION",
+      "cat": "constellation",
+      "id": "Ret",
+      "problem": "Uses transliteration \"Ретикулум\"",
+      "fix": "Use BG name \"Мрежа\""
+    },
+    {
+      "type": "LATIN_NAME",
+      "cat": "constellation",
+      "id": "Sge",
+      "problem": "Intro starts with Latin: \"Sagitta\"",
+      "fix": "Replace with \"Стрела (Sagitta)\""
+    },
+    {
+      "type": "TRANSLITERATION",
+      "cat": "constellation",
+      "id": "Scl",
+      "problem": "Uses transliteration \"Скулптор\"",
+      "fix": "Use BG name \"Скулптор\""
+    },
+    {
+      "type": "LATIN_NAME",
+      "cat": "constellation",
+      "id": "Sex",
+      "problem": "Intro starts with Latin: \"Sextans\"",
+      "fix": "Replace with \"Секстант (Sextans)\""
+    },
+    {
+      "type": "LATIN_NAME",
+      "cat": "constellation",
+      "id": "Tel",
+      "problem": "Intro starts with Latin: \"Telescopium\"",
+      "fix": "Replace with \"Телескоп (Telescopium)\""
+    },
+    {
+      "type": "LATIN_NAME",
+      "cat": "constellation",
+      "id": "Vol",
+      "problem": "Intro starts with Latin: \"Volans\"",
+      "fix": "Replace with \"Летяща риба (Volans)\""
+    }
+  ]
+}

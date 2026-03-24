@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="bg"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Галактически Навигатор - Орион</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;900&amp;family=JetBrains+Mono:wght@400;700&amp;family=Manrope:wght@400;500;700&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "on-secondary-container": "#3b2500",
+              "on-surface-variant": "#bbc9ca",
+              "surface-bright": "#343943",
+              "surface-container-highest": "#30353e",
+              "on-error": "#690005",
+              "surface-variant": "#30353e",
+              "background": "#0e141c",
+              "tertiary-fixed-dim": "#4de082",
+              "secondary-fixed-dim": "#fdba51",
+              "outline": "#859394",
+              "on-secondary": "#442b00",
+              "tertiary-container": "#4ce082",
+              "on-primary-container": "#005c5f",
+              "outline-variant": "#3c494a",
+              "on-error-container": "#ffdad6",
+              "primary-fixed": "#64f7fd",
+              "tertiary": "#6dfd9b",
+              "on-tertiary-fixed": "#00210c",
+              "on-tertiary": "#003919",
+              "surface-container-high": "#252a33",
+              "on-background": "#dee2ef",
+              "surface-container-low": "#171c25",
+              "on-primary-fixed": "#002021",
+              "primary-container": "#3edae0",
+              "error": "#ffb4ab",
+              "secondary-fixed": "#ffddb1",
+              "error-container": "#93000a",
+              "surface-tint": "#3edae0",
+              "surface": "#0e141c",
+              "on-secondary-fixed": "#291800",
+              "surface-container": "#1b2029",
+              "primary-fixed-dim": "#3edae0",
+              "tertiary-fixed": "#6dfe9c",
+              "on-primary-fixed-variant": "#004f52",
+              "inverse-primary": "#00696d",
+              "on-secondary-fixed-variant": "#624000",
+              "surface-container-lowest": "#090e17",
+              "inverse-on-surface": "#2b313a",
+              "on-tertiary-container": "#005f2e",
+              "on-primary": "#003739",
+              "secondary-container": "#c0851e",
+              "on-tertiary-fixed-variant": "#005227",
+              "primary": "#64f7fd",
+              "surface-dim": "#0e141c",
+              "inverse-surface": "#dee2ef",
+              "secondary": "#fdba51",
+              "on-surface": "#dee2ef"
+            },
+            fontFamily: {
+              "headline": ["Space Grotesk"],
+              "body": ["Manrope"],
+              "label": ["Plus Jakarta Sans"]
+            },
+            borderRadius: {"DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem"},
+          },
+        },
+      }
+    </script>
+<style>
+        body { background-color: #090e17; font-family: 'Manrope', sans-serif; overflow: hidden; }
+        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24; }
+        .glass-panel { backdrop-filter: blur(32px); border: 1px solid rgba(255,255,255,0.05); }
+        .starfield-bg {
+            background-image: radial-gradient(circle at 2px 2px, rgba(255,255,255,0.15) 1px, transparent 0);
+            background-size: 40px 40px;
+        }
+        .orion-nebula-glow {
+            background: radial-gradient(circle, rgba(255,100,200,0.05) 0%, transparent 70%);
+        }
+        .active-tab-glow { box-shadow: inset -10px 0 20px rgba(232,168,64,0.1); }
+    </style>
+</head>
+<body class="text-on-background h-screen w-screen relative">
+<!-- STARFIELD BACKGROUND CANVAS -->
+<div class="fixed inset-0 z-0 bg-slate-950 overflow-hidden">
+<div class="absolute inset-0 starfield-bg opacity-50"></div>
+<!-- Orion Constellation Illustration Layer -->
+<div class="absolute inset-0 flex items-center justify-center pointer-events-none" data-alt="Dense starfield with cyan lines connecting major stars of Orion constellation" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuCJNMw456m9KocI31_FYdce4tywBc-BufLI5WZv9ZSTJlYsmZBbis6GzMAJUnX4Sx1W8JLpXQgg4mrL4B7-Yo3Xsat2mji7OOHa5Tks6U_yHKRgNWW1C7UWU4uF5RSUJdKYlPVDxiiBe8EnAHfuVgJ-U6aht6ZllNe0-GhVZ8l9iZLbMv9Ka4kqS3y9iGG_d9N87VU5faGxCsfB2Vi-HBB-Qb-M0SjeTbVgJPpMkUY1X5VqtxEZ5kMaxPEugqxBQHdDVkheWicsi00'); background-size: cover;">
+<!-- Simulated Glows for key stars -->
+<div class="absolute top-1/4 left-1/2 w-4 h-4 bg-amber-500 rounded-full blur-sm opacity-80" style="margin-left: -120px; margin-top: -50px;"></div> <!-- Betelgeuse -->
+<div class="absolute bottom-1/4 left-1/2 w-4 h-4 bg-primary rounded-full blur-sm opacity-80" style="margin-left: 100px; margin-top: 150px;"></div> <!-- Rigel -->
+<div class="absolute left-1/2 top-1/2 w-32 h-32 orion-nebula-glow -translate-x-1/2 translate-y-8"></div>
+</div>
+</div>
+<!-- Top Navigation Bar -->
+<header class="fixed top-0 w-full z-50 flex justify-between items-center px-6 py-4 bg-slate-950/40 backdrop-blur-xl border-b border-white/10 shadow-[0_0_15px_rgba(232,168,64,0.1)]">
+<div class="flex items-center gap-8">
+<span class="text-xl font-black tracking-tighter text-amber-500 dark:text-amber-400 font-['Outfit']">ГАЛАКТИЧЕСКИ НАВИГАТОР</span>
+<nav class="hidden md:flex gap-6 font-['Outfit'] tracking-wider uppercase text-sm font-bold">
+<a class="text-slate-400 hover:text-white transition-colors" href="#">Млечен път</a>
+<a class="text-amber-400 font-bold border-b-2 border-amber-500" href="#">Орион</a>
+</nav>
+</div>
+<button class="flex items-center gap-2 bg-white/5 px-4 py-2 rounded text-slate-400 hover:text-white transition-all active:scale-95 duration-150 font-['Outfit'] tracking-wider uppercase text-sm font-bold border border-white/5">
+<span class="material-symbols-outlined text-xs">keyboard_return</span>
+            ESC Назад към Слънчева система
+        </button>
+</header>
+<!-- Side Navigation Bar -->
+<aside class="fixed left-0 top-0 h-screen z-40 flex flex-col py-8 w-64 bg-slate-900/60 backdrop-blur-2xl border-r border-white/5 shadow-2xl shadow-black">
+<div class="px-6 mb-10">
+<h2 class="font-['Outfit'] font-bold text-amber-400 text-lg uppercase tracking-tight">КОНСТРУКТОР</h2>
+<p class="font-['JetBrains_Mono'] text-[10px] tracking-[0.3em] text-slate-500 uppercase">Сектор 7Г</p>
+</div>
+<nav class="flex-1 space-y-1">
+<a class="flex items-center gap-4 px-6 py-4 text-slate-500 hover:text-slate-200 hover:bg-white/5 transition-all font-['JetBrains_Mono'] text-xs tracking-widest" href="#">
+<span class="material-symbols-outlined">explore</span> НАВИГАЦИЯ
+            </a>
+<a class="flex items-center gap-4 px-6 py-4 bg-amber-500/10 text-amber-400 border-r-4 border-amber-500 active-tab-glow font-['JetBrains_Mono'] text-xs tracking-widest" href="#">
+<span class="material-symbols-outlined">auto_awesome</span> СЪЗВЕЗДИЯ
+            </a>
+<a class="flex items-center gap-4 px-6 py-4 text-slate-500 hover:text-slate-200 hover:bg-white/5 transition-all font-['JetBrains_Mono'] text-xs tracking-widest" href="#">
+<span class="material-symbols-outlined">radar</span> СЕНЗОРИ
+            </a>
+<a class="flex items-center gap-4 px-6 py-4 text-slate-500 hover:text-slate-200 hover:bg-white/5 transition-all font-['JetBrains_Mono'] text-xs tracking-widest" href="#">
+<span class="material-symbols-outlined">group</span> ЕКИПАЖ
+            </a>
+<a class="flex items-center gap-4 px-6 py-4 text-slate-500 hover:text-slate-200 hover:bg-white/5 transition-all font-['JetBrains_Mono'] text-xs tracking-widest" href="#">
+<span class="material-symbols-outlined">database</span> АРХИВ
+            </a>
+</nav>
+<div class="px-6 mt-auto flex items-center gap-3">
+<div class="w-10 h-10 rounded bg-amber-500/20 flex items-center justify-center border border-amber-500/30 overflow-hidden">
+<img alt="Rank insignia" class="w-full h-full object-cover" data-alt="Gold rank insignia icon for commander level user" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAPg1cXSfd3Aayw9goDE-E9YIknAOFvfMwtEtXIovAdmv-mqszRPWkt4wnfXCaXdLG1ABvi7eSQv2NXiLtyEmPBvMIvLVhO1W8mM4pYrkQFdINRILBvRgo7hC9TYqZfmDms049zhI3wugaydGgnn3Yy55EJUP0MmNMGOfIVjrvSU8KfE6mvLNbSJmjilTxvN7oB3l8PF4SozpO3REozc52RD-JOH2cb63pbcnmZqGe5cXy07R6J5wZ_95lSZWoyq7vgX1lFHK0qGfI"/>
+</div>
+<div>
+<p class="text-[10px] font-bold text-slate-400">COMMANDER</p>
+<p class="text-[9px] font-['JetBrains_Mono'] text-amber-500">ID: ALPHA-09</p>
+</div>
+</div>
+</aside>
+<!-- Main Content Grid -->
+<main class="ml-64 mt-20 p-8 grid grid-cols-12 gap-8 relative z-10 h-[calc(100vh-80px)]">
+<!-- LEFT PANEL (НАВИГАТОР) -->
+<section class="col-span-4 flex flex-col gap-6 overflow-hidden">
+<div class="glass-panel bg-surface-container-low/40 p-6 rounded-lg flex flex-col h-full overflow-hidden">
+<div class="mb-6 flex items-center justify-between">
+<h3 class="font-headline text-lg tracking-widest uppercase font-bold text-on-background">НАВИГАТОР</h3>
+<div class="text-[10px] font-['JetBrains_Mono'] text-primary bg-primary/10 px-2 py-0.5 rounded border border-primary/20">LIVE SCAN</div>
+</div>
+<div class="space-y-8 overflow-y-auto pr-2 custom-scrollbar">
+<!-- Zodiacal -->
+<div>
+<h4 class="font-['JetBrains_Mono'] text-[10px] text-slate-500 mb-3 tracking-[0.2em]">ЗОДИАКАЛНИ</h4>
+<div class="space-y-2">
+<div class="flex items-center justify-between p-3 rounded bg-white/5 hover:bg-white/10 transition-colors cursor-pointer group">
+<span class="text-sm font-medium">Овен</span>
+<button class="text-[10px] font-bold py-1 px-3 border border-amber-500/20 bg-amber-500/5 text-amber-400 rounded transition-all hover:bg-amber-500/20">ЛЕТИ</button>
+</div>
+<div class="flex items-center justify-between p-3 rounded bg-white/5 hover:bg-white/10 transition-colors cursor-pointer group">
+<span class="text-sm font-medium">Лъв</span>
+<button class="text-[10px] font-bold py-1 px-3 border border-amber-500/20 bg-amber-500/5 text-amber-400 rounded transition-all hover:bg-amber-500/20">ЛЕТИ</button>
+</div>
+<div class="flex items-center justify-between p-3 rounded bg-white/5 hover:bg-white/10 transition-colors cursor-pointer group">
+<span class="text-sm font-medium">Скорпион</span>
+<button class="text-[10px] font-bold py-1 px-3 border border-amber-500/20 bg-amber-500/5 text-amber-400 rounded transition-all hover:bg-amber-500/20">ЛЕТИ</button>
+</div>
+</div>
+</div>
+<!-- Known -->
+<div>
+<h4 class="font-['JetBrains_Mono'] text-[10px] text-slate-500 mb-3 tracking-[0.2em]">ИЗВЕСТНИ</h4>
+<div class="space-y-2">
+<div class="flex flex-col gap-1 p-3 rounded bg-amber-500/10 border-l-2 border-amber-500">
+<div class="flex items-center justify-between">
+<span class="text-sm font-bold text-amber-400">Орион</span>
+<button class="text-[10px] font-bold py-1 px-3 border border-amber-500/40 bg-amber-500/20 text-amber-400 rounded">АКТИВНО</button>
+</div>
+<p class="text-[10px] font-['JetBrains_Mono'] text-slate-400">Ori · Бетелгейз, Ригел, Белатрикс</p>
+</div>
+<div class="flex items-center justify-between p-3 rounded bg-white/5 hover:bg-white/10 transition-colors cursor-pointer group">
+<span class="text-sm font-medium">Голяма мечка</span>
+<button class="text-[10px] font-bold py-1 px-3 border border-amber-500/20 bg-amber-500/5 text-amber-400 rounded transition-all hover:bg-amber-500/20">ЛЕТИ</button>
+</div>
+<div class="flex items-center justify-between p-3 rounded bg-white/5 hover:bg-white/10 transition-colors cursor-pointer group">
+<span class="text-sm font-medium">Касиопея</span>
+<button class="text-[10px] font-bold py-1 px-3 border border-amber-500/20 bg-amber-500/5 text-amber-400 rounded transition-all hover:bg-amber-500/20">ЛЕТИ</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- CENTER VIEWPORT (BREADCRUMB & STATUS) -->
+<section class="col-span-4 flex flex-col justify-between items-center py-4">
+<div class="bg-slate-900/60 backdrop-blur-md px-4 py-2 rounded-full border border-white/5 text-[11px] font-['Outfit'] tracking-widest uppercase">
+                Млечен път <span class="text-slate-600 mx-2">›</span> <span class="text-amber-500">Орион</span>
+</div>
+<div class="text-center">
+<p class="text-slate-400 text-xs tracking-widest font-['JetBrains_Mono'] mb-2">В съзвездие Орион · 26 ярки звезди · Площ: 594 кв.°</p>
+</div>
+</section>
+<!-- RIGHT PANEL (КОДЕКС) -->
+<section class="col-span-4 flex flex-col gap-6 overflow-hidden">
+<div class="glass-panel bg-surface-container-high/60 p-6 rounded-lg flex flex-col h-full overflow-hidden border-t border-white/10">
+<!-- Identity Block -->
+<div class="flex gap-4 mb-6">
+<div class="w-24 h-24 bg-slate-900 border border-amber-500/30 flex items-center justify-center p-2 rounded">
+<img alt="Orion sketch" class="w-full h-full opacity-70 grayscale sepia" data-alt="Simplified amber neon stick figure sketch of Orion the hunter" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDyE954DxO_OeexwdJf1oT6Xhe7EnWNayPHK76UzLnlqlw-qbSuy1e9pdz-wxld-7TC2BYY4aJzX0GGAMod9AhkAhyPoBPRYzAV-ib5VudEItRCpAqDbbDpxmugzZ4Lqx83RQtcLsoAG0-THTg6yGVgpJsu-BqaKg7ECuAMp1H2JgqOhokJyYxRW-xa7q3DtmIr9AQ19pxxbiFOS_1Hx_DUljBmYvaIg2HUlmF1S-Y6gZ2SqoDwmp5-rnyoE1Wjz1f99y_GttlKM0k"/>
+</div>
+<div class="flex-1">
+<h3 class="text-xl font-bold text-amber-500 font-headline">Орион</h3>
+<p class="text-xs text-slate-400 mb-3">Ловецът · Екваториално съзвездие</p>
+<div class="flex flex-wrap gap-2">
+<span class="text-[9px] bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded border border-amber-500/20 uppercase tracking-tighter">зимно</span>
+<span class="text-[9px] bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded border border-amber-500/20 uppercase tracking-tighter">ярко</span>
+<span class="text-[9px] bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded border border-amber-500/20 uppercase tracking-tighter">мъглявина</span>
+</div>
+</div>
+</div>
+<!-- Tabs -->
+<div class="flex border-b border-white/5 mb-6">
+<button class="px-4 py-2 text-xs font-bold text-amber-400 border-b-2 border-amber-500 font-['JetBrains_Mono'] uppercase tracking-widest">НАУКА</button>
+<button class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-300 font-['JetBrains_Mono'] uppercase tracking-widest">МИТОЛОГИЯ</button>
+<button class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-300 font-['JetBrains_Mono'] uppercase tracking-widest">КАРТА</button>
+</div>
+<!-- Scrollable Content -->
+<div class="flex-1 overflow-y-auto pr-2 custom-scrollbar space-y-8">
+<div class="text-sm leading-relaxed text-slate-300">
+                        Орион е едно от най-ярките и разпознаваеми съзвездия в нощното небе. Намира се на небесния екватор и е видимо от целия свят. Характеризира се със своя „пояс“ от три ярки звезди в една линия.
+                    </div>
+<section>
+<h4 class="font-headline text-[10px] text-amber-500/70 mb-4 tracking-[0.25em] uppercase border-b border-amber-500/10 pb-1 font-bold">ЯРКИ ЗВЕЗДИ</h4>
+<div class="space-y-3">
+<!-- Star Card: Betelgeuse -->
+<div class="bg-white/5 p-3 rounded border border-white/5 hover:border-amber-500/30 transition-all cursor-pointer">
+<div class="flex justify-between items-start mb-1">
+<span class="text-sm font-bold text-white hover:text-amber-400 transition-colors">Бетелгейз</span>
+<span class="text-[10px] font-['JetBrains_Mono'] text-error px-1.5 py-0.5 bg-error/10 rounded">Red Supergiant</span>
+</div>
+<div class="grid grid-cols-2 gap-y-1 text-[10px] font-['JetBrains_Mono'] text-slate-400">
+<span>Тип: M1-2 Ia</span>
+<span>Вел.: 0.42</span>
+<span>Растояние: 700 св.г.</span>
+</div>
+</div>
+<!-- Star Card: Rigel -->
+<div class="bg-white/5 p-3 rounded border border-white/5 hover:border-amber-500/30 transition-all cursor-pointer">
+<div class="flex justify-between items-start mb-1">
+<span class="text-sm font-bold text-white hover:text-amber-400 transition-colors">Ригел</span>
+<span class="text-[10px] font-['JetBrains_Mono'] text-primary px-1.5 py-0.5 bg-primary/10 rounded">Blue Supergiant</span>
+</div>
+<div class="grid grid-cols-2 gap-y-1 text-[10px] font-['JetBrains_Mono'] text-slate-400">
+<span>Тип: B8 Ia</span>
+<span>Вел.: 0.13</span>
+<span>Растояние: 860 св.г.</span>
+</div>
+</div>
+</div>
+</section>
+<section>
+<h4 class="font-headline text-[10px] text-amber-500/70 mb-4 tracking-[0.25em] uppercase border-b border-amber-500/10 pb-1 font-bold">ВИДИМОСТ</h4>
+<div class="bg-amber-500/5 p-4 rounded border border-amber-500/10 text-xs text-slate-300 font-['JetBrains_Mono'] leading-loose">
+                            Най-добре видимо: <span class="text-amber-400">декември-март</span><br/>
+                            Ширина: <span class="text-amber-400">от 85°N до 75°S</span>
+</div>
+</section>
+<section>
+<h4 class="font-headline text-[10px] text-slate-500 mb-2 tracking-[0.25em] uppercase font-bold">МИТОЛОГИЯ ПРЕВЮ</h4>
+<p class="text-xs italic text-slate-500 leading-relaxed">
+                            В древногръцката митология Орион е бил великан ловец, когото Зевс поставил сред звездите след смъртта му...
+                        </p>
+</section>
+</div>
+</div>
+</section>
+</main>
+<!-- Contextual FAB (Hidden as per rules for Details screen) -->
+<style>
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.02);
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(232, 168, 64, 0.2);
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: rgba(232, 168, 64, 0.4);
+        }
+    </style>
+</body></html>

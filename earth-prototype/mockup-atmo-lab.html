@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Атмосферна Лаборатория — Mockup</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #0a0c14; color: #d0d0d8; font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+.container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+
+h1 { font-size: 22px; font-weight: 700; color: #fff; margin-bottom: 4px; }
+h2 { font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 10px; letter-spacing: 0.02em; }
+h3 { font-size: 12px; font-weight: 700; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px; }
+
+.subtitle { font-size: 13px; color: rgba(255,255,255,0.4); margin-bottom: 20px; }
+
+/* Glass panels */
+.panel { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 18px; margin-bottom: 12px; }
+.panel-accent { border-color: rgba(100,200,255,0.15); background: rgba(100,200,255,0.03); }
+.panel-warm { border-color: rgba(255,150,50,0.15); background: rgba(255,150,50,0.03); }
+.panel-green { border-color: rgba(80,200,120,0.15); background: rgba(80,200,120,0.03); }
+
+/* Tabs */
+.tabs { display: flex; gap: 2px; margin-bottom: 16px; background: rgba(255,255,255,0.03); border-radius: 8px; padding: 3px; }
+.tab { flex: 1; padding: 8px 12px; font-size: 12px; font-weight: 600; text-align: center; border-radius: 6px; cursor: pointer; color: rgba(255,255,255,0.4); transition: all 0.2s; border: none; background: none; }
+.tab:hover { color: rgba(255,255,255,0.7); }
+.tab.active { background: rgba(100,200,255,0.12); color: rgba(100,200,255,0.9); }
+
+/* Grid layouts */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+
+/* Data rows */
+.data-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 13px; }
+.data-row:last-child { border-bottom: none; }
+.data-label { color: rgba(255,255,255,0.4); }
+.data-value { color: #fff; font-weight: 600; }
+
+/* Weather card */
+.weather-card { text-align: center; padding: 16px 12px; border-radius: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); }
+.weather-icon { font-size: 36px; margin-bottom: 6px; }
+.weather-temp { font-size: 28px; font-weight: 700; color: #fff; }
+.weather-desc { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 2px; }
+.weather-place { font-size: 13px; font-weight: 600; color: rgba(100,200,255,0.8); margin-bottom: 4px; }
+
+/* Mini chart (CSS only) */
+.chart-bar-container { display: flex; align-items: flex-end; gap: 3px; height: 60px; padding-top: 4px; }
+.chart-bar { flex: 1; border-radius: 3px 3px 0 0; min-height: 4px; position: relative; }
+.chart-bar .label { position: absolute; bottom: -16px; left: 50%; transform: translateX(-50%); font-size: 8px; color: rgba(255,255,255,0.3); white-space: nowrap; }
+.chart-bar .value { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); font-size: 9px; color: rgba(255,255,255,0.5); white-space: nowrap; }
+
+/* Atmosphere layers */
+.atmo-layers { display: flex; flex-direction: column; gap: 0; border-radius: 10px; overflow: hidden; }
+.atmo-layer { padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; cursor: pointer; transition: all 0.15s; }
+.atmo-layer:hover { filter: brightness(1.3); }
+.atmo-layer .name { font-weight: 600; }
+.atmo-layer .info { font-size: 11px; opacity: 0.6; }
+
+/* Compare arrow */
+.compare-vs { display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700; color: rgba(255,255,255,0.15); }
+
+/* Trend line (CSS only mock) */
+.trend-line { height: 80px; background: linear-gradient(to right, rgba(80,150,255,0.1), rgba(255,100,50,0.2)); border-radius: 8px; position: relative; overflow: hidden; }
+.trend-line::after { content: ''; position: absolute; bottom: 20%; left: 5%; right: 5%; height: 2px; background: linear-gradient(to right, #4488ff 0%, #4488ff 60%, #ff6633 100%); border-radius: 1px; }
+.trend-line .label-start { position: absolute; left: 8px; bottom: 6px; font-size: 10px; color: rgba(255,255,255,0.3); }
+.trend-line .label-end { position: absolute; right: 8px; bottom: 6px; font-size: 10px; color: rgba(255,255,255,0.3); }
+.trend-line .label-value { position: absolute; right: 8px; top: 6px; font-size: 11px; color: #ff6633; font-weight: 600; }
+
+/* Forecast row */
+.forecast-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 6px; font-size: 12px; }
+.forecast-row:hover { background: rgba(255,255,255,0.03); }
+.forecast-day { width: 30px; color: rgba(255,255,255,0.4); font-weight: 600; }
+.forecast-icon { font-size: 18px; width: 28px; text-align: center; }
+.forecast-temps { flex: 1; display: flex; align-items: center; gap: 6px; }
+.forecast-bar { flex: 1; height: 4px; border-radius: 2px; background: linear-gradient(to right, #4488ff, #ff6633); position: relative; }
+.forecast-lo { font-size: 11px; color: #4488ff; width: 30px; text-align: right; }
+.forecast-hi { font-size: 11px; color: #ff6633; width: 30px; }
+.forecast-rain { font-size: 10px; color: rgba(100,200,255,0.5); width: 40px; text-align: right; }
+
+/* Why box */
+.why-box { background: rgba(255,190,60,0.06); border: 1px solid rgba(255,190,60,0.12); border-radius: 10px; padding: 14px; }
+.why-box h3 { color: rgba(255,190,60,0.7); }
+.why-box p { font-size: 13px; line-height: 1.7; color: rgba(255,255,255,0.55); }
+
+/* Quiz */
+.quiz-option { display: block; width: 100%; text-align: left; padding: 10px 14px; margin-bottom: 4px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.02); font-size: 13px; color: rgba(255,255,255,0.7); cursor: pointer; transition: all 0.15s; font-family: inherit; }
+.quiz-option:hover { background: rgba(100,200,255,0.08); border-color: rgba(100,200,255,0.2); }
+.quiz-option.correct { background: rgba(80,200,120,0.12); border-color: rgba(80,200,120,0.3); color: rgba(80,200,120,0.9); }
+
+/* Wind profile */
+.wind-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 12px; }
+.wind-height { width: 50px; text-align: right; color: rgba(255,255,255,0.3); font-size: 11px; }
+.wind-bar-bg { flex: 1; height: 6px; background: rgba(255,255,255,0.05); border-radius: 3px; overflow: hidden; }
+.wind-bar-fill { height: 100%; border-radius: 3px; }
+.wind-value { width: 60px; font-size: 11px; color: rgba(255,255,255,0.5); }
+.wind-dir { width: 24px; text-align: center; font-size: 14px; }
+
+/* Section divider */
+.divider { height: 1px; background: rgba(255,255,255,0.06); margin: 16px 0; }
+
+/* Tag */
+.tag { display: inline-block; padding: 3px 10px; font-size: 10px; font-weight: 700; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.08em; }
+.tag-blue { background: rgba(100,200,255,0.12); color: rgba(100,200,255,0.8); }
+.tag-orange { background: rgba(255,150,50,0.12); color: rgba(255,150,50,0.8); }
+.tag-green { background: rgba(80,200,120,0.12); color: rgba(80,200,120,0.8); }
+
+/* Scroll */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+
+/* Top nav */
+.topbar { display: flex; align-items: center; gap: 16px; padding: 12px 0; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+.topbar-title { font-size: 16px; font-weight: 700; color: #fff; }
+.topbar-sub { font-size: 12px; color: rgba(255,255,255,0.3); }
+
+.main-layout { display: grid; grid-template-columns: 320px 1fr 300px; gap: 12px; }
+
+@media (max-width: 1000px) { .main-layout { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Top bar -->
+  <div class="topbar">
+    <span style="font-size:24px">🌍</span>
+    <div>
+      <div class="topbar-title">Атмосферна Лаборатория</div>
+      <div class="topbar-sub">8 клас · География · Атмосфера</div>
+    </div>
+    <div style="margin-left:auto">
+      <span class="tag tag-blue">РЕАЛНИ ДАННИ</span>
+      <span class="tag tag-green">OPEN-METEO API</span>
+    </div>
+  </div>
+
+  <!-- Tabs for modes -->
+  <div class="tabs">
+    <button class="tab active" onclick="showMode('compare')">📍 Сравни места</button>
+    <button class="tab" onclick="showMode('layers')">🌡️ Слоеве на атмосферата</button>
+    <button class="tab" onclick="showMode('history')">📈 Климатични промени</button>
+    <button class="tab" onclick="showMode('quiz')">🧪 Лаборатория</button>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- MODE 1: Compare two places -->
+  <!-- ============================================================ -->
+  <div id="mode-compare" class="main-layout">
+
+    <!-- LEFT: Place A -->
+    <div>
+      <div class="weather-card" style="margin-bottom:12px">
+        <div class="weather-place">📍 А: София, България</div>
+        <div class="weather-icon">⛅</div>
+        <div class="weather-temp">12°C</div>
+        <div class="weather-desc">Частично облачно</div>
+      </div>
+      <div class="panel">
+        <div class="data-row"><span class="data-label">Усеща се</span><span class="data-value">9.3°C</span></div>
+        <div class="data-row"><span class="data-label">Влажност</span><span class="data-value">78%</span></div>
+        <div class="data-row"><span class="data-label">Налягане</span><span class="data-value">1015 hPa</span></div>
+        <div class="data-row"><span class="data-label">Вятър</span><span class="data-value">3.2 м/с ЮЗ</span></div>
+        <div class="data-row"><span class="data-label">Облачност</span><span class="data-value">67%</span></div>
+        <div class="data-row"><span class="data-label">UV индекс</span><span class="data-value">3</span></div>
+        <div class="data-row"><span class="data-label">Видимост</span><span class="data-value">18 км</span></div>
+        <div class="data-row"><span class="data-label">Надморска в.</span><span class="data-value">550 м</span></div>
+      </div>
+
+      <h3>7-дневна прогноза</h3>
+      <div class="panel" style="padding:10px">
+        <div class="forecast-row"><span class="forecast-day">Пон</span><span class="forecast-icon">⛅</span><div class="forecast-temps"><span class="forecast-lo">4°</span><div class="forecast-bar" style="width:60%"></div><span class="forecast-hi">14°</span></div><span class="forecast-rain">2мм</span></div>
+        <div class="forecast-row"><span class="forecast-day">Вто</span><span class="forecast-icon">🌧️</span><div class="forecast-temps"><span class="forecast-lo">6°</span><div class="forecast-bar" style="width:50%"></div><span class="forecast-hi">11°</span></div><span class="forecast-rain">8мм</span></div>
+        <div class="forecast-row"><span class="forecast-day">Сря</span><span class="forecast-icon">☀️</span><div class="forecast-temps"><span class="forecast-lo">2°</span><div class="forecast-bar" style="width:75%"></div><span class="forecast-hi">16°</span></div><span class="forecast-rain">—</span></div>
+        <div class="forecast-row"><span class="forecast-day">Чет</span><span class="forecast-icon">☀️</span><div class="forecast-temps"><span class="forecast-lo">3°</span><div class="forecast-bar" style="width:80%"></div><span class="forecast-hi">18°</span></div><span class="forecast-rain">—</span></div>
+        <div class="forecast-row"><span class="forecast-day">Пет</span><span class="forecast-icon">⛅</span><div class="forecast-temps"><span class="forecast-lo">5°</span><div class="forecast-bar" style="width:70%"></div><span class="forecast-hi">15°</span></div><span class="forecast-rain">1мм</span></div>
+      </div>
+    </div>
+
+    <!-- CENTER: Why + comparison -->
+    <div>
+      <div class="panel panel-warm" style="margin-bottom:12px">
+        <h3 style="color:rgba(255,190,60,0.7)">💡 Защо са различни?</h3>
+        <p style="font-size:13px; line-height:1.8; color:rgba(255,255,255,0.55)">
+          <strong style="color:#fff">София</strong> е в <strong style="color:rgba(100,200,255,0.8)">умерен континентален</strong> климат на 42.7°N, 550м надморска височина. Далече от океана → големи температурни амплитуди.
+        </p>
+        <div class="divider"></div>
+        <p style="font-size:13px; line-height:1.8; color:rgba(255,255,255,0.55)">
+          <strong style="color:#fff">Кайро</strong> е в <strong style="color:rgba(255,150,50,0.8)">субтропичен пустинен</strong> климат на 30.0°N, 75м. Субтропичен високо налягане → въздухът се спуска → без валежи. Същата ширина като Сахара, Аризона, Атакама.
+        </p>
+        <div class="divider"></div>
+        <p style="font-size:12px; color:rgba(255,255,255,0.35)">
+          Разлика: 12.7° ширина, 475м височина, 2500км от океан (София) vs. крайбрежен но пустинен (Кайро)
+        </p>
+      </div>
+
+      <!-- Comparison bars -->
+      <div class="panel">
+        <h3>Сравнение</h3>
+        <div style="font-size:12px">
+          <div style="margin-bottom:10px">
+            <div style="display:flex; justify-content:space-between; margin-bottom:3px"><span style="color:rgba(255,255,255,0.4)">Температура</span><span><span style="color:#4488ff">12°C</span> vs <span style="color:#ff6633">35°C</span></span></div>
+            <div style="display:flex; gap:4px; height:8px">
+              <div style="flex:12; background:linear-gradient(90deg,#2255aa,#4488ff); border-radius:4px"></div>
+              <div style="flex:35; background:linear-gradient(90deg,#ff6633,#ff4422); border-radius:4px"></div>
+            </div>
+          </div>
+          <div style="margin-bottom:10px">
+            <div style="display:flex; justify-content:space-between; margin-bottom:3px"><span style="color:rgba(255,255,255,0.4)">Влажност</span><span><span style="color:#4488ff">78%</span> vs <span style="color:#ff6633">15%</span></span></div>
+            <div style="display:flex; gap:4px; height:8px">
+              <div style="flex:78; background:linear-gradient(90deg,#2266cc,#44aaff); border-radius:4px"></div>
+              <div style="flex:15; background:linear-gradient(90deg,#cc8844,#ff9944); border-radius:4px"></div>
+            </div>
+          </div>
+          <div style="margin-bottom:10px">
+            <div style="display:flex; justify-content:space-between; margin-bottom:3px"><span style="color:rgba(255,255,255,0.4)">Налягане</span><span><span style="color:#4488ff">1015</span> vs <span style="color:#ff6633">1013</span> hPa</span></div>
+            <div style="display:flex; gap:4px; height:8px">
+              <div style="flex:50; background:#4488ff; border-radius:4px"></div>
+              <div style="flex:48; background:#ff6633; border-radius:4px"></div>
+            </div>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:3px"><span style="color:rgba(255,255,255,0.4)">Облачност</span><span><span style="color:#4488ff">67%</span> vs <span style="color:#ff6633">0%</span></span></div>
+            <div style="display:flex; gap:4px; height:8px">
+              <div style="flex:67; background:#6699cc; border-radius:4px"></div>
+              <div style="flex:1; background:#553311; border-radius:4px; min-width:4px"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Climate zone badges -->
+      <div class="panel panel-green">
+        <h3 style="color:rgba(80,200,120,0.7)">Климатични пояси</h3>
+        <div style="display:flex; gap:8px; margin-bottom:8px">
+          <span class="tag tag-blue">📍А: Умерен континентален</span>
+          <span class="tag tag-orange">📍Б: Субтропичен пустинен</span>
+        </div>
+        <p style="font-size:12px; color:rgba(255,255,255,0.4); line-height:1.6">
+          Двете точки са в различни климатични пояси. Кликни <strong style="color:rgba(100,200,255,0.7)">📖 Научи повече</strong> за да разбереш защо 7-те пояса определят климата на Земята.
+        </p>
+      </div>
+    </div>
+
+    <!-- RIGHT: Place B -->
+    <div>
+      <div class="weather-card" style="margin-bottom:12px">
+        <div class="weather-place">📍 Б: Кайро, Египет</div>
+        <div class="weather-icon">☀️</div>
+        <div class="weather-temp">35°C</div>
+        <div class="weather-desc">Ясно</div>
+      </div>
+      <div class="panel">
+        <div class="data-row"><span class="data-label">Усеща се</span><span class="data-value">33.1°C</span></div>
+        <div class="data-row"><span class="data-label">Влажност</span><span class="data-value">15%</span></div>
+        <div class="data-row"><span class="data-label">Налягане</span><span class="data-value">1013 hPa</span></div>
+        <div class="data-row"><span class="data-label">Вятър</span><span class="data-value">5.8 м/с С</span></div>
+        <div class="data-row"><span class="data-label">Облачност</span><span class="data-value">0%</span></div>
+        <div class="data-row"><span class="data-label">UV индекс</span><span class="data-value">9</span></div>
+        <div class="data-row"><span class="data-label">Видимост</span><span class="data-value">10 км</span></div>
+        <div class="data-row"><span class="data-label">Надморска в.</span><span class="data-value">75 м</span></div>
+      </div>
+
+      <h3>7-дневна прогноза</h3>
+      <div class="panel" style="padding:10px">
+        <div class="forecast-row"><span class="forecast-day">Пон</span><span class="forecast-icon">☀️</span><div class="forecast-temps"><span class="forecast-lo">22°</span><div class="forecast-bar" style="width:90%"></div><span class="forecast-hi">36°</span></div><span class="forecast-rain">—</span></div>
+        <div class="forecast-row"><span class="forecast-day">Вто</span><span class="forecast-icon">☀️</span><div class="forecast-temps"><span class="forecast-lo">23°</span><div class="forecast-bar" style="width:95%"></div><span class="forecast-hi">38°</span></div><span class="forecast-rain">—</span></div>
+        <div class="forecast-row"><span class="forecast-day">Сря</span><span class="forecast-icon">☀️</span><div class="forecast-temps"><span class="forecast-lo">21°</span><div class="forecast-bar" style="width:85%"></div><span class="forecast-hi">35°</span></div><span class="forecast-rain">—</span></div>
+        <div class="forecast-row"><span class="forecast-day">Чет</span><span class="forecast-icon">🌤️</span><div class="forecast-temps"><span class="forecast-lo">20°</span><div class="forecast-bar" style="width:88%"></div><span class="forecast-hi">34°</span></div><span class="forecast-rain">—</span></div>
+        <div class="forecast-row"><span class="forecast-day">Пет</span><span class="forecast-icon">☀️</span><div class="forecast-temps"><span class="forecast-lo">22°</span><div class="forecast-bar" style="width:92%"></div><span class="forecast-hi">37°</span></div><span class="forecast-rain">—</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- MODE 2: Atmosphere layers -->
+  <!-- ============================================================ -->
+  <div id="mode-layers" style="display:none">
+    <div class="grid-2">
+      <div>
+        <h2>Строеж на атмосферата — реални данни за София</h2>
+        <p style="font-size:12px; color:rgba(255,255,255,0.35); margin-bottom:16px">Данните са от Open-Meteo Pressure Level API — 19 нива от земята до 30 км</p>
+
+        <div class="atmo-layers">
+          <div class="atmo-layer" style="background:rgba(20,0,60,0.5); min-height:30px">
+            <div><span class="name" style="color:#8855cc">Термосфера</span><span class="info"> · >80 км</span></div>
+            <div style="font-size:11px; color:rgba(255,255,255,0.3)">няма данни</div>
+          </div>
+          <div class="atmo-layer" style="background:rgba(40,20,80,0.5); min-height:30px">
+            <div><span class="name" style="color:#9966dd">Мезосфера</span><span class="info"> · 50–80 км</span></div>
+            <div style="font-size:11px; color:rgba(255,255,255,0.3)">-90°C</div>
+          </div>
+          <div class="atmo-layer" style="background:rgba(30,50,120,0.5); min-height:50px">
+            <div><span class="name" style="color:#4488ff">Стратосфера</span><span class="info"> · 12–50 км</span></div>
+            <div style="font-size:11px; color:#4488ff">-56°C → 0°C (озонов слой загрява)</div>
+          </div>
+          <div class="atmo-layer" style="background:rgba(40,80,140,0.5); min-height:20px; border-top:2px dashed rgba(255,200,50,0.4)">
+            <div><span class="name" style="color:#ffcc33">━━ Тропопауза ━━</span><span class="info"> · ~12 км</span></div>
+            <div style="font-size:11px; color:#ffcc33">-56°C · 200 hPa</div>
+          </div>
+          <div class="atmo-layer" style="background:linear-gradient(to top, rgba(80,130,180,0.5), rgba(40,80,140,0.5)); min-height:120px; flex-direction:column; align-items:stretch">
+            <div style="display:flex; justify-content:space-between">
+              <div><span class="name" style="color:#66bbff">Тропосфера</span><span class="info"> · 0–12 км</span></div>
+              <div style="font-size:11px; color:#66bbff">⚡ Тук е ВРЕМЕТО</div>
+            </div>
+            <div style="margin-top:8px; font-size:11px; color:rgba(255,255,255,0.4); line-height:1.6">
+              ☁️ Облаци: 0–10 км<br>
+              ✈️ Самолети: 10–12 км<br>
+              🌧️ Валежи: 0–8 км<br>
+              💨 Jet stream: 9–12 км, <strong style="color:#fff">180 км/ч</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h2>Вертикален профил — температура и вятър</h2>
+        <p style="font-size:12px; color:rgba(255,255,255,0.35); margin-bottom:16px">Реални данни за София точно сега (Open-Meteo pressure levels)</p>
+
+        <div class="panel">
+          <h3>Температура по височина</h3>
+          <div class="chart-bar-container" style="height:180px; margin-bottom:24px">
+            <div class="chart-bar" style="height:90%; background:linear-gradient(to top, #ff6633, #4488ff)"><span class="label">0м</span><span class="value">12°</span></div>
+            <div class="chart-bar" style="height:78%; background:linear-gradient(to top, #cc5533, #3377dd)"><span class="label">1км</span><span class="value">6°</span></div>
+            <div class="chart-bar" style="height:60%; background:linear-gradient(to top, #9944aa, #2266cc)"><span class="label">3км</span><span class="value">-4°</span></div>
+            <div class="chart-bar" style="height:40%; background:#2255bb"><span class="label">5км</span><span class="value">-18°</span></div>
+            <div class="chart-bar" style="height:25%; background:#1144aa"><span class="label">8км</span><span class="value">-37°</span></div>
+            <div class="chart-bar" style="height:15%; background:#0033aa"><span class="label">10км</span><span class="value">-50°</span></div>
+            <div class="chart-bar" style="height:10%; background:#002288"><span class="label">12км</span><span class="value">-56°</span></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>Вятър по височина</h3>
+          <div class="wind-row">
+            <span class="wind-height">180м</span>
+            <div class="wind-bar-bg"><div class="wind-bar-fill" style="width:25%; background:#44aa88"></div></div>
+            <span class="wind-value">5.2 м/с</span>
+            <span class="wind-dir">↗</span>
+          </div>
+          <div class="wind-row">
+            <span class="wind-height">120м</span>
+            <div class="wind-bar-bg"><div class="wind-bar-fill" style="width:20%; background:#44aa88"></div></div>
+            <span class="wind-value">4.1 м/с</span>
+            <span class="wind-dir">↗</span>
+          </div>
+          <div class="wind-row">
+            <span class="wind-height">80м</span>
+            <div class="wind-bar-bg"><div class="wind-bar-fill" style="width:15%; background:#44aa88"></div></div>
+            <span class="wind-value">3.5 м/с</span>
+            <span class="wind-dir">→</span>
+          </div>
+          <div class="wind-row">
+            <span class="wind-height">10м</span>
+            <div class="wind-bar-bg"><div class="wind-bar-fill" style="width:12%; background:#44aa88"></div></div>
+            <span class="wind-value">3.2 м/с</span>
+            <span class="wind-dir">→</span>
+          </div>
+          <p style="font-size:11px; color:rgba(255,255,255,0.3); margin-top:8px">
+            💡 Вятърът е по-силен нагоре — триенето на повърхността го забавя долу
+          </p>
+        </div>
+
+        <div class="why-box">
+          <h3>💡 Защо температурата СПАДА с височината?</h3>
+          <p>Слънцето загрява <strong>земната повърхност</strong>, не въздуха директно. Въздухът се загрява отдолу нагоре чрез конвекция. На всеки 1000м — приблизително <strong style="color:#ff6633">-6.5°C</strong> (температурен градиент).</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- MODE 3: Climate change -->
+  <!-- ============================================================ -->
+  <div id="mode-history" style="display:none">
+    <div class="grid-2">
+      <div>
+        <h2>Как се е променила температурата в София?</h2>
+        <p style="font-size:12px; color:rgba(255,255,255,0.35); margin-bottom:16px">Исторически данни от Open-Meteo ERA5 (1940–2025)</p>
+
+        <div class="panel">
+          <h3>Средна годишна температура · София</h3>
+          <div class="trend-line" style="height:100px; margin-bottom:8px">
+            <span class="label-start">1940</span>
+            <span class="label-end">2025</span>
+            <span class="label-value">+1.8°C</span>
+          </div>
+          <p style="font-size:12px; color:rgba(255,255,255,0.4); line-height:1.6">
+            Средната температура в София се е повишила с <strong style="color:#ff6633">1.8°C</strong> от 1940 до днес.
+            Най-топлата година: <strong style="color:#fff">2023</strong> (14.2°C средно).
+          </p>
+        </div>
+
+        <div class="panel">
+          <h3>Промяна по десетилетия</h3>
+          <div class="chart-bar-container" style="height:100px; margin-bottom:24px">
+            <div class="chart-bar" style="height:30%; background:#4466aa"><span class="label">1950</span><span class="value">10.8°</span></div>
+            <div class="chart-bar" style="height:33%; background:#4477aa"><span class="label">1960</span><span class="value">11.0°</span></div>
+            <div class="chart-bar" style="height:35%; background:#4488aa"><span class="label">1970</span><span class="value">11.1°</span></div>
+            <div class="chart-bar" style="height:40%; background:#5588aa"><span class="label">1980</span><span class="value">11.4°</span></div>
+            <div class="chart-bar" style="height:50%; background:#6699aa"><span class="label">1990</span><span class="value">11.9°</span></div>
+            <div class="chart-bar" style="height:65%; background:#cc7733"><span class="label">2000</span><span class="value">12.5°</span></div>
+            <div class="chart-bar" style="height:80%; background:#dd6633"><span class="label">2010</span><span class="value">13.1°</span></div>
+            <div class="chart-bar" style="height:95%; background:#ff4422"><span class="label">2020</span><span class="value">13.8°</span></div>
+          </div>
+        </div>
+
+        <div class="why-box">
+          <h3>💡 Защо се повишава?</h3>
+          <p>Повишената концентрация на CO₂ в атмосферата задържа повече инфрачервено лъчение → <strong>парников ефект</strong>. От 1940 CO₂ е нараснал от 310 ppm до 425 ppm (+37%).</p>
+        </div>
+      </div>
+
+      <div>
+        <h2>Прогноза 2050 · Climate Change API</h2>
+        <p style="font-size:12px; color:rgba(255,255,255,0.35); margin-bottom:16px">7 климатични модела (HighResMIP), 20–30 км резолюция</p>
+
+        <div class="panel panel-warm">
+          <h3 style="color:rgba(255,150,50,0.7)">София · 2050</h3>
+          <div class="grid-2" style="margin-bottom:12px">
+            <div style="text-align:center; padding:12px">
+              <div style="font-size:11px; color:rgba(255,255,255,0.3); margin-bottom:4px">ДНЕС</div>
+              <div style="font-size:32px; font-weight:700; color:#4488ff">12.6°C</div>
+              <div style="font-size:11px; color:rgba(255,255,255,0.3)">средногодишна</div>
+            </div>
+            <div style="text-align:center; padding:12px">
+              <div style="font-size:11px; color:rgba(255,255,255,0.3); margin-bottom:4px">2050</div>
+              <div style="font-size:32px; font-weight:700; color:#ff6633">14.8°C</div>
+              <div style="font-size:11px; color:#ff6633">+2.2°C</div>
+            </div>
+          </div>
+          <p style="font-size:12px; color:rgba(255,255,255,0.4); line-height:1.6">
+            Летните температури ще достигат редовно <strong style="color:#ff4422">40°C+</strong>. Зимите ще бъдат по-меки но с повече екстремни валежи.
+          </p>
+        </div>
+
+        <div class="panel">
+          <h3>Какво означава за България?</h3>
+          <div style="font-size:13px; line-height:1.8; color:rgba(255,255,255,0.5)">
+            <div style="margin-bottom:8px">🌾 <strong style="color:#fff">Земеделие:</strong> Зоните за отглеждане на пшеница се изместват на север. Нови възможности за маслини и цитруси в Южна България.</div>
+            <div style="margin-bottom:8px">💧 <strong style="color:#fff">Води:</strong> По-чести и по-продължителни засушавания. Язовирите ще се пълнят по-бавно.</div>
+            <div style="margin-bottom:8px">🏔️ <strong style="color:#fff">Планини:</strong> Снежната покривка ще намалее с 30-50%. По-кратък ски сезон.</div>
+            <div>🌡️ <strong style="color:#fff">Градове:</strong> Повече горещи вълни. Нужда от повече зелени площи и климатизация.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- MODE 4: Lab / Quiz -->
+  <!-- ============================================================ -->
+  <div id="mode-quiz" style="display:none">
+    <div class="grid-2">
+      <div>
+        <h2>🧪 Лаборатория — тествай знанията си</h2>
+
+        <div class="panel" style="margin-bottom:12px">
+          <h3>Въпрос 1 · Атмосферно налягане</h3>
+          <p style="font-size:13px; color:rgba(255,255,255,0.6); margin-bottom:12px; line-height:1.6">
+            В София налягането е <strong>1015 hPa</strong>, а температурата е <strong>12°C</strong>.<br>
+            В Кайро налягането е <strong>1013 hPa</strong>, а температурата е <strong>35°C</strong>.<br><br>
+            Защо Кайро с по-висока температура има по-ниско налягане?
+          </p>
+          <button class="quiz-option" onclick="this.classList.add('correct')">А) Горещият въздух се разширява и става по-лек → налягането пада</button>
+          <button class="quiz-option">Б) Кайро е по-близо до екватора и гравитацията е по-слаба</button>
+          <button class="quiz-option">В) В Кайро няма облаци, затова налягането е по-ниско</button>
+          <button class="quiz-option">Г) Пустинният пясък абсорбира атмосферното налягане</button>
+        </div>
+
+        <div class="panel" style="margin-bottom:12px">
+          <h3>Въпрос 2 · Ветрове</h3>
+          <p style="font-size:13px; color:rgba(255,255,255,0.6); margin-bottom:12px; line-height:1.6">
+            Вятърът на 10м е 3.2 м/с, а на 180м е 5.2 м/с. Защо?
+          </p>
+          <button class="quiz-option" onclick="this.classList.add('correct')">А) Триенето на повърхността забавя въздуха долу</button>
+          <button class="quiz-option">Б) Горе въздухът е по-студен и по-бърз</button>
+          <button class="quiz-option">В) Земното притегляне е по-слабо нагоре</button>
+        </div>
+
+        <div class="panel">
+          <h3>Въпрос 3 · Климатични пояси</h3>
+          <p style="font-size:13px; color:rgba(255,255,255,0.6); margin-bottom:12px; line-height:1.6">
+            Сахара, Атакама и австралийската пустиня са на приблизително една и съща географска ширина (~23-30°N/S). Съвпадение ли е?
+          </p>
+          <button class="quiz-option">А) Да, просто случайност</button>
+          <button class="quiz-option" onclick="this.classList.add('correct')">Б) Не — субтропичният високо налягане кара въздуха да се спуска → без валежи</button>
+          <button class="quiz-option">В) Тези райони са далече от океана</button>
+        </div>
+      </div>
+
+      <div>
+        <h2>🔬 Мисловен експеримент</h2>
+
+        <div class="panel panel-accent" style="margin-bottom:12px">
+          <h3 style="color:rgba(100,200,255,0.7)">Какво ако... Земята нямаше наклон?</h3>
+          <div style="font-size:13px; line-height:1.8; color:rgba(255,255,255,0.5)">
+            <p>Сега наклонът е <strong style="color:#fff">23.44°</strong>. Това причинява сезоните.</p>
+            <div class="divider"></div>
+            <p><strong style="color:#fff">Без наклон (0°):</strong></p>
+            <ul style="margin-left:16px; margin-top:4px">
+              <li>Няма сезони — всеки ден е като есенно равноденствие</li>
+              <li>Екваторът е винаги горещ (без промяна)</li>
+              <li>Полюсите — вечен студ, но без полярна нощ</li>
+              <li>Умереният пояс — постоянна пролет/есен</li>
+              <li>Муссоните изчезват → Индия губи 80% от валежите</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="panel panel-accent" style="margin-bottom:12px">
+          <h3 style="color:rgba(100,200,255,0.7)">Какво ако... наклонът беше 45°?</h3>
+          <div style="font-size:13px; line-height:1.8; color:rgba(255,255,255,0.5)">
+            <p>Екстремни сезони:</p>
+            <ul style="margin-left:16px; margin-top:4px">
+              <li>Лятото в София → Слънцето почти в зенита, <strong style="color:#ff4422">50°C+</strong></li>
+              <li>Зимата → Слънцето едва изгрява, <strong style="color:#4488ff">-40°C</strong></li>
+              <li>Полярен ден/нощ до 45°N (като Милано, Торонто)</li>
+              <li>Много по-широки ледникови зони</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="panel panel-accent">
+          <h3 style="color:rgba(100,200,255,0.7)">Какво ако... Земята нямаше атмосфера?</h3>
+          <div style="font-size:13px; line-height:1.8; color:rgba(255,255,255,0.5)">
+            <p>Като Луната:</p>
+            <ul style="margin-left:16px; margin-top:4px">
+              <li>Ден: <strong style="color:#ff4422">+127°C</strong></li>
+              <li>Нощ: <strong style="color:#4488ff">-173°C</strong></li>
+              <li>Нула звук, нула вятър, нула дъжд</li>
+              <li>Небето е черно дори на обяд</li>
+              <li>UV лъчение убива всичко на повърхността</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function showMode(mode) {
+  document.querySelectorAll('[id^="mode-"]').forEach(el => el.style.display = 'none');
+  document.getElementById('mode-' + mode).style.display = '';
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+}
+</script>
+</body>
+</html>

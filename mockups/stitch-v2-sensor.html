@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="bg"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Галактически Навигатор - FLIGHT MODE</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800;900&amp;family=JetBrains+Mono:wght@400;700&amp;family=Manrope:wght@400;600&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "on-secondary-fixed-variant": "#624000",
+              "secondary-container": "#c0851e",
+              "primary": "#64f7fd",
+              "on-tertiary-fixed-variant": "#005227",
+              "tertiary-fixed-dim": "#4de082",
+              "background": "#0e141c",
+              "on-tertiary-container": "#005f2e",
+              "surface-container-low": "#171c25",
+              "primary-fixed": "#64f7fd",
+              "outline-variant": "#3c494a",
+              "on-secondary-fixed": "#291800",
+              "secondary-fixed-dim": "#fdba51",
+              "on-error": "#690005",
+              "secondary-fixed": "#ffddb1",
+              "inverse-primary": "#00696d",
+              "surface-tint": "#3edae0",
+              "surface-variant": "#30353e",
+              "surface-bright": "#343943",
+              "surface-container": "#1b2029",
+              "primary-container": "#3edae0",
+              "tertiary-fixed": "#6dfe9c",
+              "tertiary-container": "#4ce082",
+              "primary-fixed-dim": "#3edae0",
+              "on-primary": "#003739",
+              "on-error-container": "#ffdad6",
+              "on-tertiary": "#003919",
+              "on-surface-variant": "#bbc9ca",
+              "error-container": "#93000a",
+              "error": "#ffb4ab",
+              "on-tertiary-fixed": "#00210c",
+              "tertiary": "#6dfd9b",
+              "surface-container-lowest": "#090e17",
+              "on-secondary": "#442b00",
+              "on-background": "#dee2ef",
+              "surface": "#0e141c",
+              "on-surface": "#dee2ef",
+              "on-primary-container": "#005c5f",
+              "on-primary-fixed": "#002021",
+              "on-primary-fixed-variant": "#004f52",
+              "inverse-surface": "#dee2ef",
+              "outline": "#859394",
+              "secondary": "#fdba51",
+              "on-secondary-container": "#3b2500",
+              "surface-dim": "#0e141c",
+              "surface-container-highest": "#30353e",
+              "surface-container-high": "#252a33",
+              "inverse-on-surface": "#2b313a"
+            },
+            fontFamily: {
+              "headline": ["Space Grotesk"],
+              "body": ["Manrope"],
+              "label": ["Plus Jakarta Sans"],
+              "mono": ["JetBrains Mono"]
+            },
+            borderRadius: {"DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem"},
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+        }
+        .star-streak {
+            background: linear-gradient(90deg, transparent, rgba(100, 247, 253, 0.2), transparent);
+            height: 1px;
+            position: absolute;
+            width: 300px;
+        }
+        .warp-blur {
+            backdrop-filter: blur(8px) brightness(1.2);
+            mask-image: radial-gradient(circle, transparent 20%, black 80%);
+        }
+    </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface overflow-hidden h-screen w-screen font-body selection:bg-primary/30">
+<!-- DEEP SPACE BACKGROUND WITH MOTION STREAKS -->
+<div class="absolute inset-0 z-0 overflow-hidden bg-gradient-to-b from-[#090e17] via-[#0e141c] to-[#090e17]">
+<!-- Abstract Star Streaks -->
+<div class="star-streak top-[20%] left-[-10%] opacity-40"></div>
+<div class="star-streak top-[45%] left-[60%] opacity-20 w-[500px]"></div>
+<div class="star-streak top-[70%] left-[15%] opacity-30 w-[400px]"></div>
+<div class="star-streak top-[85%] left-[80%] opacity-25"></div>
+<!-- Warp Radial Blur Overlay -->
+<div class="absolute inset-0 warp-blur opacity-50"></div>
+<!-- CENTRAL MARS ORB -->
+<div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] flex items-center justify-center">
+<div class="relative w-96 h-96 rounded-full shadow-[0_0_150px_rgba(224,96,85,0.4)] overflow-hidden">
+<img alt="Close up of Mars surface" class="w-full h-full object-cover scale-110 brightness-75" data-alt="Mars as a growing orange-red orb in deep space" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAnDNyTTveNr-J9rz167SLTP67akzPaWgU4vahPPOGcRdmtdZN7fYiFClkwp6rJdRFId3NwV7L-JWy-TTowrasTxdBYfbkrq_zGCdEbGV2HQKE1QiYZtYtzUZPPjvEE9k1bA0KHe3jcWrPNAF2kncIauXsga4vYxx9bYb1WcnZZk8buSo2d65V6xk1rkx4vs6HR59PsGxhYgsdo5LMaauFIszMqvqG3r2vfEexn5xAAvs4fGbOUkOEGVhyHAswFT4rRS-d8ZBV33SQ"/>
+<!-- Atmospheric Glow -->
+<div class="absolute inset-0 rounded-full border-[12px] border-error/10 mix-blend-screen blur-md"></div>
+</div>
+</div>
+</div>
+<!-- SIDE NAV (MINIMIZED AS PER SPEC) -->
+<!-- style_shell_layout: fixed left-0 top-0 h-full z-40 flex flex-col -->
+<!-- style_component_shape: docked left-0 h-full w-80 (Override: 46px strip) -->
+<nav class="fixed left-0 top-0 h-full z-40 flex flex-col items-center justify-center py-8 gap-10 bg-slate-900/40 backdrop-blur-3xl border-r border-white/5 -translate-x-2.5 opacity-50 w-[46px]">
+<div class="flex flex-col gap-12 items-center">
+<span class="material-symbols-outlined text-slate-400 text-xl hover:text-primary transition-colors cursor-pointer" title="СИСТЕМА">rocket_launch</span>
+<span class="material-symbols-outlined text-slate-400 text-xl hover:text-primary transition-colors cursor-pointer" title="СЪЗВЕЗДИЯ">wb_sunny</span>
+<span class="material-symbols-outlined text-slate-400 text-xl hover:text-primary transition-colors cursor-pointer" title="ДЪЛБОК КОСМОС">auto_awesome</span>
+<span class="material-symbols-outlined text-slate-400 text-xl hover:text-primary transition-colors cursor-pointer" title="МИСИИ">explore</span>
+</div>
+</nav>
+<!-- TOP COMPASS (TOP CENTER) -->
+<div class="fixed top-8 left-1/2 -translate-x-1/2 z-50 flex items-center gap-6 px-6 py-2 bg-surface-container/30 backdrop-blur-xl border border-white/5 rounded-full shadow-2xl">
+<div class="flex items-center gap-2 font-mono text-xs tracking-widest text-primary/80">
+<span class="material-symbols-outlined text-sm">sunny</span>
+<span>СЛЪНЦЕ</span>
+</div>
+<div class="w-12 h-[1px] bg-gradient-to-r from-primary/0 via-primary/50 to-primary/0"></div>
+<div class="flex items-center gap-2 font-headline font-bold text-sm tracking-widest text-white">
+<span>МАРС</span>
+<span class="material-symbols-outlined text-error text-sm" style="font-variation-settings: 'FILL' 1;">circle</span>
+</div>
+</div>
+<!-- TOP RIGHT ACTION -->
+<div class="fixed top-8 right-12 z-50">
+<button class="flex items-center gap-3 px-4 py-2 bg-error/5 hover:bg-error/10 border border-error/20 rounded-lg group transition-all">
+<span class="font-mono text-[10px] tracking-tighter text-error group-hover:text-white transition-colors">ESC Спри полета</span>
+<div class="w-2 h-2 rounded-full bg-error animate-pulse"></div>
+</button>
+</div>
+<!-- CENTER-BOTTOM HUD (FLIGHT TELEMETRY) -->
+<div class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 w-[300px]">
+<!-- Glass Panel -->
+<div class="relative bg-slate-900/60 backdrop-blur-2xl border border-white/10 rounded-xl p-5 flex flex-col items-center gap-4 shadow-[0_20px_50px_rgba(0,0,0,0.5)] overflow-hidden">
+<!-- Refractive Edge Highlight -->
+<div class="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent"></div>
+<!-- Label -->
+<div class="w-full flex justify-between items-center px-1">
+<span class="font-mono text-[10px] uppercase text-primary tracking-widest">КУРС КЪМ МАРС</span>
+<span class="font-mono text-[10px] text-white/40">WARP-04</span>
+</div>
+<!-- Speed Display -->
+<div class="flex flex-col items-center">
+<div class="font-mono text-4xl font-bold text-white tracking-tighter leading-none">0.34c</div>
+<div class="font-mono text-[8px] text-primary mt-1 opacity-70">ТЕКУЩА СКОРОСТ</div>
+</div>
+<!-- Progress Bar Section -->
+<div class="w-full space-y-2">
+<div class="w-full bg-white/5 h-[3px] rounded-full overflow-hidden">
+<div class="h-full bg-gradient-to-r from-primary/40 to-primary w-[45%] shadow-[0_0_8px_rgba(100,247,253,0.5)]"></div>
+</div>
+<!-- ETA Data -->
+<div class="text-center">
+<span class="font-mono text-[10px] text-on-surface-variant">ETA 2.4 секунди · 0.7 AU оставащи</span>
+</div>
+</div>
+<!-- Button Action -->
+<button class="w-full py-2 border border-error/40 bg-error/5 hover:bg-error/20 transition-all rounded text-error font-mono text-[10px] uppercase tracking-widest">
+                ESC ОТКАЗ
+            </button>
+</div>
+<!-- Ambient Glow below HUD -->
+<div class="absolute -bottom-4 left-1/2 -translate-x-1/2 w-32 h-8 bg-primary/10 blur-2xl rounded-full"></div>
+</div>
+<!-- CORNER DATA READOUTS (Asymmetric Layout) -->
+<div class="fixed bottom-12 left-20 z-40 opacity-40">
+<div class="flex flex-col gap-1 border-l border-primary/20 pl-4">
+<span class="font-mono text-[9px] text-primary">КООРДИНАТИ</span>
+<span class="font-mono text-xs text-white">45.022.11.X</span>
+<span class="font-mono text-xs text-white">0.0019.22.Y</span>
+</div>
+</div>
+<div class="fixed bottom-12 right-20 z-40 opacity-40 text-right">
+<div class="flex flex-col gap-1 border-r border-tertiary/20 pr-4">
+<span class="font-mono text-[9px] text-tertiary">ЖИЗНЕНИ СИСТЕМИ</span>
+<span class="font-mono text-xs text-white uppercase">СТАБИЛНИ [OK]</span>
+<span class="font-mono text-xs text-white">O2: 98%</span>
+</div>
+</div>
+<!-- BOTTOM NAV BAR (HIDDEN/SUPPRESSED IN FLIGHT MODE TO PRIORITIZE CANVAS) -->
+<!-- As per Shell Visibility & Relevance: Suppression for Focused Task -->
+</body></html>

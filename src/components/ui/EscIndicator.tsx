@@ -20,12 +20,15 @@ function useEscState(): EscState | null {
   const flyTarget = useAppStore((s) => s.flyTarget);
   const previewTarget = useAppStore((s) => s.previewTarget);
   const selectedPlanet = useAppStore((s) => s.selectedPlanet);
+  const selectedExoplanet = useAppStore((s) => s.selectedExoplanet);
   const activeScene = useAppStore((s) => s.activeScene);
   const cameraTarget = useAppStore((s) => s.cameraTarget);
+  const focusedConstellation = useAppStore((s) => s.focusedConstellation);
   // Priority order (matches CameraController ESC handler)
   if (previewTarget) return { text: 'Затвори preview', urgent: false };
   if (flyTarget) return { text: 'Спри полета', urgent: true };
-  if (selectedPlanet || cameraTarget) return { text: 'Деселектирай', urgent: false };
+  if (selectedPlanet || selectedExoplanet || cameraTarget) return { text: 'Деселектирай', urgent: false };
+  if (focusedConstellation) return { text: 'Деселектирай съзвездие', urgent: false };
   if (activeScene.type === 'star-detail') return { text: 'Назад към Млечен път', urgent: false };
   if (activeScene.type === 'constellation-detail') return { text: 'Назад към Млечен път', urgent: false };
   if (activeScene.type === 'spacecraft-detail') return { text: 'Назад към система', urgent: false };

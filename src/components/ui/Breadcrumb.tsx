@@ -14,6 +14,7 @@ export function Breadcrumb() {
   const viewingStar = useAppStore((s) => s.viewingStar);
   const viewingSpacecraft = useAppStore((s) => s.viewingSpacecraft);
   const selectedPlanet = useAppStore((s) => s.selectedPlanet);
+  const returnToConstellation = useAppStore((s) => s.returnToConstellation);
 
   // Build segments
   const segments: { label: string; action?: () => void }[] = [
@@ -28,6 +29,13 @@ export function Breadcrumb() {
   } else if (activeScene.type === 'constellation-detail' && viewingConstellation) {
     segments.push({ label: CONSTELLATION_NAMES_BG[viewingConstellation] ?? viewingConstellation });
   } else if (activeScene.type === 'star-detail' && viewingStar) {
+    if (returnToConstellation) {
+      const conName = CONSTELLATION_NAMES_BG[returnToConstellation] ?? returnToConstellation;
+      segments.push({
+        label: conName,
+        action: () => useAppStore.getState().swapToConstellation(returnToConstellation),
+      });
+    }
     segments.push({ label: resolveStarName(viewingStar) });
   } else if (viewingSpacecraft) {
     segments.push({ label: 'Слънчева система' });
@@ -64,7 +72,7 @@ export function Breadcrumb() {
                   transition: 'color 0.15s',
                 }}
                 onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.7)'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.30)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.40)'; }}
               >
                 {seg.label}
               </span>

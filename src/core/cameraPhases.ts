@@ -308,10 +308,11 @@ export function handleFlying(refs: CameraRefs, dt: number, camera: THREE.Camera)
 
     if (!alreadyActive) {
       debugLog(`swap → constellation-detail ${flyTarget.constellationAbbr}`);
+      // Reset flightState BEFORE swap — swapToConstellation guards against active flight
+      flightState.active = false;
+      flightState.intensity = 0;
       store.swapToConstellation(flyTarget.constellationAbbr);
       setFlyTarget(null);
-      flightState.intensity = 0;
-      flightState.active = false;
       flightState.progressOffset = 0;
       flightState.peakSpeed = 0;
       refs.cameraState.current = 'idle';
@@ -330,13 +331,14 @@ export function handleFlying(refs: CameraRefs, dt: number, camera: THREE.Camera)
       store.activeScene.type === 'spacecraft-detail' &&
       store.activeScene.spacecraftId === flyTarget.spacecraftId;
 
+    // Reset flightState BEFORE swap — swapToSpacecraft guards against active flight
+    flightState.active = false;
+    flightState.intensity = 0;
     if (!alreadyActive) {
       store.swapToSpacecraft(flyTarget.spacecraftId);
     }
     setFlyTarget(null);
     refs.cameraState.current = 'idle';
-    flightState.intensity = 0;
-    flightState.active = false;
     flightState.progressOffset = 0;
     flightState.peakSpeed = 0;
     refs.swapDone.current = true;

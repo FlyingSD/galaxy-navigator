@@ -1,0 +1,741 @@
+{
+  "_meta": {
+    "source": "Stellarium discovery.dat (SEDS)",
+    "license": "GPL-2.0+",
+    "count": 183
+  },
+  "discoveries": {
+    "M 1": {
+      "year": 1731,
+      "discoverer": "John Bevis"
+    },
+    "M 2": {
+      "year": 1746,
+      "discoverer": "Jean-Dominique Maraldi"
+    },
+    "M 3": {
+      "year": 1764,
+      "discoverer": "Charles Messier"
+    },
+    "M 4": {
+      "year": 1746,
+      "discoverer": "Philippe Loys de Chéseaux"
+    },
+    "M 5": {
+      "year": 1702,
+      "discoverer": "Gottfried Kirch"
+    },
+    "M 6": {
+      "year": 1654,
+      "discoverer": "Giovanni Batista Hodierna"
+    },
+    "M 7": {
+      "year": 130,
+      "discoverer": "Ptolemy"
+    },
+    "M 8": {
+      "year": 1654,
+      "discoverer": "Giovanni Batista Hodierna"
+    },
+    "M 9": {
+      "year": 1764,
+      "discoverer": "Charles Messier"
+    },
+    "M 10": {
+      "year": 1764,
+      "discoverer": "Charles Messier"
+    },
+    "M 11": {
+      "year": 1681,
+      "discoverer": "Gottfried Kirch"
+    },
+    "M 12": {
+      "year": 1764,
+      "discoverer": "Charles Messier"
+    },
+    "M 13": {
+      "year": 1714,
+      "discoverer": "Edmond Halley"
+    },
+    "M 14": {
+      "year": 1764,
+      "discoverer": "Charles Messier"
+    },
+    "M 15": {
+      "year": 1746,
+      "discoverer": "Jean-Dominique Maraldi"
+    },
+    "M 16": {
+      "year": 1745,
+      "discoverer": "Philippe Loys de Chéseaux"
+    },
+    "M 17": {
+      "year": 1745,
+      "discoverer": "Philippe Loys de Chéseaux"
+    },
+    "M 18": {
+      "year": 1764,
+      "discoverer": "Charles Messier"
+    },
+    "M 19": {
+      "year": 1764,
+      "discoverer": "Charles Messier"
+    },
+    "M 20": {
+      "year": 1764,
+      "discoverer": "Charles Messier"
+    },
+    "M 21": {
+      "year": 1764,
+      "discoverer": "Charles Messier"
+    },
+    "M 22": {
+      "year": 1665,
+      "discoverer": "Abraham Ihle"
+    },
+    "M 23": {
+      "year": 1764,
+      "discoverer": "Charles Messier"
+    },
+    "M 24": {
+      "year": 1764,
+      "discoverer": "Charles Messier"
+    },
+    "M 25": {
+      "year": 1745,
+      "discoverer": "Philippe Loys de Chéseaux"
+    },
+    "M 26": {
+      "year": 1764,
+      "discoverer": "Charles Messier"
+    },
+    "M 27": {
+      "year": 1764,
+      "discoverer": "Charles Messier"
+    },
+    "M 28": {
+      "year": 1764,
+      "discoverer": "Charles Messier"
+    },
+    "M 29": {
+      "year": 1764,
+      "discoverer": "Charles Messier"
+    },
+    "M 30": {
+      "year": 1764,
+      "discoverer": "Charles Messier"
+    },
+    "M 31": {
+      "year": 905,
+      "discoverer": "Abd-al-Rahman Al Sufi"
+    },
+    "M 32": {
+      "year": 1749,
+      "discoverer": "Guillaume Legentil"
+    },
+    "M 33": {
+      "year": 1654,
+      "discoverer": "Giovanni Batista Hodierna"
+    },
+    "M 34": {
+      "year": 1654,
+      "discoverer": "Giovanni Batista Hodierna"
+    },
+    "M 35": {
+      "year": 1745,
+      "discoverer": "Philippe Loys de Chéseaux"
+    },
+    "M 36": {
+      "year": 1654,
+      "discoverer": "Giovanni Batista Hodierna"
+    },
+    "M 37": {
+      "year": 1654,
+      "discoverer": "Giovanni Batista Hodierna"
+    },
+    "M 38": {
+      "year": 1654,
+      "discoverer": "Giovanni Batista Hodierna"
+    },
+    "M 39": {
+      "year": 1764,
+      "discoverer": "Charles Messier"
+    },
+    "M 40": {
+      "year": 1764,
+      "discoverer": "Charles Messier"
+    },
+    "M 41": {
+      "year": -325,
+      "discoverer": "Aristoteles"
+    },
+    "M 42": {
+      "year": 1611,
+      "discoverer": "Johann Baptist Cysatus"
+    },
+    "M 43": {
+      "year": 1731,
+      "discoverer": "Jean-Jacques Dortous de Mairan"
+    },
+    "M 44": {
+      "year": -260,
+      "discoverer": "Aratos of Soli"
+    },
+    "M 45": {
+      "year": -750,
+      "discoverer": "Homer"
+    },
+    "M 46": {
+      "year": 1771,
+      "discoverer": "Charles Messier"
+    },
+    "M 47": {
+      "year": 1654,
+      "discoverer": "Giovanni Batista Hodierna"
+    },
+    "M 48": {
+      "year": 1771,
+      "discoverer": "Charles Messier"
+    },
+    "M 49": {
+      "year": 1771,
+      "discoverer": "Charles Messier"
+    },
+    "M 50": {
+      "year": 1711,
+      "discoverer": "Giovanni Cassini"
+    },
+    "M 51": {
+      "year": 1773,
+      "discoverer": "Charles Messier"
+    },
+    "M 52": {
+      "year": 1774,
+      "discoverer": "Charles Messier"
+    },
+    "M 53": {
+      "year": 1775,
+      "discoverer": "Johann Elert Bode"
+    },
+    "M 54": {
+      "year": 1778,
+      "discoverer": "Charles Messier"
+    },
+    "M 55": {
+      "year": 1752,
+      "discoverer": "Nicholas Louis de Lacaille"
+    },
+    "M 56": {
+      "year": 1779,
+      "discoverer": "Charles Messier"
+    },
+    "M 57": {
+      "year": 1779,
+      "discoverer": "Charles Messier"
+    },
+    "M 58": {
+      "year": 1779,
+      "discoverer": "Charles Messier"
+    },
+    "M 59": {
+      "year": 1779,
+      "discoverer": "Johann Gottfried Koehler"
+    },
+    "M 60": {
+      "year": 1779,
+      "discoverer": "Johann Gottfried Koehler"
+    },
+    "M 61": {
+      "year": 1779,
+      "discoverer": "Barnabus Oriani"
+    },
+    "M 62": {
+      "year": 1771,
+      "discoverer": "Charles Messier"
+    },
+    "M 63": {
+      "year": 1779,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 64": {
+      "year": 1779,
+      "discoverer": "Edward Pigott"
+    },
+    "M 65": {
+      "year": 1780,
+      "discoverer": "Charles Messier"
+    },
+    "M 66": {
+      "year": 1780,
+      "discoverer": "Charles Messier"
+    },
+    "M 67": {
+      "year": 1779,
+      "discoverer": "Johann Gottfried Koehler"
+    },
+    "M 68": {
+      "year": 1780,
+      "discoverer": "Charles Messier"
+    },
+    "M 69": {
+      "year": 1780,
+      "discoverer": "Charles Messier"
+    },
+    "M 70": {
+      "year": 1780,
+      "discoverer": "Charles Messier"
+    },
+    "M 71": {
+      "year": 1745,
+      "discoverer": "Philippe Loys de Chéseaux"
+    },
+    "M 72": {
+      "year": 1780,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 73": {
+      "year": 1780,
+      "discoverer": "Charles Messier"
+    },
+    "M 74": {
+      "year": 1780,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 75": {
+      "year": 1780,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 76": {
+      "year": 1780,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 77": {
+      "year": 1780,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 78": {
+      "year": 1780,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 79": {
+      "year": 1780,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 80": {
+      "year": 1781,
+      "discoverer": "Charles Messier"
+    },
+    "M 81": {
+      "year": 1774,
+      "discoverer": "Johann Elert Bode"
+    },
+    "M 82": {
+      "year": 1774,
+      "discoverer": "Johann Elert Bode"
+    },
+    "M 83": {
+      "year": 1752,
+      "discoverer": "Nicholas Louis de Lacaille"
+    },
+    "M 84": {
+      "year": 1781,
+      "discoverer": "Charles Messier"
+    },
+    "M 85": {
+      "year": 1781,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 86": {
+      "year": 1781,
+      "discoverer": "Charles Messier"
+    },
+    "M 87": {
+      "year": 1781,
+      "discoverer": "Charles Messier"
+    },
+    "M 88": {
+      "year": 1781,
+      "discoverer": "Charles Messier"
+    },
+    "M 89": {
+      "year": 1781,
+      "discoverer": "Charles Messier"
+    },
+    "M 90": {
+      "year": 1781,
+      "discoverer": "Charles Messier"
+    },
+    "M 91": {
+      "year": 1781,
+      "discoverer": "Charles Messier"
+    },
+    "M 92": {
+      "year": 1777,
+      "discoverer": "Johann Elert Bode"
+    },
+    "M 93": {
+      "year": 1781,
+      "discoverer": "Charles Messier"
+    },
+    "M 94": {
+      "year": 1781,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 95": {
+      "year": 1781,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 96": {
+      "year": 1781,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 97": {
+      "year": 1781,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 98": {
+      "year": 1781,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 99": {
+      "year": 1781,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 100": {
+      "year": 1781,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 101": {
+      "year": 1781,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 102": {
+      "year": 1781,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 103": {
+      "year": 1781,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 104": {
+      "year": 1781,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 105": {
+      "year": 1781,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 106": {
+      "year": 1781,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 107": {
+      "year": 1782,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 108": {
+      "year": 1781,
+      "discoverer": "Pierre Méchain"
+    },
+    "M 109": {
+      "year": 1781,
+      "discoverer": "Charles Messier"
+    },
+    "M 110": {
+      "year": 1773,
+      "discoverer": "Charles Messier"
+    },
+    "C 1": {
+      "year": 1831,
+      "discoverer": "John Herschel"
+    },
+    "C 2": {
+      "year": 1788,
+      "discoverer": "William Herschel"
+    },
+    "C 3": {
+      "year": 1793,
+      "discoverer": "William Herschel"
+    },
+    "C 4": {
+      "year": 1794,
+      "discoverer": "William Herschel"
+    },
+    "C 5": {
+      "year": 1895,
+      "discoverer": "W.F. Denning"
+    },
+    "C 6": {
+      "year": 1786,
+      "discoverer": "William Herschel"
+    },
+    "C 7": {
+      "year": 1788,
+      "discoverer": "William Herschel"
+    },
+    "C 8": {
+      "year": 1787,
+      "discoverer": "William Herschel"
+    },
+    "C 10": {
+      "year": 1783,
+      "discoverer": "Carolina Herschel"
+    },
+    "C 11": {
+      "year": 1787,
+      "discoverer": "William Herschel"
+    },
+    "C 12": {
+      "year": 1798,
+      "discoverer": "William Herschel"
+    },
+    "C 13": {
+      "year": 1780,
+      "discoverer": "William Herschel"
+    },
+    "C 14": {
+      "year": -130,
+      "discoverer": "Hipparcos"
+    },
+    "C 15": {
+      "year": 1793,
+      "discoverer": "William Herschel"
+    },
+    "C 16": {
+      "year": 1788,
+      "discoverer": "William Herschel"
+    },
+    "C 17": {
+      "year": 1829,
+      "discoverer": "John Herschel"
+    },
+    "C 18": {
+      "year": 1787,
+      "discoverer": "William Herschel"
+    },
+    "C 19": {
+      "year": 1894,
+      "discoverer": "Maximilian Wolf"
+    },
+    "C 20": {
+      "year": 1786,
+      "discoverer": "William Herschel"
+    },
+    "C 21": {
+      "year": 1788,
+      "discoverer": "William Herschel"
+    },
+    "C 22": {
+      "year": 1784,
+      "discoverer": "William Herschel"
+    },
+    "C 23": {
+      "year": 1784,
+      "discoverer": "William Herschel"
+    },
+    "C 24": {
+      "year": 1786,
+      "discoverer": "William Herschel"
+    },
+    "C 25": {
+      "year": 1788,
+      "discoverer": "William Herschel"
+    },
+    "C 26": {
+      "year": 1787,
+      "discoverer": "William Herschel"
+    },
+    "C 27": {
+      "year": 1792,
+      "discoverer": "William Herschel"
+    },
+    "C 28": {
+      "year": 1654,
+      "discoverer": "Giovanni Batista Hodierna"
+    },
+    "C 29": {
+      "year": 1785,
+      "discoverer": "William Herschel"
+    },
+    "C 30": {
+      "year": 1784,
+      "discoverer": "William Herschel"
+    },
+    "C 31": {
+      "year": 1892,
+      "discoverer": "Johann Schaeberle"
+    },
+    "C 32": {
+      "year": 1787,
+      "discoverer": "William Herschel"
+    },
+    "C 38": {
+      "year": 1785,
+      "discoverer": "William Herschel"
+    },
+    "C 44": {
+      "year": 1784,
+      "discoverer": "William Herschel"
+    },
+    "C 49": {
+      "year": 1690,
+      "discoverer": "John Flamsteed"
+    },
+    "C 50": {
+      "year": 1690,
+      "discoverer": "John Flamsteed"
+    },
+    "C 51": {
+      "year": 1906,
+      "discoverer": "Max Wolf"
+    },
+    "C 53": {
+      "year": 1787,
+      "discoverer": "William Herschel"
+    },
+    "C 55": {
+      "year": 1782,
+      "discoverer": "William Herschel"
+    },
+    "C 57": {
+      "year": 1884,
+      "discoverer": "E.E. Barnard"
+    },
+    "C 58": {
+      "year": 1783,
+      "discoverer": "Caroline Herschel"
+    },
+    "C 63": {
+      "year": 1824,
+      "discoverer": "Karl Ludwig Harding"
+    },
+    "C 64": {
+      "year": 1654,
+      "discoverer": "Giovanni Batista Hodierna"
+    },
+    "C 65": {
+      "year": 1783,
+      "discoverer": "Caroline Herschel"
+    },
+    "C 71": {
+      "year": 1752,
+      "discoverer": "Nicholas Louis de Lacaille"
+    },
+    "C 72": {
+      "year": 1826,
+      "discoverer": "James Dunlop"
+    },
+    "C 73": {
+      "year": 1826,
+      "discoverer": "James Dunlop"
+    },
+    "C 75": {
+      "year": 1751,
+      "discoverer": "Nicholas Louis de Lacaille"
+    },
+    "C 76": {
+      "year": 1654,
+      "discoverer": "Giovanni Batista Hodierna"
+    },
+    "C 77": {
+      "year": 1826,
+      "discoverer": "James Dunlop"
+    },
+    "C 78": {
+      "year": 1826,
+      "discoverer": "N. Cacciatore"
+    },
+    "C 79": {
+      "year": 1826,
+      "discoverer": "James Dunlop"
+    },
+    "C 80": {
+      "year": 1677,
+      "discoverer": "Edmond Halley"
+    },
+    "C 81": {
+      "year": 1826,
+      "discoverer": "James Dunlop"
+    },
+    "C 84": {
+      "year": 1826,
+      "discoverer": "James Dunlop"
+    },
+    "C 85": {
+      "year": -964,
+      "discoverer": "Al Sufi"
+    },
+    "C 86": {
+      "year": 1751,
+      "discoverer": "Nicholas Louis de Lacaille"
+    },
+    "C 87": {
+      "year": 1826,
+      "discoverer": "James Dunlop"
+    },
+    "C 91": {
+      "year": 1752,
+      "discoverer": "Nicholas Louis de Lacaille"
+    },
+    "C 92": {
+      "year": 1752,
+      "discoverer": "Nicholas Louis de Lacaille"
+    },
+    "C 93": {
+      "year": 1826,
+      "discoverer": "James Dunlop"
+    },
+    "C 94": {
+      "year": 1752,
+      "discoverer": "Nicholas Louis de Lacaille"
+    },
+    "C 95": {
+      "year": 1752,
+      "discoverer": "Nicholas Louis de Lacaille"
+    },
+    "C 96": {
+      "year": 1752,
+      "discoverer": "Nicholas Louis de Lacaille"
+    },
+    "C 97": {
+      "year": 1752,
+      "discoverer": "Nicholas Louis de Lacaille"
+    },
+    "C 99": {
+      "year": 1499,
+      "discoverer": "Vincente Yanez Pinzon"
+    },
+    "C 102": {
+      "year": 1752,
+      "discoverer": "Nicholas Louis de Lacaille"
+    },
+    "C 103": {
+      "year": 1751,
+      "discoverer": "Nicholas Louis de Lacaille"
+    },
+    "C 104": {
+      "year": 1826,
+      "discoverer": "James Dunlop"
+    },
+    "C 105": {
+      "year": 1752,
+      "discoverer": "Nicholas Louis de Lacaille"
+    },
+    "C 106": {
+      "year": 1751,
+      "discoverer": "Nicholas Louis de Lacaille"
+    },
+    "C 107": {
+      "year": 1826,
+      "discoverer": "James Dunlop"
+    },
+    "C 108": {
+      "year": 1826,
+      "discoverer": "James Dunlop"
+    },
+    "C 109": {
+      "year": 1835,
+      "discoverer": "John Herschel"
+    }
+  }
+}

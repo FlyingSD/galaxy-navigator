@@ -1,1 +1,2 @@
-npx lint-staged
+# Prettier + ESLint run manually before commit.
+# lint-staged removed — caused git stash conflicts.

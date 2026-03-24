@@ -261,6 +261,11 @@ export const useAppStore = create<AppState>((set, get) => ({
       saveGalaxyCamera();
     }
 
+    // Remember which constellation we came from (for breadcrumb navigation)
+    if (state.activeScene.type === 'constellation-detail') {
+      set({ returnToConstellation: state.activeScene.abbr });
+    }
+
     const [gx, gy, gz] = galaxyPosition;
 
     // Place camera FAR from the star system along APPROACH direction.
@@ -351,10 +356,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   swapToSpacecraft: (spacecraftId) => {
     if (flightState.active) return;
 
-    if (!isGalaxyCameraSaved()) {
-      saveGalaxyCamera();
-    }
-    // Camera positioned by SpacecraftDetail on mount
+    // No saveGalaxyCamera — worldOffset is not modified during spacecraft-detail,
+    // so the camera returns to its exact position on exit (no restore needed).
     set({
       activeScene: { type: 'spacecraft-detail', spacecraftId },
       viewingSpacecraft: spacecraftId,
@@ -381,6 +384,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       viewingStarGalaxyPos: null,
       viewingConstellation: null,
       viewingSpacecraft: null,
+      returnToConstellation: null,
       pendingStarSystem: null,
       pendingStarGalaxyPos: null,
       sceneFading: false,

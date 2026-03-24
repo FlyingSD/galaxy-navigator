@@ -1,0 +1,1672 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Galaxy Navigator — UI Vision v2</title>
+<style>
+/* ═══════════════════════════════════════════════
+   FONTS
+   ═══════════════════════════════════════════════ */
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap');
+
+/* ═══════════════════════════════════════════════
+   RESET & BASE
+   ═══════════════════════════════════════════════ */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg-deep: #040810;
+  --panel-bg: rgba(8, 12, 20, 0.82);
+  --panel-border: rgba(255, 255, 255, 0.06);
+  --glass-blur: 32px;
+  --text-primary: #e8eaf0;
+  --text-secondary: rgba(255, 255, 255, 0.55);
+  --text-muted: rgba(255, 255, 255, 0.25);
+  --accent-cyan: #3edae0;
+  --accent-amber: #e8a840;
+  --accent-red: #e06055;
+  --accent-green: #4ade80;
+  --accent-purple: #b48cff;
+  --cat-color: var(--accent-cyan);
+  --radius: 6px;
+  --font-ui: 'Outfit', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  overflow: hidden;
+  user-select: none;
+}
+
+/* ═══════════════════════════════════════════════
+   STARFIELD BACKGROUND
+   ═══════════════════════════════════════════════ */
+.space-bg {
+  position: fixed; inset: 0; z-index: 0;
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(20, 40, 80, 0.15) 0%, transparent 50%),
+    radial-gradient(ellipse at 70% 70%, rgba(62, 218, 224, 0.04) 0%, transparent 40%),
+    radial-gradient(ellipse at 50% 50%, #080c18 0%, #040810 100%);
+}
+.stars-layer {
+  position: absolute; inset: 0;
+  background-image:
+    radial-gradient(1px 1px at 12% 28%, rgba(255,255,255,0.7) 0%, transparent 100%),
+    radial-gradient(1px 1px at 27% 56%, rgba(255,255,255,0.4) 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 42% 12%, rgba(200,220,255,0.8) 0%, transparent 100%),
+    radial-gradient(1px 1px at 58% 78%, rgba(255,255,255,0.35) 0%, transparent 100%),
+    radial-gradient(1px 1px at 73% 32%, rgba(255,255,255,0.5) 0%, transparent 100%),
+    radial-gradient(2px 2px at 88% 48%, rgba(200,230,255,0.6) 0%, transparent 100%),
+    radial-gradient(1px 1px at 18% 88%, rgba(255,255,255,0.3) 0%, transparent 100%),
+    radial-gradient(1px 1px at 93% 15%, rgba(255,255,255,0.5) 0%, transparent 100%),
+    radial-gradient(1px 1px at 35% 45%, rgba(255,220,180,0.4) 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 62% 92%, rgba(255,255,255,0.5) 0%, transparent 100%),
+    radial-gradient(1px 1px at 5% 65%, rgba(200,200,255,0.3) 0%, transparent 100%),
+    radial-gradient(1px 1px at 82% 8%, rgba(255,240,200,0.4) 0%, transparent 100%),
+    radial-gradient(1px 1px at 48% 38%, rgba(255,255,255,0.25) 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 75% 62%, rgba(180,200,255,0.5) 0%, transparent 100%);
+  animation: star-drift 120s linear infinite;
+}
+@keyframes star-drift {
+  from { transform: translateY(0); }
+  to { transform: translateY(-20px); }
+}
+
+/* ═══════════════════════════════════════════════
+   3D PLANET MOCKUPS (center area)
+   ═══════════════════════════════════════════════ */
+.viewport {
+  position: fixed; inset: 0; z-index: 1;
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none;
+}
+.planet-scene {
+  position: relative;
+  width: 700px; height: 500px;
+  pointer-events: auto;
+}
+.planet-sphere {
+  position: absolute;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s;
+}
+.planet-sphere:hover {
+  transform: scale(1.12);
+}
+.planet-sphere.selected {
+  box-shadow: 0 0 0 2px rgba(62, 218, 224, 0.5), 0 0 30px rgba(62, 218, 224, 0.2);
+}
+.planet-label {
+  position: absolute;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  text-align: center;
+  pointer-events: none;
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+.planet-sphere:hover + .planet-label,
+.planet-sphere.selected + .planet-label {
+  color: var(--accent-cyan);
+}
+/* Sun */
+.sun {
+  width: 70px; height: 70px; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 40% 35%, #fff8e0 0%, #ffd54f 30%, #ff9800 70%, #e65100 100%);
+  box-shadow: 0 0 40px rgba(255, 180, 0, 0.4), 0 0 80px rgba(255, 140, 0, 0.15);
+}
+/* Planet definitions */
+.p-mercury { width: 14px; height: 14px; left: calc(50% + 65px); top: calc(50% - 30px);
+  background: radial-gradient(circle at 35% 30%, #c8c0b0, #8a8070); }
+.p-venus { width: 20px; height: 20px; left: calc(50% + 95px); top: calc(50% + 15px);
+  background: radial-gradient(circle at 35% 30%, #f0d8a0, #c8a060); }
+.p-earth { width: 22px; height: 22px; left: calc(50% + 135px); top: calc(50% - 20px);
+  background: radial-gradient(circle at 35% 30%, #6db5e8, #2d7ab8 50%, #1a5c40 80%); }
+.p-mars { width: 16px; height: 16px; left: calc(50% + 175px); top: calc(50% + 25px);
+  background: radial-gradient(circle at 35% 30%, #e8a070, #c06030); }
+.p-jupiter { width: 48px; height: 48px; left: calc(50% - 180px); top: calc(50% - 60px);
+  background: radial-gradient(circle at 35% 30%, #f0d0a0, #c8a870 40%, #a08050 80%);
+  background-image: repeating-linear-gradient(0deg, transparent 0px, transparent 4px, rgba(180,140,90,0.3) 4px, rgba(180,140,90,0.3) 6px); }
+.p-saturn { width: 40px; height: 40px; left: calc(50% - 260px); top: calc(50% + 20px);
+  background: radial-gradient(circle at 35% 30%, #f0dca0, #c8b070); }
+.saturn-ring {
+  position: absolute;
+  width: 80px; height: 20px;
+  left: calc(50% - 280px); top: calc(50% + 30px);
+  border: 2px solid rgba(200, 180, 120, 0.4);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.p-uranus { width: 28px; height: 28px; left: calc(50% - 320px); top: calc(50% - 40px);
+  background: radial-gradient(circle at 35% 30%, #b0e8f0, #60b0c0); }
+.p-neptune { width: 26px; height: 26px; left: calc(50% - 340px); top: calc(50% + 50px);
+  background: radial-gradient(circle at 35% 30%, #5080e0, #3050b0); }
+
+/* Orbit rings (subtle) */
+.orbit-ring {
+  position: absolute;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  border-radius: 50%;
+  left: 50%; top: 50%;
+  pointer-events: none;
+}
+
+/* ═══════════════════════════════════════════════
+   GLASS PANEL BASE
+   ═══════════════════════════════════════════════ */
+.glass {
+  background: var(--panel-bg);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.3);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.3);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255,255,255,0.02);
+}
+
+/* ═══════════════════════════════════════════════
+   TOP BAR — Compass + Breadcrumb + ESC indicator
+   ═══════════════════════════════════════════════ */
+.top-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: center;
+  padding: 10px 20px;
+  pointer-events: none;
+}
+.compass {
+  display: flex; align-items: center; gap: 16px;
+  padding: 6px 20px;
+  pointer-events: auto;
+}
+.compass-arc {
+  width: 180px; height: 24px;
+  position: relative;
+  overflow: hidden;
+}
+.compass-arc::before {
+  content: '';
+  position: absolute;
+  width: 180px; height: 120px;
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 50%;
+  bottom: -96px;
+  left: 0;
+}
+.compass-sun {
+  position: absolute;
+  width: 8px; height: 8px;
+  background: #ffd54f;
+  border-radius: 50%;
+  box-shadow: 0 0 8px rgba(255, 200, 0, 0.5);
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  transition: left 0.3s;
+}
+.compass-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+/* Breadcrumb */
+.breadcrumb {
+  position: fixed;
+  top: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  pointer-events: auto;
+}
+.breadcrumb span { cursor: pointer; transition: color 0.2s; }
+.breadcrumb span:hover { color: var(--text-primary); }
+.breadcrumb .bc-current { color: var(--accent-cyan); font-weight: 600; }
+.breadcrumb .bc-sep { color: rgba(255,255,255,0.15); cursor: default; }
+
+/* ESC indicator */
+.esc-indicator {
+  position: fixed;
+  top: 12px;
+  right: 20px;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  font-size: 10px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  pointer-events: auto;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+.esc-indicator:hover { color: var(--text-secondary); border-color: rgba(255,255,255,0.12); }
+.esc-indicator kbd {
+  padding: 2px 6px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 3px;
+  font-size: 9px;
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+}
+
+/* ═══════════════════════════════════════════════
+   LEFT PANEL — НАВИГАТОР
+   ═══════════════════════════════════════════════ */
+.nav-panel {
+  position: fixed;
+  top: 72px;
+  left: 16px;
+  bottom: 60px;
+  width: 320px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s;
+}
+.nav-panel.minimized {
+  width: 46px;
+  bottom: auto;
+  cursor: pointer;
+}
+
+/* Panel header */
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+.panel-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.panel-btns {
+  display: flex; gap: 6px;
+}
+.panel-btn {
+  width: 24px; height: 24px;
+  display: flex; align-items: center; justify-content: center;
+  background: none; border: none;
+  color: var(--text-muted);
+  font-size: 13px;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: color 0.15s, background 0.15s;
+}
+.panel-btn:hover { color: var(--text-primary); background: rgba(255,255,255,0.06); }
+
+/* Category tabs */
+.cat-tabs {
+  display: flex;
+  padding: 6px 12px;
+  gap: 4px;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+.cat-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 4px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+  color: var(--text-muted);
+}
+.cat-tab:hover { color: var(--text-secondary); background: rgba(255,255,255,0.03); }
+.cat-tab.active {
+  color: var(--cat-color);
+  background: radial-gradient(ellipse at 50% 80%, rgba(62,218,224,0.06) 0%, transparent 80%);
+  border-color: rgba(62, 218, 224, 0.15);
+  box-shadow: 0 0 12px rgba(62,218,224,0.06);
+}
+.cat-tab.active[data-cat="amber"] {
+  color: var(--accent-amber);
+  background: radial-gradient(ellipse at 50% 80%, rgba(232,168,64,0.06) 0%, transparent 80%);
+  border-color: rgba(232,168,64,0.15);
+}
+.cat-tab.active[data-cat="red"] {
+  color: var(--accent-red);
+  background: radial-gradient(ellipse at 50% 80%, rgba(224,96,85,0.06) 0%, transparent 80%);
+  border-color: rgba(224,96,85,0.15);
+}
+.cat-tab.active[data-cat="green"] {
+  color: var(--accent-green);
+  background: radial-gradient(ellipse at 50% 80%, rgba(74,222,128,0.06) 0%, transparent 80%);
+  border-color: rgba(74,222,128,0.15);
+}
+.cat-icon { font-size: 16px; }
+.cat-label { font-size: 8px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* Search */
+.search-wrap {
+  position: relative;
+  padding: 8px 12px;
+}
+.search-input {
+  width: 100%;
+  padding: 8px 12px 8px 32px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 5px;
+  font-size: 12px;
+  font-family: var(--font-ui);
+  color: var(--text-primary);
+  outline: none;
+  transition: border-color 0.2s;
+}
+.search-input::placeholder { color: var(--text-muted); }
+.search-input:focus { border-color: rgba(62, 218, 224, 0.3); }
+.search-icon {
+  position: absolute;
+  left: 22px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 13px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+/* Item list */
+.item-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+.item-list::-webkit-scrollbar { width: 5px; }
+.item-list::-webkit-scrollbar-track { background: transparent; }
+.item-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 3px; }
+.item-list::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.15); }
+
+/* Section header */
+.section-header {
+  padding: 10px 16px 4px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.section-header::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(255,255,255,0.06);
+}
+
+/* Nav item row */
+.nav-item {
+  display: flex;
+  align-items: center;
+  padding: 8px 16px;
+  gap: 10px;
+  cursor: pointer;
+  transition: background 0.15s;
+  border-left: 2px solid transparent;
+}
+.nav-item:hover { background: rgba(255,255,255,0.04); }
+.nav-item.selected {
+  background: rgba(62, 218, 224, 0.06);
+  border-left-color: var(--accent-cyan);
+}
+.nav-item-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.nav-item-info {
+  flex: 1;
+  min-width: 0;
+}
+.nav-item-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nav-item-meta {
+  font-size: 9px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  margin-top: 1px;
+}
+.fly-btn {
+  padding: 4px 10px;
+  background: rgba(62, 218, 224, 0.08);
+  border: 1px solid rgba(62, 218, 224, 0.2);
+  border-radius: 4px;
+  color: var(--accent-cyan);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  font-family: var(--font-mono);
+  cursor: pointer;
+  transition: all 0.2s;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s;
+}
+.nav-item:hover .fly-btn,
+.nav-item.selected .fly-btn { opacity: 1; }
+.fly-btn:hover {
+  background: rgba(62, 218, 224, 0.18);
+  border-color: rgba(62, 218, 224, 0.4);
+  box-shadow: 0 0 12px rgba(62, 218, 224, 0.15);
+}
+
+/* ═══════════════════════════════════════════════
+   RIGHT PANEL — КОДЕКС
+   ═══════════════════════════════════════════════ */
+.codex-panel {
+  position: fixed;
+  top: 72px;
+  right: 16px;
+  bottom: 60px;
+  width: 380px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform: translateX(0);
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.35s;
+}
+.codex-panel.hidden {
+  transform: translateX(420px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Identity block */
+.codex-identity {
+  display: flex;
+  gap: 14px;
+  padding: 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+.codex-thumb {
+  width: 72px; height: 72px;
+  border-radius: 6px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.06);
+  overflow: hidden;
+  position: relative;
+  flex-shrink: 0;
+}
+.codex-thumb-img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  border-radius: 5px;
+}
+.codex-thumb .scanner {
+  position: absolute;
+  top: -6%; left: 0;
+  width: 100%; height: 6%;
+  background: linear-gradient(to bottom, transparent, rgba(62,218,224,0.5), transparent);
+  animation: scanner-slide 2.5s linear infinite;
+}
+@keyframes scanner-slide {
+  from { top: -6%; } to { top: 100%; }
+}
+.codex-name {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--accent-cyan);
+  margin-bottom: 2px;
+}
+.codex-subtitle {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+.codex-tags {
+  display: flex; gap: 4px; flex-wrap: wrap;
+}
+.codex-tag {
+  padding: 2px 8px;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-radius: 3px;
+  background: rgba(62, 218, 224, 0.08);
+  border: 1px solid rgba(62, 218, 224, 0.15);
+  color: rgba(62, 218, 224, 0.8);
+}
+
+/* Codex tabs */
+.codex-tabs {
+  display: flex;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+.codex-tab {
+  flex: 1;
+  padding: 10px 8px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+  font-family: var(--font-ui);
+  text-align: center;
+}
+.codex-tab:hover { color: var(--text-secondary); }
+.codex-tab.active {
+  color: var(--text-primary);
+  border-bottom-color: var(--accent-cyan);
+}
+
+/* Codex content */
+.codex-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+}
+.codex-content::-webkit-scrollbar { width: 5px; }
+.codex-content::-webkit-scrollbar-track { background: transparent; }
+.codex-content::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 3px; }
+
+.codex-section-title {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 16px 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.codex-section-title:first-child { margin-top: 0; }
+.codex-section-title::after {
+  content: '';
+  flex: 1; height: 1px;
+  background: rgba(255,255,255,0.06);
+}
+.codex-text {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-secondary);
+}
+.codex-text strong { color: var(--text-primary); font-weight: 600; }
+
+/* Stats grid */
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0;
+}
+.stat-card {
+  padding: 10px 12px;
+  background: rgba(255,255,255,0.025);
+  border: 1px solid rgba(255,255,255,0.04);
+  border-radius: 5px;
+}
+.stat-label {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+}
+.stat-value {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+}
+.stat-unit {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/* Gallery grid */
+.gallery-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+  margin: 12px 0;
+}
+.gallery-item {
+  aspect-ratio: 1;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.04);
+  border-radius: 4px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.2s;
+}
+.gallery-item:hover { border-color: rgba(62, 218, 224, 0.3); }
+.gallery-item img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ═══════════════════════════════════════════════
+   BOTTOM BAR — Context + Scale + Quiz
+   ═══════════════════════════════════════════════ */
+.bottom-bar {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 20px 12px;
+  pointer-events: none;
+  gap: 20px;
+}
+
+/* Planet context bar */
+.planet-ctx {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 0;
+  pointer-events: auto;
+}
+.ctx-planet {
+  padding: 8px 16px;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-family: var(--font-ui);
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.ctx-planet:hover { color: var(--text-secondary); }
+.ctx-planet.ctx-active {
+  color: var(--accent-cyan);
+  font-weight: 600;
+  position: relative;
+}
+.ctx-planet.ctx-active::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%; transform: translateX(-50%);
+  width: 16px; height: 2px;
+  background: var(--accent-cyan);
+  border-radius: 1px;
+}
+.ctx-arrow {
+  color: rgba(255,255,255,0.1);
+  font-size: 10px;
+  padding: 0 2px;
+}
+
+/* Scale indicator (right side) */
+.scale-indicator {
+  position: fixed;
+  bottom: 12px;
+  right: 20px;
+  z-index: 80;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+/* ═══════════════════════════════════════════════
+   QUIZ NOTIFICATION PILL
+   ═══════════════════════════════════════════════ */
+.quiz-pill {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 20px;
+  pointer-events: auto;
+  cursor: pointer;
+  animation: quiz-pulse 2s ease-in-out infinite;
+}
+.quiz-pill .pill-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--accent-green);
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.5);
+}
+.quiz-pill .pill-text {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-green);
+}
+@keyframes quiz-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(74,222,128,0.1); }
+  50% { box-shadow: 0 0 0 6px rgba(74,222,128,0.05); }
+}
+
+/* ═══════════════════════════════════════════════
+   WARP TELEMETRY (flight overlay)
+   ═══════════════════════════════════════════════ */
+.warp-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 80px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.warp-overlay.active { opacity: 1; }
+
+.warp-hud {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 40px;
+  pointer-events: auto;
+}
+.warp-dest {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-cyan);
+  font-family: var(--font-mono);
+}
+.warp-speed {
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  letter-spacing: -0.02em;
+}
+.warp-speed .unit { font-size: 14px; color: var(--text-muted); font-weight: 500; }
+.warp-progress {
+  width: 200px; height: 3px;
+  background: rgba(255,255,255,0.06);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.warp-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-cyan), rgba(62,218,224,0.4));
+  border-radius: 2px;
+  transition: width 0.3s;
+}
+.warp-eta {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+.warp-cancel {
+  padding: 6px 16px;
+  background: rgba(224, 96, 85, 0.1);
+  border: 1px solid rgba(224, 96, 85, 0.2);
+  border-radius: 4px;
+  color: var(--accent-red);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  transition: all 0.2s;
+}
+.warp-cancel:hover {
+  background: rgba(224, 96, 85, 0.2);
+  border-color: rgba(224, 96, 85, 0.4);
+}
+
+/* Streaking stars during warp */
+.warp-stars {
+  position: fixed; inset: 0; z-index: 199;
+  opacity: 0;
+  transition: opacity 0.5s;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0px,
+    transparent 98%,
+    rgba(200, 220, 255, 0.03) 98%,
+    rgba(200, 220, 255, 0.03) 100%
+  );
+}
+.warp-stars.active {
+  opacity: 1;
+  animation: warp-streak 0.15s linear infinite;
+}
+@keyframes warp-streak {
+  from { transform: translateX(0); }
+  to { transform: translateX(40px); }
+}
+
+/* ═══════════════════════════════════════════════
+   HELP BUTTON
+   ═══════════════════════════════════════════════ */
+.help-btn {
+  position: fixed;
+  bottom: 12px;
+  left: 16px;
+  z-index: 100;
+  width: 30px; height: 30px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(10, 14, 22, 0.7);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 50%;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.help-btn:hover {
+  color: var(--accent-cyan);
+  border-color: rgba(62, 218, 224, 0.3);
+}
+
+/* ═══════════════════════════════════════════════
+   SENSOR READOUT (on-object tooltip)
+   ═══════════════════════════════════════════════ */
+.sensor-card {
+  position: absolute;
+  z-index: 60;
+  padding: 12px 16px;
+  min-width: 180px;
+  animation: sensor-pop 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  pointer-events: auto;
+}
+@keyframes sensor-pop {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+.sensor-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+}
+.sensor-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 0;
+  font-size: 10px;
+}
+.sensor-row-label { color: var(--text-muted); }
+.sensor-row-value { color: var(--text-secondary); font-family: var(--font-mono); font-weight: 500; }
+
+/* ═══════════════════════════════════════════════
+   STATE CLASSES
+   ═══════════════════════════════════════════════ */
+.hidden { display: none !important; }
+.fade-in { animation: fade-in 0.4s ease-out both; }
+@keyframes fade-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+/* cursor states */
+.cursor-grab { cursor: grab; }
+.cursor-grabbing { cursor: grabbing; }
+</style>
+</head>
+<body>
+
+<!-- ═══ SPACE BACKGROUND ═══ -->
+<div class="space-bg">
+  <div class="stars-layer"></div>
+</div>
+
+<!-- ═══ 3D VIEWPORT (mockup planets) ═══ -->
+<div class="viewport" id="viewport">
+  <div class="planet-scene">
+    <!-- Orbit rings -->
+    <div class="orbit-ring" style="width:160px;height:80px;margin-left:-80px;margin-top:-40px"></div>
+    <div class="orbit-ring" style="width:220px;height:110px;margin-left:-110px;margin-top:-55px"></div>
+    <div class="orbit-ring" style="width:300px;height:140px;margin-left:-150px;margin-top:-70px"></div>
+    <div class="orbit-ring" style="width:380px;height:170px;margin-left:-190px;margin-top:-85px"></div>
+    <div class="orbit-ring" style="width:500px;height:220px;margin-left:-250px;margin-top:-110px"></div>
+    <div class="orbit-ring" style="width:580px;height:260px;margin-left:-290px;margin-top:-130px"></div>
+    <div class="orbit-ring" style="width:680px;height:300px;margin-left:-340px;margin-top:-150px"></div>
+    <div class="orbit-ring" style="width:740px;height:330px;margin-left:-370px;margin-top:-165px"></div>
+
+    <!-- Sun -->
+    <div class="planet-sphere sun" onclick="selectPlanet('sun')"></div>
+    <div class="planet-label" style="left:50%;top:calc(50% + 44px);transform:translateX(-50%)">Слънце</div>
+
+    <!-- Inner planets -->
+    <div class="planet-sphere p-mercury" id="sphere-mercury" onclick="selectPlanet('mercury')"></div>
+    <div class="planet-label" style="left:calc(50% + 65px);top:calc(50% - 44px)">Меркурий</div>
+
+    <div class="planet-sphere p-venus" id="sphere-venus" onclick="selectPlanet('venus')"></div>
+    <div class="planet-label" style="left:calc(50% + 95px);top:calc(50% + 40px)">Венера</div>
+
+    <div class="planet-sphere p-earth" id="sphere-earth" onclick="selectPlanet('earth')"></div>
+    <div class="planet-label" style="left:calc(50% + 135px);top:calc(50% - 46px)">Земя</div>
+
+    <div class="planet-sphere p-mars" id="sphere-mars" onclick="selectPlanet('mars')"></div>
+    <div class="planet-label" style="left:calc(50% + 175px);top:calc(50% + 46px)">Марс</div>
+
+    <!-- Outer planets -->
+    <div class="planet-sphere p-jupiter" id="sphere-jupiter" onclick="selectPlanet('jupiter')"></div>
+    <div class="planet-label" style="left:calc(50% - 180px);top:calc(50% - 84px)">Юпитер</div>
+
+    <div class="planet-sphere p-saturn" id="sphere-saturn" onclick="selectPlanet('saturn')"></div>
+    <div class="saturn-ring"></div>
+    <div class="planet-label" style="left:calc(50% - 260px);top:calc(50% + 52px)">Сатурн</div>
+
+    <div class="planet-sphere p-uranus" id="sphere-uranus" onclick="selectPlanet('uranus')"></div>
+    <div class="planet-label" style="left:calc(50% - 320px);top:calc(50% - 72px)">Уран</div>
+
+    <div class="planet-sphere p-neptune" id="sphere-neptune" onclick="selectPlanet('neptune')"></div>
+    <div class="planet-label" style="left:calc(50% - 340px);top:calc(50% + 82px)">Нептун</div>
+
+    <!-- Sensor readout (appears on hover) -->
+    <div class="sensor-card glass hidden" id="sensor-card" style="left:calc(50% + 170px);top:calc(50% - 80px)">
+      <div class="sensor-name">Земя</div>
+      <div class="sensor-row"><span class="sensor-row-label">Тип</span><span class="sensor-row-value">Скалиста</span></div>
+      <div class="sensor-row"><span class="sensor-row-label">Диаметър</span><span class="sensor-row-value">12 742 км</span></div>
+      <div class="sensor-row"><span class="sensor-row-label">Спътници</span><span class="sensor-row-value">1</span></div>
+      <div class="sensor-row"><span class="sensor-row-label">Температура</span><span class="sensor-row-value">15 °C</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TOP BAR ═══ -->
+<div class="top-bar">
+  <div class="compass glass">
+    <span class="compass-label">☉ 2.4 <span style="font-size:8px">AU</span></span>
+    <div class="compass-arc">
+      <div class="compass-sun"></div>
+    </div>
+    <span class="compass-label" style="cursor:pointer" onclick="selectPlanet('sun')" title="Лети до Слънцето">НАЧАЛО</span>
+  </div>
+</div>
+
+<!-- Breadcrumb -->
+<div class="breadcrumb" id="breadcrumb">
+  <span onclick="navigate('galaxy')">Млечен път</span>
+  <span class="bc-sep">›</span>
+  <span onclick="navigate('system')">Слънчева система</span>
+  <span class="bc-sep">›</span>
+  <span class="bc-current" id="bc-current">Земя</span>
+</div>
+
+<!-- ESC indicator -->
+<div class="esc-indicator glass" id="esc-hint" onclick="goBack()">
+  <kbd>ESC</kbd>
+  <span id="esc-text">Деселектирай</span>
+</div>
+
+<!-- ═══ LEFT PANEL — НАВИГАТОР ═══ -->
+<div class="nav-panel glass" id="nav-panel">
+  <div class="panel-header">
+    <span class="panel-title">Навигатор</span>
+    <div class="panel-btns">
+      <button class="panel-btn" title="Минимизирай" onclick="togglePanel('nav')">—</button>
+    </div>
+  </div>
+
+  <!-- Category tabs -->
+  <div class="cat-tabs" id="cat-tabs">
+    <button class="cat-tab active" data-cat="cyan" onclick="switchCat('system', this)">
+      <span class="cat-icon">☉</span>
+      <span class="cat-label">Система</span>
+    </button>
+    <button class="cat-tab" data-cat="amber" onclick="switchCat('constellations', this)">
+      <span class="cat-icon">⟡</span>
+      <span class="cat-label">Съзвездия</span>
+    </button>
+    <button class="cat-tab" data-cat="red" onclick="switchCat('deep', this)">
+      <span class="cat-icon">✦</span>
+      <span class="cat-label">Дълбок космос</span>
+    </button>
+    <button class="cat-tab" data-cat="green" onclick="switchCat('missions', this)">
+      <span class="cat-icon">△</span>
+      <span class="cat-label">Мисии</span>
+    </button>
+  </div>
+
+  <!-- Search -->
+  <div class="search-wrap">
+    <span class="search-icon">⌕</span>
+    <input class="search-input" type="text" placeholder="Търси обект..." id="search-input">
+  </div>
+
+  <!-- Item list -->
+  <div class="item-list" id="item-list">
+    <!-- Solar System content (default) -->
+    <div id="cat-system">
+      <div class="section-header">ПЛАНЕТИ</div>
+
+      <div class="nav-item" onclick="selectPlanet('mercury')">
+        <div class="nav-item-dot" style="background:radial-gradient(circle,#c8c0b0,#8a8070)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Меркурий</div>
+          <div class="nav-item-meta">4 879 км · 0 спътника</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('Меркурий')">ЛЕТИ</button>
+      </div>
+
+      <div class="nav-item" onclick="selectPlanet('venus')">
+        <div class="nav-item-dot" style="background:radial-gradient(circle,#f0d8a0,#c8a060)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Венера</div>
+          <div class="nav-item-meta">12 104 км · 0 спътника</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('Венера')">ЛЕТИ</button>
+      </div>
+
+      <div class="nav-item selected" onclick="selectPlanet('earth')">
+        <div class="nav-item-dot" style="background:radial-gradient(circle,#6db5e8,#2d7ab8)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Земя</div>
+          <div class="nav-item-meta">12 742 км · 1 спътник</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('Земя')">ЛЕТИ</button>
+      </div>
+
+      <div class="nav-item" onclick="selectPlanet('mars')">
+        <div class="nav-item-dot" style="background:radial-gradient(circle,#e8a070,#c06030)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Марс</div>
+          <div class="nav-item-meta">6 779 км · 2 спътника</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('Марс')">ЛЕТИ</button>
+      </div>
+
+      <div class="nav-item" onclick="selectPlanet('jupiter')">
+        <div class="nav-item-dot" style="background:radial-gradient(circle,#f0d0a0,#c8a870)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Юпитер</div>
+          <div class="nav-item-meta">139 820 км · 95 спътника</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('Юпитер')">ЛЕТИ</button>
+      </div>
+
+      <div class="nav-item" onclick="selectPlanet('saturn')">
+        <div class="nav-item-dot" style="background:radial-gradient(circle,#f0dca0,#c8b070)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Сатурн</div>
+          <div class="nav-item-meta">116 460 км · 146 спътника</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('Сатурн')">ЛЕТИ</button>
+      </div>
+
+      <div class="nav-item" onclick="selectPlanet('uranus')">
+        <div class="nav-item-dot" style="background:radial-gradient(circle,#b0e8f0,#60b0c0)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Уран</div>
+          <div class="nav-item-meta">50 724 км · 28 спътника</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('Уран')">ЛЕТИ</button>
+      </div>
+
+      <div class="nav-item" onclick="selectPlanet('neptune')">
+        <div class="nav-item-dot" style="background:radial-gradient(circle,#5080e0,#3050b0)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Нептун</div>
+          <div class="nav-item-meta">49 528 км · 16 спътника</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('Нептун')">ЛЕТИ</button>
+      </div>
+
+      <div class="section-header">ПЛАНЕТИ ДЖУДЖЕТА</div>
+      <div class="nav-item" onclick="selectPlanet('pluto')">
+        <div class="nav-item-dot" style="background:radial-gradient(circle,#d0c0a0,#a09080)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Плутон</div>
+          <div class="nav-item-meta">2 377 км · 5 спътника</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('Плутон')">ЛЕТИ</button>
+      </div>
+
+      <div class="section-header">АСТЕРОИДНИ ПОЯСИ</div>
+      <div class="nav-item">
+        <div class="nav-item-dot" style="background:rgba(255,255,255,0.2)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Главен пояс</div>
+          <div class="nav-item-meta">2.1 — 3.3 AU</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('Главен пояс')">ЛЕТИ</button>
+      </div>
+      <div class="nav-item">
+        <div class="nav-item-dot" style="background:rgba(255,255,255,0.15)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Пояс на Кайпер</div>
+          <div class="nav-item-meta">30 — 55 AU</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('Пояс на Кайпер')">ЛЕТИ</button>
+      </div>
+    </div>
+
+    <!-- Constellations content (hidden by default) -->
+    <div id="cat-constellations" class="hidden">
+      <div class="section-header">ЗОДИАКАЛНИ</div>
+      <div class="nav-item" onclick="selectConstellation('Овен')">
+        <div class="nav-item-dot" style="background:var(--accent-amber)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Овен</div>
+          <div class="nav-item-meta">Ari · Хамал, Шератан</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('Овен')" style="border-color:rgba(232,168,64,0.2);color:var(--accent-amber);background:rgba(232,168,64,0.08)">ЛЕТИ</button>
+      </div>
+      <div class="nav-item" onclick="selectConstellation('Лъв')">
+        <div class="nav-item-dot" style="background:var(--accent-amber)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Лъв</div>
+          <div class="nav-item-meta">Leo · Регулус, Денебола</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('Лъв')" style="border-color:rgba(232,168,64,0.2);color:var(--accent-amber);background:rgba(232,168,64,0.08)">ЛЕТИ</button>
+      </div>
+      <div class="nav-item" onclick="selectConstellation('Скорпион')">
+        <div class="nav-item-dot" style="background:var(--accent-amber)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Скорпион</div>
+          <div class="nav-item-meta">Sco · Антарес, Шаула</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('Скорпион')" style="border-color:rgba(232,168,64,0.2);color:var(--accent-amber);background:rgba(232,168,64,0.08)">ЛЕТИ</button>
+      </div>
+
+      <div class="section-header">ИЗВЕСТНИ</div>
+      <div class="nav-item" onclick="selectConstellation('Орион')">
+        <div class="nav-item-dot" style="background:var(--accent-amber)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Орион</div>
+          <div class="nav-item-meta">Ori · Бетелгейз, Ригел, Белатрикс</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('Орион')" style="border-color:rgba(232,168,64,0.2);color:var(--accent-amber);background:rgba(232,168,64,0.08)">ЛЕТИ</button>
+      </div>
+      <div class="nav-item" onclick="selectConstellation('Голяма Мечка')">
+        <div class="nav-item-dot" style="background:var(--accent-amber)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Голяма мечка</div>
+          <div class="nav-item-meta">UMa · Дубхе, Мерак, Алиот</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('Голяма Мечка')" style="border-color:rgba(232,168,64,0.2);color:var(--accent-amber);background:rgba(232,168,64,0.08)">ЛЕТИ</button>
+      </div>
+      <div class="nav-item" onclick="selectConstellation('Касиопея')">
+        <div class="nav-item-dot" style="background:var(--accent-amber)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Касиопея</div>
+          <div class="nav-item-meta">Cas · Шедар, Нави</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('Касиопея')" style="border-color:rgba(232,168,64,0.2);color:var(--accent-amber);background:rgba(232,168,64,0.08)">ЛЕТИ</button>
+      </div>
+    </div>
+
+    <!-- Deep space (hidden) -->
+    <div id="cat-deep" class="hidden">
+      <div class="section-header">МЪГЛЯВИНИ</div>
+      <div class="nav-item" onclick="selectDSO('Мъглявината Орион')">
+        <div class="nav-item-dot" style="background:var(--accent-red)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Мъглявината Орион</div>
+          <div class="nav-item-meta">M42 · Емисионна · 1 344 св.г.</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('M42')" style="border-color:rgba(224,96,85,0.2);color:var(--accent-red);background:rgba(224,96,85,0.08)">ЛЕТИ</button>
+      </div>
+      <div class="nav-item" onclick="selectDSO('Андромеда')">
+        <div class="nav-item-dot" style="background:var(--accent-red)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Галактика Андромеда</div>
+          <div class="nav-item-meta">M31 · Спирална · 2.5 млн. св.г.</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('M31')" style="border-color:rgba(224,96,85,0.2);color:var(--accent-red);background:rgba(224,96,85,0.08)">ЛЕТИ</button>
+      </div>
+      <div class="nav-item" onclick="selectDSO('Рак')">
+        <div class="nav-item-dot" style="background:var(--accent-red)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Мъглявината Рак</div>
+          <div class="nav-item-meta">M1 · Свръхнова · 6 523 св.г.</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('M1')" style="border-color:rgba(224,96,85,0.2);color:var(--accent-red);background:rgba(224,96,85,0.08)">ЛЕТИ</button>
+      </div>
+
+      <div class="section-header">ГАЛАКТИЧЕСКИ ТИПОВЕ</div>
+      <div class="nav-item">
+        <div class="nav-item-dot" style="background:rgba(224,96,85,0.4)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Спирални галактики</div>
+          <div class="nav-item-meta">Тип Sa-Sd · Млечният път е SBbc</div>
+        </div>
+      </div>
+      <div class="nav-item">
+        <div class="nav-item-dot" style="background:rgba(224,96,85,0.4)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Елиптични галактики</div>
+          <div class="nav-item-meta">Тип E0-E7 · Стари звезди</div>
+        </div>
+      </div>
+
+      <div class="section-header">ТЪМНА ВСЕЛЕНА</div>
+      <div class="nav-item">
+        <div class="nav-item-dot" style="background:rgba(180,140,255,0.4)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Тъмна материя</div>
+          <div class="nav-item-meta">27% от Вселената</div>
+        </div>
+      </div>
+      <div class="nav-item">
+        <div class="nav-item-dot" style="background:rgba(180,140,255,0.4)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Тъмна енергия</div>
+          <div class="nav-item-meta">68% от Вселената</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Missions (hidden) -->
+    <div id="cat-missions" class="hidden">
+      <div class="section-header">АКТИВНИ</div>
+      <div class="nav-item" onclick="selectMission('JWST')">
+        <div class="nav-item-dot" style="background:var(--accent-green)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">James Webb (JWST)</div>
+          <div class="nav-item-meta">2021 · L2 · Инфрачервен телескоп</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('JWST')" style="border-color:rgba(74,222,128,0.2);color:var(--accent-green);background:rgba(74,222,128,0.08)">ЛЕТИ</button>
+      </div>
+      <div class="nav-item" onclick="selectMission('ISS')">
+        <div class="nav-item-dot" style="background:var(--accent-green)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">МКС (ISS)</div>
+          <div class="nav-item-meta">1998 · LEO · Обитаема станция</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('ISS')" style="border-color:rgba(74,222,128,0.2);color:var(--accent-green);background:rgba(74,222,128,0.08)">ЛЕТИ</button>
+      </div>
+      <div class="nav-item" onclick="selectMission('Perseverance')">
+        <div class="nav-item-dot" style="background:var(--accent-green)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Perseverance</div>
+          <div class="nav-item-meta">2020 · Марс · Ровър</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('Perseverance')" style="border-color:rgba(74,222,128,0.2);color:var(--accent-green);background:rgba(74,222,128,0.08)">ЛЕТИ</button>
+      </div>
+
+      <div class="section-header">ИСТОРИЧЕСКИ</div>
+      <div class="nav-item" onclick="selectMission('Voyager 1')">
+        <div class="nav-item-dot" style="background:rgba(74,222,128,0.4)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Voyager 1</div>
+          <div class="nav-item-meta">1977 · Междузвездно пространство</div>
+        </div>
+        <button class="fly-btn" onclick="event.stopPropagation();startFlight('Voyager 1')" style="border-color:rgba(74,222,128,0.2);color:var(--accent-green);background:rgba(74,222,128,0.08)">ЛЕТИ</button>
+      </div>
+      <div class="nav-item" onclick="selectMission('Apollo 11')">
+        <div class="nav-item-dot" style="background:rgba(74,222,128,0.4)"></div>
+        <div class="nav-item-info">
+          <div class="nav-item-name">Apollo 11</div>
+          <div class="nav-item-meta">1969 · Луна · Първо кацане</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ RIGHT PANEL — КОДЕКС ═══ -->
+<div class="codex-panel glass" id="codex-panel">
+  <div class="panel-header">
+    <span class="panel-title">Кодекс</span>
+    <div class="panel-btns">
+      <button class="panel-btn" title="Затвори" onclick="closeCodex()">✕</button>
+    </div>
+  </div>
+
+  <!-- Identity -->
+  <div class="codex-identity">
+    <div class="codex-thumb">
+      <div style="width:100%;height:100%;background:radial-gradient(circle at 35% 30%, #6db5e8, #2d7ab8 50%, #1a5c40 80%);border-radius:5px"></div>
+      <div class="scanner"></div>
+    </div>
+    <div>
+      <div class="codex-name" id="codex-name">Земя</div>
+      <div class="codex-subtitle" id="codex-subtitle">Скалиста планета · 3-та от Слънцето</div>
+      <div class="codex-tags">
+        <span class="codex-tag">обитаема</span>
+        <span class="codex-tag">атмосфера</span>
+        <span class="codex-tag">вода</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="codex-tabs">
+    <button class="codex-tab active" onclick="switchCodexTab(this, 'science')">Наука</button>
+    <button class="codex-tab" onclick="switchCodexTab(this, 'mythology')">Митология</button>
+    <button class="codex-tab" onclick="switchCodexTab(this, 'observation')">Наблюдение</button>
+    <button class="codex-tab" onclick="switchCodexTab(this, 'gallery')">Галерия</button>
+  </div>
+
+  <!-- Content -->
+  <div class="codex-content" id="codex-content">
+    <!-- Science tab (default) -->
+    <div id="tab-science">
+      <div class="codex-text">
+        <strong>Земята</strong> е третата планета от Слънцето и единственото известно небесно тяло, на което съществува живот. Около 71% от повърхността е покрита с вода, предимно от океаните.
+      </div>
+
+      <div class="codex-section-title">ФИЗИЧЕСКИ ХАРАКТЕРИСТИКИ</div>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Диаметър</div>
+          <div class="stat-value">12 742 <span class="stat-unit">км</span></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Маса</div>
+          <div class="stat-value">5.97 <span class="stat-unit">× 10²⁴ кг</span></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Гравитация</div>
+          <div class="stat-value">9.81 <span class="stat-unit">м/с²</span></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Температура</div>
+          <div class="stat-value">15 <span class="stat-unit">°C средна</span></div>
+        </div>
+      </div>
+
+      <div class="codex-section-title">ОРБИТАЛНИ ДАННИ</div>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Разстояние</div>
+          <div class="stat-value">1.0 <span class="stat-unit">AU</span></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Период</div>
+          <div class="stat-value">365.25 <span class="stat-unit">дни</span></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Наклон</div>
+          <div class="stat-value">23.44 <span class="stat-unit">°</span></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Денонощие</div>
+          <div class="stat-value">23.93 <span class="stat-unit">часа</span></div>
+        </div>
+      </div>
+
+      <div class="codex-section-title">СПЪТНИЦИ</div>
+      <div class="codex-text">
+        Земята има <strong>един естествен спътник — Луната</strong>. Тя е петият по големина спътник в Слънчевата система с диаметър 3 474 км. Разстоянието Земя–Луна е приблизително 384 400 км.
+      </div>
+
+      <div class="codex-section-title">АТМОСФЕРА</div>
+      <div class="codex-text">
+        78% азот (N₂), 21% кислород (O₂), 0.93% аргон (Ar), 0.04% въглероден диоксид (CO₂). Атмосферното налягане на морското равнище е <strong>101 325 Pa</strong>.
+      </div>
+    </div>
+
+    <div id="tab-mythology" class="hidden">
+      <div class="codex-text">
+        Името <strong>„Земя"</strong> произлиза от старобългарски <em>„земля"</em>, което означава „почва, земна повърхност". В различните култури планетата е олицетворявана като богиня-майка.
+      </div>
+      <div class="codex-section-title">МИТОЛОГИЧНИ ИМЕНА</div>
+      <div class="codex-text">
+        <strong>Гея</strong> (гръцки) — богинята на Земята, майка на Титаните<br>
+        <strong>Тера</strong> (латински) — от тук идва „терестриален"<br>
+        <strong>Притхви</strong> (санскрит) — олицетворение на Земята в индуизма<br>
+        <strong>Мидгард</strong> (скандинавски) — „средната земя" между боговете и великаните
+      </div>
+    </div>
+
+    <div id="tab-observation" class="hidden">
+      <div class="codex-text">
+        Земята е единствената планета, от която <strong>не</strong> можем да наблюдаваме отвън с невъоръжено око. Въпреки това, спътникови наблюдения разкриват уникални характеристики.
+      </div>
+      <div class="codex-section-title">НАБЛЮДЕНИЕ ОТ КОСМОСА</div>
+      <div class="codex-text">
+        Първата фотография на цялата Земя е направена от <strong>Apollo 17</strong> (1972) — известна като „Синята топка". Снимката <strong>„Бледа синя точка"</strong> (1990) на Voyager 1 показва Земята от 6 млрд. км.
+      </div>
+    </div>
+
+    <div id="tab-gallery" class="hidden">
+      <div class="gallery-grid">
+        <div class="gallery-item" style="background:radial-gradient(circle at 40% 35%,#6db5e8,#1a3a60)"></div>
+        <div class="gallery-item" style="background:radial-gradient(circle at 60% 45%,#4a8ab8,#102840)"></div>
+        <div class="gallery-item" style="background:linear-gradient(135deg,#1a3050,#2a5080)"></div>
+        <div class="gallery-item" style="background:radial-gradient(circle at 30% 60%,#3a7aa0,#0a1a30)"></div>
+        <div class="gallery-item" style="background:linear-gradient(180deg,#000,#102040,#1a4060)"></div>
+        <div class="gallery-item" style="background:radial-gradient(circle at 50% 50%,#5090c0,#0a2040)"></div>
+      </div>
+      <div class="codex-text" style="text-align:center;margin-top:8px;font-size:10px;color:var(--text-muted)">NASA Images · Кликни за увеличаване</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ BOTTOM BAR ═══ -->
+<div class="bottom-bar">
+  <div class="planet-ctx glass" id="planet-ctx">
+    <button class="ctx-planet" onclick="selectPlanet('venus')">← Венера</button>
+    <span class="ctx-arrow">·</span>
+    <button class="ctx-planet ctx-active">Земя</button>
+    <span class="ctx-arrow">·</span>
+    <button class="ctx-planet" onclick="selectPlanet('mars')">Марс →</button>
+  </div>
+</div>
+
+<div class="scale-indicator">Орбита на Нептун = 30 а.е.</div>
+
+<!-- ═══ QUIZ PILL (hidden by default, shown after engagement) ═══ -->
+<div class="quiz-pill glass hidden" id="quiz-pill" onclick="showQuiz()">
+  <span class="pill-dot"></span>
+  <span class="pill-text">Готов за въпрос за Земята?</span>
+</div>
+
+<!-- ═══ WARP OVERLAY ═══ -->
+<div class="warp-stars" id="warp-stars"></div>
+<div class="warp-overlay" id="warp-overlay">
+  <div class="warp-hud glass">
+    <div class="warp-dest" id="warp-dest">КУРС КЪМ МАРС</div>
+    <div class="warp-speed">0.34<span class="unit">c</span></div>
+    <div class="warp-progress"><div class="warp-progress-fill" id="warp-fill" style="width:35%"></div></div>
+    <div class="warp-eta">ETA 2.4 секунди · 0.7 AU оставащи</div>
+    <button class="warp-cancel" onclick="cancelFlight()">ESC ОТКАЗ</button>
+  </div>
+</div>
+
+<!-- ═══ HELP BUTTON ═══ -->
+<button class="help-btn" title="Помощ (?)" onclick="alert('Отваря WelcomeBriefing overlay')">?</button>
+
+<!-- ═══════════════════════════════════════════════
+     INTERACTIVE LOGIC
+     ═══════════════════════════════════════════════ -->
+<script>
+// State
+let currentPlanet = 'earth';
+let codexOpen = true;
+let flightActive = false;
+
+// ── Category switching ──
+function switchCat(cat, btn) {
+  // Update tab visuals
+  document.querySelectorAll('.cat-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+
+  // Show/hide content
+  ['system', 'constellations', 'deep', 'missions'].forEach(id => {
+    const el = document.getElementById('cat-' + id);
+    if (el) el.classList.toggle('hidden', id !== cat);
+  });
+}
+
+// ── Planet selection ──
+function selectPlanet(name) {
+  // Deselect all spheres
+  document.querySelectorAll('.planet-sphere').forEach(s => s.classList.remove('selected'));
+  document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('selected'));
+
+  // Select sphere
+  const sphere = document.getElementById('sphere-' + name);
+  if (sphere) sphere.classList.add('selected');
+
+  // Select in navigator list
+  const items = document.querySelectorAll('#cat-system .nav-item');
+  const planetNames = {mercury:0, venus:1, earth:2, mars:3, jupiter:4, saturn:5, uranus:6, neptune:7, pluto:8};
+  if (planetNames[name] !== undefined && items[planetNames[name]]) {
+    items[planetNames[name]].classList.add('selected');
+    items[planetNames[name]].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  // Update breadcrumb
+  const names = {mercury:'Меркурий',venus:'Венера',earth:'Земя',mars:'Марс',jupiter:'Юпитер',saturn:'Сатурн',uranus:'Уран',neptune:'Нептун',pluto:'Плутон',sun:'Слънце'};
+  document.getElementById('bc-current').textContent = names[name] || name;
+
+  // Open codex
+  openCodex(names[name] || name);
+
+  // Show sensor card briefly
+  if (name === 'earth') {
+    const sc = document.getElementById('sensor-card');
+    sc.classList.remove('hidden');
+    setTimeout(() => sc.classList.add('hidden'), 2500);
+  }
+
+  // Show quiz pill after 3 seconds
+  setTimeout(() => {
+    document.getElementById('quiz-pill').classList.remove('hidden');
+  }, 3000);
+
+  currentPlanet = name;
+}
+
+function selectConstellation(name) {
+  document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('selected'));
+  event.currentTarget.classList.add('selected');
+  document.getElementById('bc-current').textContent = name;
+  openCodex(name);
+}
+
+function selectDSO(name) {
+  document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('selected'));
+  event.currentTarget.classList.add('selected');
+  openCodex(name);
+}
+
+function selectMission(name) {
+  document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('selected'));
+  event.currentTarget.classList.add('selected');
+  openCodex(name);
+}
+
+// ── Codex ──
+function openCodex(name) {
+  const panel = document.getElementById('codex-panel');
+  panel.classList.remove('hidden');
+  document.getElementById('codex-name').textContent = name || 'Земя';
+  codexOpen = true;
+}
+
+function closeCodex() {
+  document.getElementById('codex-panel').classList.add('hidden');
+  codexOpen = false;
+}
+
+function switchCodexTab(btn, tabId) {
+  document.querySelectorAll('.codex-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  ['science', 'mythology', 'observation', 'gallery'].forEach(id => {
+    const el = document.getElementById('tab-' + id);
+    if (el) el.classList.toggle('hidden', id !== tabId);
+  });
+}
+
+// ── Flight ──
+function startFlight(dest) {
+  flightActive = true;
+  document.getElementById('warp-dest').textContent = 'КУРС КЪМ ' + dest.toUpperCase();
+  document.getElementById('warp-overlay').classList.add('active');
+  document.getElementById('warp-stars').classList.add('active');
+  document.getElementById('esc-text').textContent = 'Спри полета';
+
+  // Simulate progress
+  let progress = 0;
+  const fill = document.getElementById('warp-fill');
+  const iv = setInterval(() => {
+    progress += 3;
+    fill.style.width = progress + '%';
+    if (progress >= 100) {
+      clearInterval(iv);
+      cancelFlight();
+    }
+  }, 50);
+}
+
+function cancelFlight() {
+  flightActive = false;
+  document.getElementById('warp-overlay').classList.remove('active');
+  document.getElementById('warp-stars').classList.remove('active');
+  document.getElementById('esc-text').textContent = 'Деселектирай';
+}
+
+// ── Navigation ──
+function navigate(target) {
+  if (target === 'galaxy') {
+    document.getElementById('bc-current').textContent = '';
+  }
+}
+
+function goBack() {
+  if (flightActive) {
+    cancelFlight();
+  } else if (codexOpen) {
+    closeCodex();
+  }
+}
+
+// ── Panel toggle ──
+function togglePanel(panel) {
+  const el = document.getElementById(panel + '-panel');
+  el.classList.toggle('minimized');
+}
+
+function showQuiz() {
+  alert('Въпрос: Колко спътника има Земята?\n\nА) 0\nБ) 1 ✓\nВ) 2\nГ) 3');
+  document.getElementById('quiz-pill').classList.add('hidden');
+}
+
+// ── Keyboard ──
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') goBack();
+});
+</script>
+
+</body>
+</html>

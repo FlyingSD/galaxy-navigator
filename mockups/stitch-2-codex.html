@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="bg"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Галактически Навигатор — Кодекс: Земя</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;900&amp;family=JetBrains+Mono:wght@400;700&amp;family=Manrope:wght@400;600&amp;family=Space+Grotesk:wght@500;700&amp;family=Plus+Jakarta+Sans:wght@500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "surface-container-high": "#252a33",
+              "tertiary-fixed": "#6dfe9c",
+              "background": "#0e141c",
+              "secondary": "#fdba51",
+              "tertiary-container": "#4ce082",
+              "on-secondary-fixed-variant": "#624000",
+              "on-error-container": "#ffdad6",
+              "surface-container-lowest": "#090e17",
+              "on-background": "#dee2ef",
+              "on-primary-container": "#005c5f",
+              "primary-fixed": "#64f7fd",
+              "inverse-on-surface": "#2b313a",
+              "on-tertiary": "#003919",
+              "error-container": "#93000a",
+              "outline-variant": "#3c494a",
+              "on-primary": "#003739",
+              "on-secondary-container": "#3b2500",
+              "surface-container": "#1b2029",
+              "on-error": "#690005",
+              "surface-container-low": "#171c25",
+              "primary-fixed-dim": "#3edae0",
+              "on-surface-variant": "#bbc9ca",
+              "on-tertiary-container": "#005f2e",
+              "surface": "#0e141c",
+              "surface-container-highest": "#30353e",
+              "inverse-primary": "#00696d",
+              "on-secondary": "#442b00",
+              "on-primary-fixed-variant": "#004f52",
+              "surface-dim": "#0e141c",
+              "surface-variant": "#30353e",
+              "secondary-container": "#c0851e",
+              "primary": "#64f7fd",
+              "on-secondary-fixed": "#291800",
+              "tertiary-fixed-dim": "#4de082",
+              "secondary-fixed-dim": "#fdba51",
+              "primary-container": "#3edae0",
+              "surface-tint": "#3edae0",
+              "on-tertiary-fixed": "#00210c",
+              "on-surface": "#dee2ef",
+              "on-tertiary-fixed-variant": "#005227",
+              "on-primary-fixed": "#002021",
+              "tertiary": "#6dfd9b",
+              "surface-bright": "#343943",
+              "inverse-surface": "#dee2ef",
+              "secondary-fixed": "#ffddb1",
+              "outline": "#859394",
+              "error": "#ffb4ab"
+            },
+            fontFamily: {
+              "headline": ["Space Grotesk"],
+              "body": ["Manrope"],
+              "label": ["Plus Jakarta Sans"],
+              "outfit": ["Outfit"],
+              "mono": ["JetBrains Mono"]
+            },
+            borderRadius: {"DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem"},
+          },
+        },
+      }
+    </script>
+<style>
+        .glass-panel {
+            background: rgba(9, 14, 23, 0.4);
+            backdrop-filter: blur(32px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .refractive-edge {
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            border-left: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(100, 247, 253, 0.2); border-radius: 10px; }
+        .planet-glow {
+            box-shadow: 0 0 60px 10px rgba(62, 218, 224, 0.3);
+        }
+        .scanner-line {
+            height: 2px;
+            background: #64f7fd;
+            box-shadow: 0 0 8px #64f7fd;
+            width: 100%;
+            position: absolute;
+            top: 0;
+            animation: scan 3s ease-in-out infinite;
+        }
+        @keyframes scan {
+            0%, 100% { top: 0%; }
+            50% { top: 100%; }
+        }
+    </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface font-body overflow-hidden h-screen w-screen">
+<!-- Deep Space Background Layer -->
+<div class="fixed inset-0 z-0 bg-cover bg-center opacity-80" data-alt="Deep space background with stars and distant galaxies" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuCNbxEuE7UCJTxRcMduu1l2iTo3_Bjqjwp8pzbdfvrUI0P-M9O2Sl-h_yuhcwA-uGEnl_acVKE-21R_MNrMZKB7JlLxoCJvjgwrsGUfG9fvCoi5y91LLVyh-GWDDXobfjjbue7JAumf6mHDWUERW23KPuwvUt7uL8z16AdwQwc2x50yD6qTAQYyKO6_DNW5VN7u-WvS6MFlVqHwJzYh5TEw0_g8YYTXvwqyW7QqO6mTkckoBF9tNszFFXd3N5FbnMKMkx98VpYbmK8');">
+<div class="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-surface-container-lowest/80"></div>
+</div>
+<!-- Central Viewport: Earth Focus -->
+<div class="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
+<div class="relative w-[600px] h-[600px] rounded-full planet-glow flex items-center justify-center">
+<!-- Earth Visual -->
+<div class="w-full h-full rounded-full bg-cover bg-center overflow-hidden border-2 border-primary/20 shadow-2xl" data-alt="Planet Earth from space showing clouds and oceans" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuA7KbMEuaNOeHNf5vrtrbqeIp-MRM4S4cZVG8fYEUT17A6SjzzXkNshx9kUVRtTz-tEcfaCo6WEw5Jr8FIuvFlcLRS_FUdEae7_ZuaE5tZ1jFvP4fn6WNgKnLiVA2t6eG0akEzImvTL5KZUC2dkVRvlGtEmB_q8xSwsDJqSKlGq56KA7ZznK-RV4dw-uTs8Gu1Hzs7AYCd28fsHUj_JkwtY9Ub2ouzFm0oZeLQUdpvogDqcvwN_nnDnu_Xe0yknP-7_K4O5lOkwsfw');"></div>
+<!-- Selection Ring -->
+<div class="absolute inset-[-40px] border border-primary/40 rounded-full animate-pulse"></div>
+<div class="absolute inset-[-60px] border border-primary/10 rounded-full"></div>
+<!-- Floating Sensor Readout Card -->
+<div class="absolute top-1/4 -right-12 glass-panel p-4 rounded-lg w-56 refractive-edge pointer-events-auto border-l-2 border-primary">
+<div class="flex items-center gap-2 mb-2">
+<span class="material-symbols-outlined text-primary text-sm">public</span>
+<h3 class="text-[13px] font-outfit font-bold text-white uppercase tracking-tight">Земя</h3>
+</div>
+<div class="space-y-1.5 font-mono text-[10px] text-on-surface-variant">
+<div class="flex justify-between border-b border-white/5 pb-1">
+<span>Тип:</span>
+<span class="text-primary-fixed">Скалиста</span>
+</div>
+<div class="flex justify-between border-b border-white/5 pb-1">
+<span>Диаметър:</span>
+<span class="text-white">12 742 km</span>
+</div>
+<div class="flex justify-between border-b border-white/5 pb-1">
+<span>Спътници:</span>
+<span class="text-white">1</span>
+</div>
+<div class="flex justify-between">
+<span>Темп:</span>
+<span class="text-tertiary">15 °C</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Top Navigation Bar (Shared Component Anchor) -->
+<header class="fixed top-0 w-full z-50 flex justify-between items-center px-6 h-16 bg-slate-900/40 backdrop-blur-2xl border-b border-white/10">
+<div class="flex items-center gap-6">
+<div class="text-xl font-bold tracking-tighter text-cyan-400 drop-shadow-[0_0_8px_rgba(62,218,224,0.5)] font-outfit uppercase">
+                ГАЛАКТИЧЕСКИ НАВИГАТОР
+            </div>
+<!-- Breadcrumbs -->
+<nav class="hidden md:flex items-center gap-2 text-[10px] font-outfit uppercase tracking-widest text-slate-400">
+<span>Млечен път</span>
+<span class="material-symbols-outlined text-[12px]">chevron_right</span>
+<span>Слънчева система</span>
+<span class="material-symbols-outlined text-[12px]">chevron_right</span>
+<span class="text-primary font-bold">Земя</span>
+</nav>
+</div>
+<div class="flex items-center gap-4">
+<div class="flex items-center gap-3 mr-4">
+<span class="material-symbols-outlined text-primary text-lg">explore</span>
+<span class="font-mono text-[11px] text-primary tracking-tighter">0° 0' 0" N 0° 0' 0" E</span>
+</div>
+<div class="flex gap-2">
+<button class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:bg-white/5 transition-all">
+<span class="material-symbols-outlined">settings</span>
+</button>
+<button class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:bg-white/5 transition-all">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<div class="px-3 py-1 bg-white/5 rounded border border-white/10 flex items-center gap-2">
+<span class="text-[9px] font-bold text-slate-500 uppercase tracking-widest">ESC</span>
+<span class="text-[10px] text-white/70">Назад</span>
+</div>
+</div>
+</div>
+</header>
+<!-- Side Navigation Bar (Navigator Panel) -->
+<aside class="fixed left-0 top-0 h-full z-40 flex flex-col pt-20 pb-6 w-80 bg-slate-900/60 backdrop-blur-3xl border-r border-white/10">
+<div class="px-6 mb-4">
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-outfit font-black text-lg text-cyan-400 tracking-wider">НАВИГАТОР</h2>
+<div class="px-2 py-0.5 bg-primary/10 rounded border border-primary/20">
+<span class="text-[9px] text-primary font-bold">☉ СИСТЕМА</span>
+</div>
+</div>
+</div>
+<!-- Planet List Scrollable -->
+<div class="flex-1 overflow-y-auto px-4 space-y-2">
+<!-- Mercury -->
+<div class="group flex items-center gap-3 p-3 rounded-lg hover:bg-white/5 transition-all cursor-pointer">
+<div class="w-10 h-10 rounded-full bg-orange-900/40 border border-white/10 flex items-center justify-center overflow-hidden" data-alt="Mercury planet thumbnail">
+<div class="w-full h-full bg-gradient-to-br from-gray-400 to-gray-700 opacity-80"></div>
+</div>
+<div class="flex-1">
+<div class="text-[11px] font-bold text-slate-300 uppercase">Меркурий</div>
+<div class="text-[9px] text-slate-500 font-mono tracking-tighter">0.39 AU</div>
+</div>
+</div>
+<!-- Venus -->
+<div class="group flex items-center gap-3 p-3 rounded-lg hover:bg-white/5 transition-all cursor-pointer">
+<div class="w-10 h-10 rounded-full bg-yellow-900/40 border border-white/10 flex items-center justify-center overflow-hidden" data-alt="Venus planet thumbnail">
+<div class="w-full h-full bg-gradient-to-br from-yellow-500 to-orange-800 opacity-80"></div>
+</div>
+<div class="flex-1">
+<div class="text-[11px] font-bold text-slate-300 uppercase">Венера</div>
+<div class="text-[9px] text-slate-500 font-mono tracking-tighter">0.72 AU</div>
+</div>
+</div>
+<!-- Earth (Selected) -->
+<div class="group flex items-center gap-3 p-3 rounded-lg bg-cyan-500/10 border-l-4 border-cyan-400 transition-all cursor-default">
+<div class="w-10 h-10 rounded-full bg-cyan-900/40 border border-cyan-400 flex items-center justify-center overflow-hidden" data-alt="Earth planet thumbnail">
+<div class="w-full h-full bg-gradient-to-br from-blue-400 to-emerald-600"></div>
+</div>
+<div class="flex-1">
+<div class="text-[11px] font-bold text-cyan-300 uppercase">Земя</div>
+<div class="text-[9px] text-cyan-500/80 font-mono tracking-tighter">1.00 AU</div>
+</div>
+<button class="bg-primary px-3 py-1 rounded text-on-primary font-bold text-[10px] tracking-widest hover:brightness-110 transition-all uppercase">ЛЕТИ</button>
+</div>
+<!-- Mars -->
+<div class="group flex items-center gap-3 p-3 rounded-lg hover:bg-white/5 transition-all cursor-pointer">
+<div class="w-10 h-10 rounded-full bg-red-900/40 border border-white/10 flex items-center justify-center overflow-hidden" data-alt="Mars planet thumbnail">
+<div class="w-full h-full bg-gradient-to-br from-red-500 to-red-900 opacity-80"></div>
+</div>
+<div class="flex-1">
+<div class="text-[11px] font-bold text-slate-300 uppercase">Марс</div>
+<div class="text-[9px] text-slate-500 font-mono tracking-tighter">1.52 AU</div>
+</div>
+</div>
+<!-- Jupiter -->
+<div class="group flex items-center gap-3 p-3 rounded-lg hover:bg-white/5 transition-all cursor-pointer">
+<div class="w-10 h-10 rounded-full bg-amber-900/40 border border-white/10 flex items-center justify-center overflow-hidden" data-alt="Jupiter planet thumbnail">
+<div class="w-full h-full bg-gradient-to-br from-amber-200 to-amber-900 opacity-80"></div>
+</div>
+<div class="flex-1">
+<div class="text-[11px] font-bold text-slate-300 uppercase">Юпитер</div>
+<div class="text-[9px] text-slate-500 font-mono tracking-tighter">5.20 AU</div>
+</div>
+</div>
+</div>
+<!-- Navigator Footer -->
+<div class="px-6 mt-4 pt-4 border-t border-white/5 space-y-4">
+<div class="flex items-center justify-between text-[10px] text-slate-400 font-outfit uppercase font-semibold">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-sm">group</span>
+<span>ЕКИПАЖ</span>
+</div>
+<span class="text-white">4 / 12</span>
+</div>
+<button class="w-full py-3 bg-white/5 border border-white/10 rounded flex items-center justify-center gap-2 hover:bg-white/10 transition-all group">
+<span class="text-[11px] font-bold text-cyan-400 tracking-[0.2em] group-active:scale-95 duration-150">СКОК</span>
+<span class="material-symbols-outlined text-primary text-sm">auto_mode</span>
+</button>
+</div>
+</aside>
+<!-- Right Panel — Codex -->
+<section class="fixed right-4 top-[72px] bottom-[60px] w-[380px] z-40 glass-panel rounded-xl flex flex-col overflow-hidden refractive-edge border border-white/10">
+<!-- Codex Header -->
+<div class="flex items-center justify-between px-5 py-4 border-b border-white/5 bg-white/5">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-sm" style="font-variation-settings: 'FILL' 1;">menu_book</span>
+<h2 class="text-[11px] font-bold text-white uppercase tracking-[0.2em]">КОДЕКС</h2>
+</div>
+<button class="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-white transition-colors">
+<span class="material-symbols-outlined text-lg">close</span>
+</button>
+</div>
+<!-- Identity Block -->
+<div class="p-5 flex gap-5 bg-gradient-to-b from-primary/5 to-transparent">
+<div class="relative w-[72px] h-[72px] rounded-lg border border-primary/30 bg-primary-fixed/5 overflow-hidden p-1 flex items-center justify-center">
+<div class="w-full h-full rounded bg-gradient-to-br from-blue-500 to-emerald-500" data-alt="Close-up of Earth thumbnail"></div>
+<div class="scanner-line"></div>
+<div class="absolute inset-0 border border-primary/20 rounded"></div>
+</div>
+<div class="flex flex-col justify-center gap-1">
+<h1 class="text-[18px] font-bold text-primary leading-none font-outfit">Земя</h1>
+<p class="text-[11px] text-slate-400 font-medium">Скалиста планета · 3-та от Слънцето</p>
+<div class="flex gap-1.5 mt-1">
+<span class="px-1.5 py-0.5 rounded-[2px] bg-primary/10 border border-primary/20 text-[8px] font-bold text-primary uppercase tracking-tighter">обитаема</span>
+<span class="px-1.5 py-0.5 rounded-[2px] bg-primary/10 border border-primary/20 text-[8px] font-bold text-primary uppercase tracking-tighter">атмосфера</span>
+<span class="px-1.5 py-0.5 rounded-[2px] bg-primary/10 border border-primary/20 text-[8px] font-bold text-primary uppercase tracking-tighter">вода</span>
+</div>
+</div>
+</div>
+<!-- Tabs -->
+<div class="flex px-5 border-b border-white/5 overflow-x-auto no-scrollbar">
+<button class="px-3 py-3 text-[10px] font-bold text-white uppercase border-b-2 border-primary tracking-wider whitespace-nowrap">НАУКА</button>
+<button class="px-3 py-3 text-[10px] font-bold text-slate-500 uppercase hover:text-slate-300 transition-colors tracking-wider whitespace-nowrap">МИТОЛОГИЯ</button>
+<button class="px-3 py-3 text-[10px] font-bold text-slate-500 uppercase hover:text-slate-300 transition-colors tracking-wider whitespace-nowrap">НАБЛЮДЕНИЕ</button>
+<button class="px-3 py-3 text-[10px] font-bold text-slate-500 uppercase hover:text-slate-300 transition-colors tracking-wider whitespace-nowrap">ГАЛЕРИЯ</button>
+</div>
+<!-- Codex Content (Science Tab) -->
+<div class="flex-1 overflow-y-auto p-5 custom-scrollbar">
+<div class="space-y-6">
+<!-- Intro -->
+<p class="text-[12px] leading-[1.7] text-white/55 font-body">
+                    Земята е третата планета от Слънцето и единственият астрономически обект, за който е известно, че поддържа живот. Тя притежава уникален набор от условия, включително течна вода и богата на кислород атмосфера.
+                </p>
+<!-- Stats 1 -->
+<div>
+<div class="flex items-center gap-3 mb-3">
+<span class="text-[9px] font-black text-primary uppercase tracking-widest">ФИЗИЧЕСКИ ХАРАКТЕРИСТИКИ</span>
+<div class="flex-1 h-px bg-white/5"></div>
+</div>
+<div class="grid grid-cols-2 gap-2">
+<div class="p-3 bg-white/5 border border-white/5 rounded-lg refractive-edge">
+<div class="text-[9px] text-slate-500 uppercase font-bold mb-1">Диаметър</div>
+<div class="text-[13px] font-mono text-white">12 742 <span class="text-[10px] text-slate-500">км</span></div>
+</div>
+<div class="p-3 bg-white/5 border border-white/5 rounded-lg refractive-edge">
+<div class="text-[9px] text-slate-500 uppercase font-bold mb-1">Маса</div>
+<div class="text-[13px] font-mono text-white">5.97 <span class="text-[9px] text-slate-500">× 10²⁴ кг</span></div>
+</div>
+<div class="p-3 bg-white/5 border border-white/5 rounded-lg refractive-edge">
+<div class="text-[9px] text-slate-500 uppercase font-bold mb-1">Гравитация</div>
+<div class="text-[13px] font-mono text-white">9.81 <span class="text-[10px] text-slate-500">м/с²</span></div>
+</div>
+<div class="p-3 bg-white/5 border border-white/5 rounded-lg refractive-edge">
+<div class="text-[9px] text-slate-500 uppercase font-bold mb-1">Температура</div>
+<div class="text-[13px] font-mono text-tertiary">15 <span class="text-[10px] text-slate-500">°C</span></div>
+</div>
+</div>
+</div>
+<!-- Stats 2 -->
+<div>
+<div class="flex items-center gap-3 mb-3">
+<span class="text-[9px] font-black text-secondary uppercase tracking-widest">ОРБИТАЛНИ ДАННИ</span>
+<div class="flex-1 h-px bg-white/5"></div>
+</div>
+<div class="space-y-2">
+<div class="flex justify-between items-center p-2 border-b border-white/5">
+<span class="text-[11px] text-slate-400">Разстояние</span>
+<span class="text-[11px] font-mono text-white">1.0 AU</span>
+</div>
+<div class="flex justify-between items-center p-2 border-b border-white/5">
+<span class="text-[11px] text-slate-400">Период</span>
+<span class="text-[11px] font-mono text-white">365.25 dni</span>
+</div>
+<div class="flex justify-between items-center p-2 border-b border-white/5">
+<span class="text-[11px] text-slate-400">Наклон</span>
+<span class="text-[11px] font-mono text-white">23.44°</span>
+</div>
+<div class="flex justify-between items-center p-2">
+<span class="text-[11px] text-slate-400">Дължина на деня</span>
+<span class="text-[11px] font-mono text-white">23.93 h</span>
+</div>
+</div>
+</div>
+<!-- Footer Codex Detail Sections -->
+<div class="grid grid-cols-2 gap-4">
+<button class="flex flex-col gap-1 items-start p-3 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition-colors">
+<span class="text-[10px] font-bold text-primary uppercase">СПЪТНИЦИ</span>
+<span class="text-[12px] text-white/70">Луна (1)</span>
+</button>
+<button class="flex flex-col gap-1 items-start p-3 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition-colors">
+<span class="text-[10px] font-bold text-primary uppercase">АТМОСФЕРА</span>
+<span class="text-[12px] text-white/70">N₂, O₂, Ar</span>
+</button>
+</div>
+</div>
+</div>
+</section>
+<!-- Bottom Navigation Bar (Context Area) -->
+<footer class="fixed bottom-0 w-full z-50 flex justify-between items-center px-12 h-12 bg-slate-950/80 backdrop-blur-md border-t border-white/5">
+<div class="flex items-center gap-8">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary text-sm">speed</span>
+<span class="font-mono text-[10px] text-white uppercase tracking-widest">29.78 <span class="text-slate-500">KM/S</span></span>
+</div>
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary text-sm">location_on</span>
+<span class="font-mono text-[10px] text-white uppercase tracking-widest">COORD: 1.00 AU / 0.0°</span>
+</div>
+</div>
+<!-- Scale Indicator -->
+<div class="flex items-center gap-4">
+<div class="flex items-center gap-2">
+<div class="w-24 h-1 bg-white/10 relative rounded-full overflow-hidden">
+<div class="absolute inset-y-0 left-0 w-1/3 bg-primary glow"></div>
+</div>
+<span class="text-[9px] font-mono text-slate-400 uppercase">МАСЩАБ 1:500k</span>
+</div>
+<div class="h-4 w-px bg-white/10"></div>
+<button class="flex items-center gap-2 text-slate-400 hover:text-white transition-colors">
+<span class="material-symbols-outlined text-sm">help_outline</span>
+<span class="text-[10px] font-outfit font-bold uppercase tracking-widest">ПОМОЩ</span>
+</button>
+</div>
+<div class="flex items-center gap-8">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary text-sm">local_gas_station</span>
+<span class="font-mono text-[10px] text-white uppercase tracking-widest">ГOРИВО: 84%</span>
+</div>
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary text-sm">air</span>
+<span class="font-mono text-[10px] text-tertiary uppercase tracking-widest">O2: СТАБИЛНО</span>
+</div>
+</div>
+</footer>
+<!-- Ambient UI Accents -->
+<div class="fixed top-20 left-84 pointer-events-none opacity-40">
+<div class="flex flex-col gap-1">
+<div class="w-1 h-8 bg-primary"></div>
+<div class="w-4 h-1 bg-primary"></div>
+</div>
+</div>
+<div class="fixed top-20 right-96 pointer-events-none opacity-40">
+<div class="flex flex-col items-end gap-1">
+<div class="w-1 h-8 bg-primary"></div>
+<div class="w-4 h-1 bg-primary"></div>
+</div>
+</div>
+</body></html>

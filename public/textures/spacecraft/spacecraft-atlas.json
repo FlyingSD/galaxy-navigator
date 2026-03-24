@@ -1,0 +1,297 @@
+{
+  "ace": {
+    "col": 0,
+    "row": 0,
+    "size": 128
+  },
+  "apollo-lunar-module": {
+    "col": 1,
+    "row": 0,
+    "size": 128
+  },
+  "apollo-soyuz": {
+    "col": 2,
+    "row": 0,
+    "size": 128
+  },
+  "cassini": {
+    "col": 3,
+    "row": 0,
+    "size": 128
+  },
+  "chandra": {
+    "col": 4,
+    "row": 0,
+    "size": 128
+  },
+  "clementine": {
+    "col": 5,
+    "row": 0,
+    "size": 128
+  },
+  "dawn": {
+    "col": 6,
+    "row": 0,
+    "size": 128
+  },
+  "deep-impact": {
+    "col": 7,
+    "row": 0,
+    "size": 128
+  },
+  "deep-space-1": {
+    "col": 0,
+    "row": 1,
+    "size": 128
+  },
+  "dscovr": {
+    "col": 1,
+    "row": 1,
+    "size": 128
+  },
+  "explorer-jupiter-c": {
+    "col": 2,
+    "row": 1,
+    "size": 128
+  },
+  "fermi": {
+    "col": 3,
+    "row": 1,
+    "size": 128
+  },
+  "freedom-7": {
+    "col": 4,
+    "row": 1,
+    "size": 128
+  },
+  "friendship-7": {
+    "col": 5,
+    "row": 1,
+    "size": 128
+  },
+  "galileo": {
+    "col": 6,
+    "row": 1,
+    "size": 128
+  },
+  "gamma-ray-observatory": {
+    "col": 7,
+    "row": 1,
+    "size": 128
+  },
+  "gemini": {
+    "col": 0,
+    "row": 2,
+    "size": 128
+  },
+  "hubble": {
+    "col": 1,
+    "row": 2,
+    "size": 128
+  },
+  "ibex": {
+    "col": 2,
+    "row": 2,
+    "size": 128
+  },
+  "ingenuity": {
+    "col": 3,
+    "row": 2,
+    "size": 128
+  },
+  "insight": {
+    "col": 4,
+    "row": 2,
+    "size": 128
+  },
+  "iss": {
+    "col": 5,
+    "row": 2,
+    "size": 128
+  },
+  "juno": {
+    "col": 6,
+    "row": 2,
+    "size": 128
+  },
+  "jwst": {
+    "col": 7,
+    "row": 2,
+    "size": 128
+  },
+  "kepler": {
+    "col": 0,
+    "row": 3,
+    "size": 128
+  },
+  "ladee": {
+    "col": 1,
+    "row": 3,
+    "size": 128
+  },
+  "lro": {
+    "col": 2,
+    "row": 3,
+    "size": 128
+  },
+  "magellan": {
+    "col": 3,
+    "row": 3,
+    "size": 128
+  },
+  "mars-global-surveyor": {
+    "col": 4,
+    "row": 3,
+    "size": 128
+  },
+  "mars-odyssey": {
+    "col": 5,
+    "row": 3,
+    "size": 128
+  },
+  "maven": {
+    "col": 6,
+    "row": 3,
+    "size": 128
+  },
+  "messenger": {
+    "col": 7,
+    "row": 3,
+    "size": 128
+  },
+  "mir": {
+    "col": 0,
+    "row": 4,
+    "size": 128
+  },
+  "mro": {
+    "col": 1,
+    "row": 4,
+    "size": 128
+  },
+  "near-shoemaker": {
+    "col": 2,
+    "row": 4,
+    "size": 128
+  },
+  "new-horizons": {
+    "col": 3,
+    "row": 4,
+    "size": 128
+  },
+  "opportunity": {
+    "col": 4,
+    "row": 4,
+    "size": 128
+  },
+  "osiris-rex": {
+    "col": 5,
+    "row": 4,
+    "size": 128
+  },
+  "parker-solar-probe": {
+    "col": 6,
+    "row": 4,
+    "size": 128
+  },
+  "perseverance": {
+    "col": 7,
+    "row": 4,
+    "size": 128
+  },
+  "pioneer-10": {
+    "col": 0,
+    "row": 5,
+    "size": 128
+  },
+  "roman": {
+    "col": 1,
+    "row": 5,
+    "size": 128
+  },
+  "rosetta": {
+    "col": 2,
+    "row": 5,
+    "size": 128
+  },
+  "saturn-v": {
+    "col": 3,
+    "row": 5,
+    "size": 128
+  },
+  "sdo": {
+    "col": 4,
+    "row": 5,
+    "size": 128
+  },
+  "skylab": {
+    "col": 5,
+    "row": 5,
+    "size": 128
+  },
+  "soho": {
+    "col": 6,
+    "row": 5,
+    "size": 128
+  },
+  "space-shuttle": {
+    "col": 7,
+    "row": 5,
+    "size": 128
+  },
+  "spitzer": {
+    "col": 0,
+    "row": 6,
+    "size": 128
+  },
+  "stardust": {
+    "col": 1,
+    "row": 6,
+    "size": 128
+  },
+  "stereo": {
+    "col": 2,
+    "row": 6,
+    "size": 128
+  },
+  "swift": {
+    "col": 3,
+    "row": 6,
+    "size": 128
+  },
+  "tess": {
+    "col": 4,
+    "row": 6,
+    "size": 128
+  },
+  "ulysses": {
+    "col": 5,
+    "row": 6,
+    "size": 128
+  },
+  "van-allen-probes": {
+    "col": 6,
+    "row": 6,
+    "size": 128
+  },
+  "viking-lander": {
+    "col": 7,
+    "row": 6,
+    "size": 128
+  },
+  "voyager": {
+    "col": 0,
+    "row": 7,
+    "size": 128
+  },
+  "wind": {
+    "col": 1,
+    "row": 7,
+    "size": 128
+  },
+  "wmap": {
+    "col": 2,
+    "row": 7,
+    "size": 128
+  }
+}
