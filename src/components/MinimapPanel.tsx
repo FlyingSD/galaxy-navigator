@@ -165,17 +165,12 @@ function buildSystemItems(zoneId: string): { flyable: ZoneItem[]; readOnly: Zone
 // ── Component ────────────────────────────────────────────────────────────
 
 export function MinimapPanel() {
-  const selectedConstellation = useMinimapStore((s) => s.selectedConstellation);
-  const selectedSystem = useMinimapStore((s) => s.selectedSystem);
-  const drillLevel = useMinimapStore((s) => s.drillLevel);
+  const drillPath = useMinimapStore((s) => s.drillPath);
 
-  // Derive zone type from drill level
-  const minimapZoneType = drillLevel === 'constellation' ? 'constellation' : drillLevel === 'system' ? 'system' : null;
-  const minimapSelectedZone = minimapZoneType === 'constellation'
-    ? (selectedConstellation ? `const-${selectedConstellation}` : null)
-    : minimapZoneType === 'system'
-      ? (selectedSystem ? `sys-${selectedSystem}` : null)
-      : null;
+  const minimapZoneType = drillPath.length === 2 ? 'constellation' : drillPath.length >= 3 ? 'system' : null;
+  const minimapSelectedZone = drillPath.length >= 2
+    ? (minimapZoneType === 'constellation' ? `const-${drillPath[1]}` : `sys-${drillPath[2] ?? ''}`)
+    : null;
 
   const items = useMemo(() => {
     if (!minimapSelectedZone || !minimapZoneType) return null;
@@ -237,7 +232,7 @@ function MinimapPanelInner({ title, zoneType, r, g, b, flyable, readOnly }: Inne
   }, []);
 
   const handleClose = useCallback(() => {
-    useMinimapStore.getState().drillBack();
+    useMinimapStore.getState().drillOut();
   }, []);
 
   const panelStyle: CSSProperties = {

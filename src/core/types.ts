@@ -10,7 +10,6 @@ export interface FlyTarget {
   systemId?: string; // triggers mid-flight canvas swap to star system
   galaxyPosition?: [number, number, number]; // star's position in galaxy coords (for star-detail placement)
   isApproach?: boolean; // arrival phase: particles decelerate (many→few), skip alignment
-  spacecraftId?: string; // triggers spacecraft detail view on arrival
 }
 
 export type CanvasScene =

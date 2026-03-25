@@ -80,17 +80,14 @@ export function MainHUD() {
   const [selectedItemLabel, setSelectedItemLabel] = useState<string | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  // Minimap zone mode
-  const minimapConstellation = useMinimapStore((s) => s.selectedConstellation);
-  const minimapSystem = useMinimapStore((s) => s.selectedSystem);
-  const drillLevel = useMinimapStore((s) => s.drillLevel);
-  const isZoneMode = drillLevel !== 'overview';
-  const minimapType = drillLevel === 'constellation' ? 'constellation' : drillLevel === 'system' ? 'system' : null;
-  const minimapZone = minimapType === 'constellation'
-    ? (minimapConstellation ? `const-${minimapConstellation}` : null)
-    : minimapType === 'system'
-      ? (minimapSystem ? `sys-${minimapSystem}` : null)
-      : null;
+  // Minimap zone mode — derived from drillPath
+  const drillPath = useMinimapStore((s) => s.drillPath);
+  const isZoneMode = drillPath.length > 1;
+  // Determine zone type and id from drillPath
+  const minimapType = drillPath.length === 2 ? 'constellation' : drillPath.length >= 3 ? 'system' : null;
+  const minimapZone = drillPath.length >= 2
+    ? (minimapType === 'constellation' ? `const-${drillPath[1]}` : `sys-${drillPath[2] ?? ''}`)
+    : null;
 
   const breadcrumb = useBreadcrumb();
   const handleCategory = useCallback((id: Category) => { setActiveCategory(id); setSelectedItemLabel(null); setSearch(''); }, []);
@@ -178,7 +175,7 @@ export function MainHUD() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             {isZoneMode && (
               <button
-                onClick={() => useMinimapStore.getState().drillBack()}
+                onClick={() => useMinimapStore.getState().drillOut()}
                 style={{ background: 'none', border: 'none', color: `rgb(${zoneRgb[0]},${zoneRgb[1]},${zoneRgb[2]})`, fontSize: 12, cursor: 'pointer', padding: 0, transition: 'opacity 0.15s', fontFamily: "'Outfit', system-ui, sans-serif" }}
                 onMouseEnter={(e) => { e.currentTarget.style.opacity = '0.7'; }}
                 onMouseLeave={(e) => { e.currentTarget.style.opacity = '1'; }}
@@ -194,7 +191,7 @@ export function MainHUD() {
           {isZoneMode ? (
             <>
               <button
-                onClick={() => useMinimapStore.getState().drillBack()}
+                onClick={() => useMinimapStore.getState().drillOut()}
                 style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 9, fontWeight: 500, letterSpacing: '0.06em', color: 'rgba(255,255,255,0.30)', textTransform: 'uppercase', transition: 'color 0.15s', fontFamily: "'JetBrains Mono', monospace" }}
                 onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.7)'; }}
                 onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.30)'; }}

@@ -166,8 +166,8 @@ export function CameraController() {
         // Minimap — close level by level (zone selection → globe)
         const mState = useMinimapStore.getState();
         if (mState.visible) {
-          if (mState.drillLevel !== 'overview') {
-            mState.drillBack();
+          if (mState.drillPath.length > 1) {
+            mState.drillOut();
           } else {
             mState.toggle();
           }

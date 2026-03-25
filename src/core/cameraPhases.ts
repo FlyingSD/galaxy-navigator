@@ -235,9 +235,7 @@ export function handleFlying(refs: CameraRefs, dt: number, camera: THREE.Camera)
   const CRUISE_TIME = 3.0;
   const swapFrac = Math.min(0.5, rampFrac + CRUISE_TIME / refs.flightDuration.current);
 
-  if (flyTarget.spacecraftId) {
-    flightState.intensity = 0;
-  } else if (flyTarget.isApproach) {
+  if (flyTarget.isApproach) {
     flightState.intensity = sCurve(1 - t);
   } else if (t < rampFrac) {
     flightState.intensity = sCurve(t / rampFrac);
@@ -322,27 +320,6 @@ export function handleFlying(refs: CameraRefs, dt: number, camera: THREE.Camera)
       return;
     }
     refs.swapDone.current = true;
-  }
-
-  // Spacecraft swap
-  if (flyTarget.spacecraftId && !refs.swapDone.current && t >= 0.95) {
-    const store = useAppStore.getState();
-    const alreadyActive =
-      store.activeScene.type === 'spacecraft-detail' &&
-      store.activeScene.spacecraftId === flyTarget.spacecraftId;
-
-    // Reset flightState BEFORE swap — swapToSpacecraft guards against active flight
-    flightState.active = false;
-    flightState.intensity = 0;
-    if (!alreadyActive) {
-      store.swapToSpacecraft(flyTarget.spacecraftId);
-    }
-    setFlyTarget(null);
-    refs.cameraState.current = 'idle';
-    flightState.progressOffset = 0;
-    flightState.peakSpeed = 0;
-    refs.swapDone.current = true;
-    return;
   }
 
   // Flight complete

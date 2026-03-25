@@ -81,39 +81,20 @@ export function NavigationSelector({ target, rgb, onClose }: Props) {
     _targetPos.copy(target.position);
     if (target.lookAt) _lookAtPos.copy(target.lookAt);
 
-    if (mode === 'flight') {
-      flyToTarget({
-        position: _targetPos.clone(),
-        lookAt: target.lookAt ? _lookAtPos.clone() : undefined,
-        label: target.label,
-        constellationAbbr: target.constellationAbbr,
-        systemId: target.systemId,
-        galaxyPosition: target.galaxyPosition,
-      });
+    flyToTarget({
+      position: _targetPos.clone(),
+      lookAt: target.lookAt ? _lookAtPos.clone() : undefined,
+      label: target.label,
+      constellationAbbr: target.constellationAbbr,
+      systemId: target.systemId,
+      galaxyPosition: target.galaxyPosition,
+    });
 
-      // Select planet so camera orbits on arrival (same as teleport path)
-      if (target.planetName) {
-        const planet = PLANETS.find((p) => p.name === target.planetName);
-        if (planet && target.lookAt) {
-          store.selectPlanet(planet);
-          store.setCameraTarget(target.lookAt.clone(), planet.radius);
-        }
-      }
-    } else {
-      store.teleportToTarget(
-        _targetPos.clone(),
-        target.lookAt ? _lookAtPos.clone() : undefined,
-      );
-
-      if (target.planetName) {
-        const planet = PLANETS.find((p) => p.name === target.planetName);
-        if (planet) {
-          store.selectPlanet(planet);
-          // Also set camera target so Planet.tsx starts following (same as 3D click)
-          if (target.lookAt) {
-            store.setCameraTarget(target.lookAt.clone(), planet.radius);
-          }
-        }
+    if (target.planetName) {
+      const planet = PLANETS.find((p) => p.name === target.planetName);
+      if (planet && target.lookAt) {
+        store.selectPlanet(planet);
+        store.setCameraTarget(target.lookAt.clone(), planet.radius);
       }
     }
 

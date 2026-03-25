@@ -26,9 +26,9 @@ function useEscState(): EscState | null {
   const cameraTarget = useAppStore((s) => s.cameraTarget);
   const focusedConstellation = useAppStore((s) => s.focusedConstellation);
   const minimapVisible = useMinimapStore((s) => s.visible);
-  const drillLevel = useMinimapStore((s) => s.drillLevel);
+  const drillPath = useMinimapStore((s) => s.drillPath);
   // Priority order (matches CameraController ESC handler)
-  if (minimapVisible && drillLevel !== 'overview') return { text: 'Затвори списък', urgent: false };
+  if (minimapVisible && drillPath.length > 1) return { text: 'Назад', urgent: false };
   if (minimapVisible) return { text: 'Затвори карта', urgent: false };
   if (previewTarget) return { text: 'Затвори preview', urgent: false };
   if (flyTarget) return { text: 'Спри полета', urgent: true };
