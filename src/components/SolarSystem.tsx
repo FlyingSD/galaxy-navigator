@@ -21,6 +21,7 @@ import { Oumuamua } from './Oumuamua';
 import { SpacecraftSprites } from './SpacecraftSprites';
 import { SensorProjector } from './SensorProjector';
 import { PreviewSphere } from './PreviewSphere';
+import { HoloMinimap } from './HoloMinimap';
 
 // Lazy-loaded detail views — only downloaded when user navigates to them
 const StarDetail = lazy(() => import('./StarDetail').then((m) => ({ default: m.StarDetail })));
@@ -297,6 +298,7 @@ export function SolarSystem() {
       <SunLensFlare />
       <SensorProjector />
       <PreviewSphere />
+      <HoloMinimap />
       <EffectComposer>
         <Bloom intensity={1.5} luminanceThreshold={0.6} luminanceSmoothing={0.3} mipmapBlur />
       </EffectComposer>

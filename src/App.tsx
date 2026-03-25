@@ -8,6 +8,7 @@ import { StarTooltip } from './components/StarTooltip';
 import { DebugOverlay } from './components/DebugOverlay';
 import { WebGLErrorBoundary } from './components/WebGLErrorBoundary';
 import { useAppStore } from './stores/useAppStore';
+import { useMinimapStore } from './stores/useMinimapStore';
 import { usePanelStore } from './stores/usePanelStore';
 import { PLANETS } from './data/planets';
 import { flyToTarget } from './core/flyTo';
@@ -102,6 +103,13 @@ function App() {
       if (e.key === 'Backspace') {
         e.preventDefault();
         useAppStore.getState().swapToGalaxy();
+        return;
+      }
+
+      // M — toggle holographic minimap
+      if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        useMinimapStore.getState().toggle();
         return;
       }
     };

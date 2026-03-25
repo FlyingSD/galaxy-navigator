@@ -76,9 +76,6 @@ interface AppState {
   // Spacecraft detail
   viewingSpacecraft: string | null;
 
-  // Teleport: instant camera placement (no flight animation)
-  teleportToTarget: (position: THREE.Vector3, lookAt?: THREE.Vector3) => void;
-
   // Scene swap
   swapToStarSystem: (systemId: string, galaxyPosition: [number, number, number]) => void;
   swapToConstellation: (abbr: string) => void;
@@ -145,7 +142,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setFlyTarget: (target) => {
-    set({ flyTarget: target });
+    set({ flyTarget: target ?? null });
   },
 
   setFocusedConstellation: (abbr) => {
@@ -196,29 +193,6 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setWebGLLost: (lost) => {
     set({ webglLost: lost });
-  },
-
-  // --- Teleport (instant camera jump) ---
-
-  teleportToTarget: (position, lookAt) => {
-    if (flightState.active) return;
-
-    // Set worldOffset directly (camera is always at origin)
-    worldOffset.copy(position);
-
-    // Orient camera toward lookAt point (or forward along -Z)
-    if (lookAt) {
-      const dir = new THREE.Vector3().subVectors(lookAt, position).normalize();
-      const mat = new THREE.Matrix4().lookAt(
-        new THREE.Vector3(),
-        dir,
-        new THREE.Vector3(0, 1, 0),
-      );
-      cameraQuat.setFromRotationMatrix(mat);
-    }
-
-    // Clear any pending flight
-    set({ flyTarget: null });
   },
 
   // --- Scene swap ---

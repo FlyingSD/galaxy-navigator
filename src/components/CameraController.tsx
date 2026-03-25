@@ -2,6 +2,7 @@ import { useRef, useEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useAppStore } from '../stores/useAppStore';
+import { useMinimapStore, isPointerOverGlobe } from '../stores/useMinimapStore';
 import { worldOffset, cameraQuat, dragState, flightState } from '../core/floatingOrigin';
 import { localDistance } from '../core/cameraPhases';
 import type { CameraState } from '../core/types';
@@ -75,6 +76,8 @@ export function CameraController() {
     const onPointerDown = (e: PointerEvent) => {
       if (useAppStore.getState().activeScene.type === 'spacecraft-detail') return;
       if (useAppStore.getState().previewLock) return;
+      if (useMinimapStore.getState().globeInteracting) return;
+      if (isPointerOverGlobe(e.clientX, e.clientY)) return;
       if (e.button === 0 || e.button === 2) {
         refs.isPointerDown.current = true;
         dragState.distance = 0;
@@ -85,6 +88,7 @@ export function CameraController() {
 
     const onPointerMove = (e: PointerEvent) => {
       if (!refs.isPointerDown.current) return;
+      if (useMinimapStore.getState().globeInteracting) return;
 
       const dx = e.clientX - (e.clientX - e.movementX);
       const dy = e.clientY - (e.clientY - e.movementY);
@@ -112,6 +116,7 @@ export function CameraController() {
     const onWheel = (e: WheelEvent) => {
       if (useAppStore.getState().activeScene.type === 'spacecraft-detail') return;
       if (useAppStore.getState().previewLock) { e.preventDefault(); return; }
+      if (isPointerOverGlobe(e.clientX, e.clientY)) return;
       e.preventDefault();
 
       const store = useAppStore.getState();
@@ -158,8 +163,16 @@ export function CameraController() {
         const store = useAppStore.getState();
         let handled = false;
 
-        // Preview sphere — highest priority dismiss
-        if (store.previewLock) {
+        // Minimap — close level by level (zone selection → globe)
+        const mState = useMinimapStore.getState();
+        if (mState.visible) {
+          if (mState.drillLevel !== 'overview') {
+            mState.drillBack();
+          } else {
+            mState.toggle();
+          }
+          handled = true;
+        } else if (store.previewLock) {
           store.clearPreview();
           handled = true;
         } else if (

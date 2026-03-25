@@ -10,6 +10,7 @@ import { flyToTarget } from '../core/flyTo';
 import { dragState, DRAG_THRESHOLD, worldOffset, flightState } from '../core/floatingOrigin';
 import { starHoverState } from '../core/starHoverState';
 import { useAppStore } from '../stores/useAppStore';
+import { isPointerOverGlobe } from '../stores/useMinimapStore';
 import { usePanelStore } from '../stores/usePanelStore';
 import {
   bvToTemperature,
@@ -326,6 +327,10 @@ export function StarInteraction() {
     const canvas = gl.domElement;
 
     const onPointerMove = (e: PointerEvent) => {
+      if (isPointerOverGlobe(e.clientX, e.clientY)) {
+        mouseRef.current.moved = false;
+        return;
+      }
       const rect = canvas.getBoundingClientRect();
       mouseRef.current.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       mouseRef.current.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
