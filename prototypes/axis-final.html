@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MilkyWay — Singularity Axis</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@300;400;500;700;900&family=Instrument+Sans:wght@400;500;600;700&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{--bg:#020209;--mono:'Azeret Mono',monospace;--sans:'Instrument Sans',sans-serif;--cyan:#22d3ee;--amber:#f59e0b;--text:#e0e0e0;--dim:rgba(255,255,255,0.25)}
+  body,html{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--sans);user-select:none}
+
+  #sphere{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse at 55% 45%,#080818 0%,#030310 50%,var(--bg) 100%)}
+
+  /* ═══ AXIS ═══ */
+  #ax{position:fixed;top:0;left:0;bottom:0;width:320px;z-index:20;cursor:ns-resize;overflow:hidden}
+
+  /* The line */
+  #ax-line{position:absolute;left:28px;top:30px;bottom:30px;width:2px;border-radius:1px;
+    background:linear-gradient(to bottom,var(--cyan) 0%,#6366f1 20%,#8b5cf6 40%,#d946ef 55%,var(--amber) 75%,#ef4444 100%);
+    opacity:0.3}
+
+  /* Ticks */
+  .tk{position:absolute;left:20px;width:20px;height:1px;pointer-events:none}
+
+  /* Scale labels */
+  .sc-lbl{position:absolute;left:6px;font:700 7px var(--mono);text-transform:uppercase;letter-spacing:2px;writing-mode:vertical-lr;transform:rotate(180deg);opacity:0.12;pointer-events:none}
+
+  /* Lens */
+  #lens{position:absolute;left:29px;width:28px;height:28px;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:30;
+    background:radial-gradient(circle,rgba(255,255,255,0.9) 0%,rgba(255,255,255,0.2) 35%,transparent 65%);
+    box-shadow:0 0 24px rgba(255,255,255,0.35),0 0 60px rgba(255,255,255,0.08);
+    transition:box-shadow 0.2s}
+  #lens.hot{box-shadow:0 0 35px rgba(255,255,255,0.55),0 0 90px rgba(255,255,255,0.15)}
+
+  /* Horizontal scan line from lens */
+  #scan-line{position:absolute;left:42px;right:0;height:1px;pointer-events:none;z-index:25;
+    background:linear-gradient(to right,rgba(255,255,255,0.08),transparent 60%);
+    transition:top 0.05s}
+
+  /* Fisheye zone */
+  #fish{position:absolute;left:0;width:320px;pointer-events:none;z-index:4;
+    background:linear-gradient(to bottom,transparent 0%,rgba(255,255,255,0.012) 40%,rgba(255,255,255,0.012) 60%,transparent 100%)}
+
+  /* Labels */
+  .lb{position:absolute;display:flex;align-items:center;gap:0;pointer-events:auto;cursor:pointer;white-space:nowrap;transform:translateY(-50%);transition:opacity 0.12s}
+  .lb-conn{height:1px;flex-shrink:0;opacity:0.15;transition:opacity 0.2s,width 0.2s}
+  .lb:hover .lb-conn,.lb.on .lb-conn{opacity:0.5;width:20px !important}
+  .lb-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0;margin:0 6px;transition:transform 0.2s}
+  .lb:hover .lb-dot,.lb.on .lb-dot{transform:scale(1.8)}
+  .lb-name{font:500 10px var(--mono);letter-spacing:0.6px;transition:color 0.15s}
+  .lb:hover .lb-name{color:#fff !important}
+  .lb-au{font:300 8px var(--mono);color:var(--dim);margin-left:6px;transition:opacity 0.2s}
+  .lb-sub{font:300 8px var(--mono);margin-left:4px;opacity:0.4}
+  .lb-cat{font:700 6px var(--mono);text-transform:uppercase;letter-spacing:1.5px;margin-left:8px;padding:1px 5px;border-radius:2px;border:1px solid;opacity:0.35;transition:opacity 0.2s}
+  .lb:hover .lb-cat,.lb.on .lb-cat{opacity:0.7}
+
+  /* Ghost */
+  .gh{position:absolute;font:300 9px var(--mono);text-transform:uppercase;letter-spacing:0.6px;pointer-events:none;transform:translateY(-50%);filter:blur(1.5px);transition:opacity 0.15s}
+
+  /* ═══ CODEX ═══ */
+  #cx{position:fixed;top:30px;right:20px;bottom:30px;width:320px;z-index:20;display:flex;flex-direction:column;
+    background:rgba(4,6,16,0.88);backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,0.05);border-radius:10px;overflow:hidden;
+    transform:translateX(120%);opacity:0;transition:transform 0.3s cubic-bezier(0.22,1,0.36,1),opacity 0.2s}
+  #cx.open{transform:translateX(0);opacity:1}
+  .cxc{position:absolute;top:10px;right:10px;width:26px;height:26px;border-radius:5px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.06);color:rgba(255,255,255,0.3);font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:5}
+  .cxc:hover{color:#fff}
+  .cxh{padding:20px 20px 14px;border-bottom:1px solid rgba(255,255,255,0.05);position:relative;overflow:hidden}
+  .cxg{position:absolute;top:-20px;right:-20px;width:90px;height:90px;border-radius:50%;filter:blur(45px);opacity:0.1;pointer-events:none}
+  .cxt{font:700 7px var(--mono);text-transform:uppercase;letter-spacing:2.5px;margin-bottom:5px}
+  .cxn{font:700 20px var(--sans);color:#fff;line-height:1.15;letter-spacing:-0.3px}
+  .cxb{flex:1;overflow-y:auto;padding:16px 20px}
+  .cxb::-webkit-scrollbar{width:2px}
+  .cxb::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.06);border-radius:2px}
+  .cxd{font:300 12px var(--sans);color:rgba(255,255,255,0.4);line-height:1.7;margin-bottom:14px;padding-left:10px;border-left:2px solid rgba(255,255,255,0.05)}
+  .cxs{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:rgba(255,255,255,0.03);border-radius:6px;overflow:hidden;margin-bottom:12px}
+  .cxsi{background:rgba(4,6,16,0.9);padding:10px 12px}
+  .cxsk{font:400 7px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:3px}
+  .cxsv{font:700 13px var(--sans)}
+  .cxdr{display:block;width:calc(100% - 28px);margin:0 14px 14px;padding:11px;border:none;border-radius:6px;font:700 9px var(--mono);text-transform:uppercase;letter-spacing:2px;cursor:pointer;color:var(--bg)}
+  .cxdr:hover{filter:brightness(1.15)}
+
+  /* BC */
+  #bc{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;opacity:0.2;transition:opacity 0.3s;pointer-events:auto}
+  #bc:hover{opacity:1}
+  .bcb{font:500 9px var(--mono);padding:3px 7px;background:none;border:none;cursor:pointer;text-transform:uppercase;letter-spacing:1.5px;color:var(--dim);border-radius:3px;transition:all .12s}
+  .bcb:hover{background:rgba(255,255,255,0.05);color:var(--text)}
+  .bcb.act{color:var(--text)}
+  .bcs{color:rgba(255,255,255,0.06);font-size:8px;margin:0 1px}
+</style>
+</head>
+<body>
+<div id="sphere"></div>
+
+<div id="ax">
+  <div id="ax-line"></div>
+  <div id="fish"></div>
+  <div id="lens"></div>
+  <div id="scan-line"></div>
+  <div class="sc-lbl" style="top:40px;color:var(--cyan)">Далечно</div>
+  <div class="sc-lbl" style="bottom:40px;color:var(--amber)">Близко</div>
+</div>
+
+<div id="cx"><button class="cxc" onclick="closeCx()">×</button><div id="cxi"></div></div>
+<div id="bc"></div>
+
+<script>
+// ═══════════════════════════════════════
+// DATA — Solar System, real values
+// ═══════════════════════════════════════
+const CATS = {
+  star:    {c:'#fef3c7',label:'Звезда'},
+  rocky:   {c:'#a78bfa',label:'Скалиста'},
+  gas:     {c:'#fb923c',label:'Газов гигант'},
+  ice:     {c:'#38bdf8',label:'Леден гигант'},
+  dwarf:   {c:'#94a3b8',label:'Джудже'},
+  belt:    {c:'#64748b',label:'Пояс'},
+  moon:    {c:'#d1d5db',label:'Спътник'},
+};
+
+// position: 0=далечно(top), 1=близко(bottom). We reverse — Sun at top, Neptune at bottom
+// We use log scale for AU to make inner planets not squished
+function auToPos(au) {
+  // log scale: 0 AU → 0, 30 AU → 1
+  if(au <= 0) return 0.02;
+  return Math.log(1 + au * 8) / Math.log(1 + 30 * 8);
+}
+
+const SOLAR = {
+  id:'solar',n:'Слънчева система',t:'system',
+  s:{type:'G2V',age:'4.6 Gyr',planets:'8',dwarfs:'5'},
+  d:'Слънчева система — 8 планети, 5 джуджета, стотици луни и милиони малки тела.',
+  ch:[
+    {id:'sun',  n:'Слънце',     cat:'star', au:0,     s:{type:'G2V',mass:'1.0 M☉',R:'696,340 km',T:'5,778 K',age:'4.6 Gyr',luminosity:'1.0 L☉'},d:'Жълто джудже, тип G2V. 99.86% от масата на системата. Ядрена фузия: водород → хелий. Възраст 4.6 милиарда години.'},
+    {id:'mer',  n:'Меркурий',   cat:'rocky',au:0.39,  s:{R:'2,440 km',mass:'0.055 M⊕',T:'167°C avg',period:'88 d',moons:'0'},d:'Най-малката и най-близка до Слънцето. Без атмосфера. Дневна T: 430°C, нощна: -180°C. Кратер Калорис — 1,550 km.'},
+    {id:'ven',  n:'Венера',     cat:'rocky',au:0.72,  s:{R:'6,052 km',mass:'0.815 M⊕',T:'464°C',period:'225 d',atm:'CO₂ 96.5%',pressure:'92 atm'},d:'Адска парникова атмосфера. Повърхностна T: 464°C — най-горещата планета. Обратна ротация (243 d). Облаци от сярна киселина.'},
+    {id:'ear',  n:'Земя',       cat:'rocky',au:1.0,   s:{R:'6,371 km',mass:'1.0 M⊕',T:'15°C avg',period:'365.25 d',moons:'1',atm:'N₂ 78%, O₂ 21%',water:'71%'},d:'Единствената известна планета с живот. Течна вода, магнитно поле, тектоника. 1 AU от Слънцето.',
+      ch:[
+        {id:'moon',n:'Луна',cat:'moon',au:0.00257,s:{R:'1,737 km',mass:'0.012 M⊕',dist:'384,400 km',period:'27.3 d'},d:'Tidally locked. Формирана от гигантски сблъсък (Theia). 6-ма хора са ходили на повърхността.'},
+      ]},
+    {id:'mars', n:'Марс',       cat:'rocky',au:1.52,  s:{R:'3,390 km',mass:'0.107 M⊕',T:'-65°C avg',period:'687 d',moons:'2',atm:'CO₂ 95%'},d:'Червената планета. Olympus Mons — най-високият вулкан (21.9 km). Valles Marineris — 4,000 km каньон. Rovers: Curiosity, Perseverance.',
+      ch:[
+        {id:'phobos',n:'Фобос',cat:'moon',au:0.0000628,s:{R:'11.3 km',period:'7.65 h'},d:'Неправилна форма. Орбитата се свива — ще се разруши за 50M години.'},
+        {id:'deimos',n:'Деймос',cat:'moon',au:0.000157,s:{R:'6.2 km',period:'30.3 h'},d:'По-малкият спътник. Гладка повърхност от реголит.'},
+      ]},
+    {id:'ast',  n:'Астероиден пояс',cat:'belt',au:2.7, s:{span:'2.1 – 3.3 AU',mass:'~4% Луната',largest:'Церес (940 km)'},d:'Между Марс и Юпитер. ~1.1 милиона обекта > 1 km. Церес е класифициран като джуджеста планета.'},
+    {id:'jup',  n:'Юпитер',     cat:'gas',  au:5.2,   s:{R:'69,911 km',mass:'317.8 M⊕',T:'-110°C',period:'11.86 yr',moons:'95',rings:'Да'},d:'Най-масивната планета. Голямото червено петно — буря от 400+ години. Магнитно поле 20,000× Земното. 95 известни спътника.',
+      ch:[
+        {id:'io',n:'Йо',cat:'moon',au:0.00282,s:{R:'1,822 km',volcanos:'400+'},d:'Най-вулканично активното тяло. Приливни сили от Юпитер.'},
+        {id:'europa',n:'Европа',cat:'moon',au:0.00449,s:{R:'1,561 km',ocean:'100 km deep'},d:'Подледен океан. Топ кандидат за извънземен живот. Europa Clipper мисия 2024.'},
+        {id:'ganymede',n:'Ганимед',cat:'moon',au:0.00716,s:{R:'2,634 km',note:'Най-голям спътник'},d:'По-голям от Меркурий. Собствено магнитно поле.'},
+        {id:'callisto',n:'Калисто',cat:'moon',au:0.01258,s:{R:'2,410 km',age:'4.5 Gyr'},d:'Най-кратерираната повърхност в Слънчевата система.'},
+      ]},
+    {id:'sat',  n:'Сатурн',     cat:'gas',  au:9.54,  s:{R:'58,232 km',mass:'95.2 M⊕',T:'-140°C',period:'29.46 yr',moons:'146',rings:'Видими'},d:'Пръстените — 99.9% воден лед. Ширина 282,000 km, дебелина само 10 m. 146 спътника — Титан с атмосфера.',
+      ch:[
+        {id:'titan',n:'Титан',cat:'moon',au:0.00817,s:{R:'2,575 km',atm:'N₂ 98%',lakes:'Метан/Етан'},d:'Единственият спътник с плътна атмосфера. Метанови езера и реки. Huygens кацна 2005.'},
+        {id:'enceladus',n:'Енцелад',cat:'moon',au:0.00159,s:{R:'252 km',geysers:'Да'},d:'Гейзери от воден лед. Подповърхностен океан. Органични молекули — кандидат за живот.'},
+      ]},
+    {id:'ura',  n:'Уран',       cat:'ice',  au:19.2,  s:{R:'25,362 km',mass:'14.5 M⊕',T:'-195°C',period:'84 yr',moons:'28',tilt:'97.8°'},d:'Наклон 97.8° — "лежи на една страна". Леден гигант с водород, хелий, метан. Метанът дава синьо-зеления цвят.'},
+    {id:'nep',  n:'Нептун',     cat:'ice',  au:30.06, s:{R:'24,622 km',mass:'17.1 M⊕',T:'-200°C',period:'165 yr',moons:'16',wind:'2,100 km/h'},d:'Най-силни ветрове — до 2,100 km/h. Тритон орбитира в обратна посока — вероятно пленен обект от Kuiper Belt.'},
+    {id:'kuip', n:'Пояс на Кайпер',cat:'belt',au:35,  s:{span:'30 – 50 AU',objects:'100,000+',notable:'Плутон, Ерида, Макемаке'},d:'Дискообразен регион отвъд Нептун. Съдържа Плутон, Ерида, Хаумеа. Източник на късопериодични комети.'},
+    {id:'pluto',n:'Плутон',     cat:'dwarf',au:39.5,  s:{R:'1,188 km',mass:'0.002 M⊕',T:'-229°C',period:'248 yr',moons:'5'},d:'Преокласифициран от планета на джуджеста планета (2006). Сърцевидна равнина Sputnik Planitia. New Horizons flyby 2015.'},
+  ]
+};
+
+// ═══ STATE ═══
+let path = [SOLAR];
+let selId = null;
+let lensPos = 0.35; // start near Earth
+let lastLens = lensPos;
+const ATOP=30, ABOT=30;
+const cur=()=>path[path.length-1];
+
+// ═══ LAYOUT ═══
+let items = []; // {id,y,node,stagger,color,catLabel}
+
+function layout(){
+  const node=cur();
+  items=[];
+  if(!node.ch||!node.ch.length) return;
+
+  node.ch.forEach((ch,i)=>{
+    const cat = CATS[ch.cat] || {c:'#888',label:'?'};
+    let y;
+    if(ch.au !== undefined){
+      y = auToPos(ch.au);
+    } else {
+      y = (i+0.5)/node.ch.length;
+    }
+    items.push({
+      id:ch.id, y, node:ch,
+      stagger: i%2===0?'L':'R',
+      color: cat.c, catLabel: cat.label
+    });
+  });
+}
+
+// ═══ DOM BUILD ═══
+const ax = document.getElementById('ax');
+let lblEls=[], tkEls=[];
+
+function getR(){ const h=innerHeight; return {t:ATOP,b:h-ABOT,h:h-ATOP-ABOT}; }
+function n2px(n){ const r=getR(); return r.t+n*r.h; }
+function px2n(p){ const r=getR(); return Math.max(0,Math.min(1,(p-r.t)/r.h)); }
+
+function build(){
+  // Clear
+  lblEls.forEach(e=>e.remove()); lblEls=[];
+  tkEls.forEach(e=>e.remove()); tkEls=[];
+  layout();
+
+  // Ticks — denser toward bottom (close)
+  for(let i=0;i<40;i++){
+    const t=Math.pow(i/39,0.65);
+    const tk=document.createElement('div');
+    tk.className='tk';
+    tk.style.top=n2px(t)+'px';
+    tk.style.background=`linear-gradient(to right,transparent,rgba(255,255,255,${0.02+t*0.06}),transparent)`;
+    ax.appendChild(tk);
+    tkEls.push(tk);
+  }
+
+  // Labels
+  items.forEach((it,i)=>{
+    const el=document.createElement('div');
+    el.className='lb';
+    const baseLeft = it.stagger==='L' ? 42 : 56;
+    el.style.left=baseLeft+'px';
+    el.dataset.id=it.id;
+    el.onclick=(e)=>{e.stopPropagation();openCx(it.id);};
+
+    // connector
+    const conn=document.createElement('div');
+    conn.className='lb-conn';
+    conn.style.background=it.color;
+    conn.style.width=(it.stagger==='L'?'12px':'6px');
+    el.appendChild(conn);
+
+    // dot
+    const dot=document.createElement('div');
+    dot.className='lb-dot';
+    dot.style.background=it.color;
+    dot.style.boxShadow=`0 0 5px ${it.color}`;
+    el.appendChild(dot);
+
+    // name
+    const nm=document.createElement('span');
+    nm.className='lb-name';
+    nm.style.color=it.color;
+    nm.textContent=it.node.n;
+    el.appendChild(nm);
+
+    // AU distance
+    if(it.node.au !== undefined && it.node.au > 0){
+      const aul=document.createElement('span');
+      aul.className='lb-au';
+      aul.textContent=it.node.au+' AU';
+      el.appendChild(aul);
+    }
+
+    // category badge
+    const badge=document.createElement('span');
+    badge.className='lb-cat';
+    badge.style.color=it.color;
+    badge.style.borderColor=it.color;
+    badge.textContent=it.catLabel;
+    el.appendChild(badge);
+
+    ax.appendChild(el);
+    lblEls.push(el);
+  });
+
+  update();
+  buildBC();
+}
+
+// ═══ UPDATE VISUALS ═══
+function update(){
+  const r=getR();
+  const lpx=n2px(lensPos);
+  const fishR=r.h*0.18;
+
+  // Lens
+  document.getElementById('lens').style.top=lpx+'px';
+  document.getElementById('scan-line').style.top=lpx+'px';
+
+  // Fisheye zone
+  const fish=document.getElementById('fish');
+  fish.style.top=(lpx-fishR)+'px';
+  fish.style.height=(fishR*2)+'px';
+
+  // Labels
+  items.forEach((it,i)=>{
+    const el=lblEls[i]; if(!el) return;
+    const ipx=n2px(it.y);
+    const dist=Math.abs(ipx-lpx);
+    const maxD=r.h*0.45;
+
+    // Opacity — exponential fade
+    const prox=1-Math.min(dist/maxD,1);
+    const op=Math.pow(prox,2.2);
+    el.style.opacity=Math.max(0.03,op);
+
+    // Fisheye push
+    let dy=ipx;
+    if(dist<fishR){
+      const push=(1-dist/fishR)*22*(ipx>lpx?1:-1);
+      dy=ipx+push;
+    }
+    el.style.top=dy+'px';
+
+    // Scale
+    const sc=0.82+prox*0.18;
+    el.style.transform=`translateY(-50%) scale(${sc})`;
+
+    // Active
+    el.classList.toggle('on',it.id===selId);
+
+    // AU visibility
+    const aul=el.querySelector('.lb-au');
+    if(aul) aul.style.opacity=prox>0.35?'1':'0';
+    const badge=el.querySelector('.lb-cat');
+    if(badge) badge.style.opacity=prox>0.4?'0.35':'0';
+  });
+}
+
+// ═══ GHOSTS ═══
+function ghost(name,yPx,col){
+  const g=document.createElement('div');
+  g.className='gh';
+  g.textContent=name;
+  g.style.top=yPx+'px';
+  g.style.left='60px';
+  g.style.color=col;
+  g.style.opacity='0.2';
+  ax.appendChild(g);
+  requestAnimationFrame(()=>g.style.opacity='0');
+  setTimeout(()=>g.remove(),220);
+}
+
+// ═══ SCROLL ═══
+ax.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const d=e.deltaY*0.0006;
+
+  // Viscosity near objects
+  let visc=1;
+  items.forEach(it=>{
+    const gap=Math.abs(it.y-lensPos);
+    if(gap<0.025) visc=0.25+gap/0.025*0.75;
+  });
+
+  lastLens=lensPos;
+  lensPos=Math.max(0,Math.min(1,lensPos+d*visc));
+
+  // Ghosts on speed
+  const speed=Math.abs(lensPos-lastLens);
+  if(speed>0.005){
+    items.forEach(it=>{
+      const ipx=n2px(it.y),lpx=n2px(lensPos);
+      if(Math.abs(ipx-lpx)<70) ghost(it.node.n,ipx,it.color);
+    });
+  }
+  update();
+},{passive:false});
+
+let dragging=false;
+ax.addEventListener('mousedown',e=>{
+  dragging=true;
+  lensPos=px2n(e.clientY);
+  document.getElementById('lens').classList.add('hot');
+  update();
+});
+window.addEventListener('mousemove',e=>{
+  if(!dragging)return;
+  lastLens=lensPos;
+  lensPos=px2n(e.clientY);
+  const speed=Math.abs(lensPos-lastLens);
+  if(speed>0.003){
+    items.forEach(it=>{
+      const ipx=n2px(it.y),lpx=n2px(lensPos);
+      if(Math.abs(ipx-lpx)<50) ghost(it.node.n,ipx,it.color);
+    });
+  }
+  update();
+});
+window.addEventListener('mouseup',()=>{
+  if(!dragging)return;
+  dragging=false;
+  document.getElementById('lens').classList.remove('hot');
+  // Snap
+  let near=null,nd=Infinity;
+  items.forEach(it=>{const d=Math.abs(it.y-lensPos);if(d<nd){nd=d;near=it;}});
+  if(near&&nd<0.04){lensPos=near.y;update();}
+});
+
+// ═══ CODEX ═══
+function openCx(id){
+  selId=id;
+  const node=cur();
+  const item=(node.ch||[]).find(c=>c.id===id);
+  if(!item)return;
+
+  const cat=CATS[item.cat]||{c:'#888'};
+  const c=cat.c;
+  const hasCh=item.ch&&item.ch.length>0;
+  const cx=document.getElementById('cxi');
+
+  let h=`<div class="cxh"><div class="cxg" style="background:${c}"></div>
+    <div class="cxt" style="color:${c}">${cat.label||''}</div>
+    <div class="cxn">${item.n}</div></div><div class="cxb">`;
+  if(item.d) h+=`<div class="cxd">${item.d}</div>`;
+  if(item.s){
+    h+=`<div class="cxs">`;
+    Object.entries(item.s).forEach(([k,v])=>{
+      h+=`<div class="cxsi"><div class="cxsk">${k}</div><div class="cxsv">${v}</div></div>`;
+    });
+    h+=`</div>`;
+  }
+  h+=`</div>`;
+  if(hasCh) h+=`<button class="cxdr" style="background:${c}" id="cxd">Drill → ${item.ch.length} обекта</button>`;
+
+  cx.innerHTML=h;
+  document.getElementById('cx').classList.add('open');
+  if(hasCh) document.getElementById('cxd').onclick=()=>drillIn(item);
+  update();
+}
+
+function closeCx(){selId=null;document.getElementById('cx').classList.remove('open');update();}
+
+// ═══ NAV ═══
+function drillIn(node){
+  if(!node.ch||!node.ch.length)return;
+  path.push(node);selId=null;lensPos=0.3;closeCx();build();
+}
+function drillOut(){if(path.length<=1)return;path.pop();selId=null;lensPos=0.3;closeCx();build();}
+function goHome(){if(path.length<=1)return;path=[SOLAR];selId=null;lensPos=0.3;closeCx();build();}
+function navTo(i){if(i>=path.length-1)return;path=path.slice(0,i+1);selId=null;lensPos=0.3;closeCx();build();}
+
+function buildBC(){
+  const bc=document.getElementById('bc');bc.innerHTML='';
+  path.forEach((nd,i)=>{
+    if(i>0){const s=document.createElement('span');s.className='bcs';s.textContent='›';bc.appendChild(s);}
+    const b=document.createElement('button');b.className='bcb'+(i===path.length-1?' act':'');
+    b.textContent=nd.n;b.onclick=()=>navTo(i);bc.appendChild(b);
+  });
+}
+
+// ═══ KEYS ═══
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if(selId){closeCx();return;}drillOut();}
+  if((e.key==='h'||e.key==='H')&&!e.ctrlKey)goHome();
+});
+window.addEventListener('resize',()=>update());
+
+build();
+</script>
+</body>
+</html>

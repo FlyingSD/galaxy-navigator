@@ -14,6 +14,7 @@ import { PLANETS } from './data/planets';
 import { flyToTarget } from './core/flyTo';
 import { SolarCompass } from './components/ui/SolarCompass';
 import { MainHUD } from './components/ui/MainHUD';
+import { ScaleSlider } from './components/ui/ScaleSlider';
 import { DetailPanel } from './components/ui/DetailPanel';
 import { GalacticCoordinates } from './components/ui/GalacticCoordinates';
 import { PlanetContextBar } from './components/ui/PlanetContextBar';
@@ -110,6 +111,14 @@ function App() {
       if (e.key === 'm' || e.key === 'M') {
         e.preventDefault();
         useMinimapStore.getState().toggle();
+        return;
+      }
+
+      // S — toggle Scale Slider (Спектрална лента)
+      if (e.key === 's' || e.key === 'S') {
+        if (document.activeElement?.tagName === 'INPUT') return;
+        e.preventDefault();
+        usePanelStore.getState().toggle('scale-nav');
         return;
       }
     };
@@ -229,6 +238,7 @@ function App() {
 
       {/* ═══ MAIN HUD — left panel ═══ */}
       <MainHUD />
+      <ScaleSlider />
 
       {/* ═══ DETAIL PANEL — right, opens on object selection ═══ */}
       <DetailPanel />

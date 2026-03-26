@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type PanelId = 'atlas' | 'codex' | 'poi' | 'info' | 'telemetry' | 'breadcrumb' | 'scale';
+export type PanelId = 'atlas' | 'codex' | 'poi' | 'info' | 'telemetry' | 'breadcrumb' | 'scale' | 'scale-nav';
 export type PanelState = 'hidden' | 'minimized' | 'open';
 export type PanelPosition = 'left' | 'right' | 'bottom';
 
@@ -18,6 +18,7 @@ export const PANEL_CONFIG: Record<PanelId, PanelConfig> = {
   telemetry:  { position: 'bottom', title: 'WARP TELEMETRY' },
   breadcrumb: { position: 'bottom', title: 'LOCATION' },
   scale:      { position: 'right',  title: 'МАЩАБ' },
+  'scale-nav': { position: 'left',   title: 'СПЕКТРАЛНА ЛЕНТА', exclusive: true },
 };
 
 const SMALL_SCREEN_WIDTH = 1400;
@@ -55,7 +56,7 @@ interface PanelStore {
 
 const INITIAL_PANELS: Record<PanelId, PanelState> = {
   atlas: 'open', codex: 'hidden', poi: 'hidden', info: 'hidden',
-  telemetry: 'hidden', breadcrumb: 'hidden', scale: 'hidden',
+  telemetry: 'hidden', breadcrumb: 'hidden', scale: 'hidden', 'scale-nav': 'hidden',
 };
 
 const ALL_PANEL_IDS = Object.keys(PANEL_CONFIG) as PanelId[];
