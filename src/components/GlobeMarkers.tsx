@@ -1,9 +1,10 @@
 /**
- * GlobeMarkers — InstancedMesh hex markers on the holographic globe.
+ * GlobeMarkers — InstancedMesh hex EDGE markers on the holographic globe.
  *
- * ONE draw call for ALL markers. Hex geometry (CircleGeometry 6 segments).
- * Per-instance: position on sphere, scale (dot-product culling), color (distance from origin).
- * Single useFrame for all instances. Single Html tooltip for hovered instance.
+ * Each marker is a hexagonal RING (edges only, no fill).
+ * Color by distance from solar system: amber(near) → cyan(mid) → blue(far).
+ * Depth offset: near hexes at r=5.05, far at r=4.95 (topographic effect).
+ * ONE draw call. Single useFrame for dot-product culling.
  */
 import { useRef, useMemo, useState, useCallback, useEffect } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
@@ -14,20 +15,28 @@ import { useDispose } from '../hooks/useDispose';
 
 // ── Constants ────────────────────────────────────────────────────────────
 
-const HEX_RADIUS = 0.35;
-const HEX_SEGMENTS = 6; // hexagon
-const GLOBE_R = 5.02; // slightly above sphere surface
+const HEX_OUTER = 0.45;
+const HEX_INNER = 0.38; // thin ring = edge-only hex
+const HEX_SEGMENTS = 6;
+const GLOBE_R_NEAR = 5.08;  // close to solar system — "pops out"
+const GLOBE_R_FAR = 4.92;   // far from solar system — "sinks in"
 
-// ── Scratch objects (module-level, zero allocation in useFrame) ──────────
+// ── Scratch (module-level, zero alloc in useFrame) ───────────────────────
 
 const _dummy = new THREE.Object3D();
-const _camDir = new THREE.Vector3();
+const _camPos = new THREE.Vector3();
+const _globeCenter = new THREE.Vector3();
 const _color = new THREE.Color();
 
-// Colors by distance from origin (solar system)
-const COLOR_NEAR = new THREE.Color('#ffd740'); // amber — close
-const COLOR_MID = new THREE.Color('#00e5ff');  // cyan — medium
-const COLOR_FAR = new THREE.Color('#304060');  // dark blue — far
+// Distance-based colors
+const COLOR_NEAR = new THREE.Color('#ff9920'); // amber
+const COLOR_MID = new THREE.Color('#00e5ff');  // cyan
+const COLOR_FAR = new THREE.Color('#2244aa');  // deep blue
+
+const TYPE_SYMBOLS: Record<string, string> = {
+  constellation: '⟡', system: '✦', star: '★', planet: '●',
+  nebula: '◈', dso: '◇', info: '◎', galaxy: '☉',
+};
 
 // ── Types ────────────────────────────────────────────────────────────────
 
@@ -43,113 +52,125 @@ interface GlobeMarkersProps {
 export function GlobeMarkers({ nodes, selectedId, onClick, onDoubleClick }: GlobeMarkersProps) {
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-
   const count = nodes.length;
 
-  // Hex geometry — flat hexagon
-  const geo = useMemo(() => {
-    const g = new THREE.CircleGeometry(HEX_RADIUS, HEX_SEGMENTS);
-    return g;
-  }, []);
+  // Hex RING geometry — edges only, no fill
+  const geo = useMemo(() => new THREE.RingGeometry(HEX_INNER, HEX_OUTER, HEX_SEGMENTS), []);
   useDispose(geo);
 
-  // Material — additive, transparent
+  // Material — additive glow, NO fill
   const mat = useMemo(() => new THREE.MeshBasicMaterial({
+    color: 0x00e5ff,
     transparent: true,
-    opacity: 0.8,
+    opacity: 0.9,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
-    vertexColors: true,
   }), []);
   useDispose(mat);
 
-  // Pre-compute per-instance data: positions on sphere, normals, distance from origin
+  // Pre-compute: position (with depth offset), normal, distance, color
   const instanceData = useMemo(() => {
-    // Solar system position on unit sphere (for distance calc)
-    const solarPos = nodes.find((n) => n.id === 'solar-system')?.position ?? [0, 0, 1];
-    const solarVec = new THREE.Vector3(...solarPos);
+    const solarNode = nodes.find((n) => n.id === 'solar-system');
+    const solarDir = solarNode
+      ? new THREE.Vector3(...solarNode.position).normalize()
+      : new THREE.Vector3(0, 0, 1);
 
     return nodes.map((node) => {
       const [px, py, pz] = node.position;
-      const pos = new THREE.Vector3(px * GLOBE_R, py * GLOBE_R, pz * GLOBE_R);
-      const normal = new THREE.Vector3(px, py, pz).normalize();
-      // Distance from solar system on unit sphere (0 = same position, 2 = opposite)
-      const dist = new THREE.Vector3(px, py, pz).distanceTo(solarVec);
-      return { pos, normal, dist };
+      const dir = new THREE.Vector3(px, py, pz).normalize();
+
+      // Distance from solar system on unit sphere (0..2)
+      const dist = dir.distanceTo(solarDir);
+      const t = Math.min(1, dist / 1.8); // normalize to 0..1
+
+      // Depth offset: near = pops out, far = sinks in
+      const r = THREE.MathUtils.lerp(GLOBE_R_NEAR, GLOBE_R_FAR, t);
+      const pos = dir.clone().multiplyScalar(r);
+      const normal = dir.clone();
+
+      // Color by distance
+      if (t < 0.5) {
+        _color.copy(COLOR_NEAR).lerp(COLOR_MID, t * 2);
+      } else {
+        _color.copy(COLOR_MID).lerp(COLOR_FAR, (t - 0.5) * 2);
+      }
+      const color = _color.clone();
+
+      return { pos, normal, color, r };
     });
   }, [nodes]);
 
-  // Color buffer for per-instance colors
-  const colorArray = useMemo(() => {
-    const arr = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      const t = Math.min(1, instanceData[i].dist / 2); // 0=near, 1=far
-      _color.copy(COLOR_NEAR).lerp(t < 0.5 ? COLOR_MID : COLOR_FAR, t < 0.5 ? t * 2 : (t - 0.5) * 2);
-      arr[i * 3] = _color.r;
-      arr[i * 3 + 1] = _color.g;
-      arr[i * 3 + 2] = _color.b;
-    }
-    return arr;
-  }, [count, instanceData]);
-
-  // Set instance colors
-  useEffect(() => {
-    if (!meshRef.current) return;
-    const colorAttr = new THREE.InstancedBufferAttribute(colorArray, 3);
-    meshRef.current.instanceColor = colorAttr;
-    meshRef.current.instanceColor.needsUpdate = true;
-  }, [colorArray, mat]);
-
-  // Set initial transforms
+  // Set initial transforms + colors
   useEffect(() => {
     if (!meshRef.current) return;
     for (let i = 0; i < count; i++) {
-      const { pos } = instanceData[i];
+      const { pos, color } = instanceData[i];
       _dummy.position.copy(pos);
-      // Orient hex tangent to sphere (face outward)
-      _dummy.lookAt(0, 0, 0);
+      _dummy.lookAt(0, 0, 0); // tangent to sphere
       _dummy.scale.setScalar(1);
       _dummy.updateMatrix();
       meshRef.current.setMatrixAt(i, _dummy.matrix);
+      meshRef.current.setColorAt(i, color);
     }
     meshRef.current.instanceMatrix.needsUpdate = true;
+    if (meshRef.current.instanceColor) {
+      meshRef.current.instanceColor.needsUpdate = true;
+    }
   }, [count, instanceData]);
 
-  // ── useFrame: dot-product culling + selected pulse ─────────────────────
+  // ── useFrame: dot-product culling ──────────────────────────────────────
 
   useFrame(({ camera }) => {
     if (!meshRef.current) return;
 
-    // Camera direction (from camera toward globe center)
-    _camDir.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    // Direction from globe center to camera
+    _camPos.copy(camera.position);
+    _globeCenter.set(0, 0, 0); // globe group is at this position in Hud local space
+    _camPos.sub(_globeCenter).normalize();
+
+    let needsColorUpdate = false;
 
     for (let i = 0; i < count; i++) {
-      const { pos, normal: nrm } = instanceData[i];
+      const { pos, normal, color } = instanceData[i];
 
-      // Dot product: front-facing > 0, back-facing < 0
-      const dot = nrm.dot(_camDir);
-      const visible = dot < -0.05; // negative means facing camera (normal points outward, cam looks inward)
+      // Front-facing: normal aligns with camera direction
+      const dot = normal.dot(_camPos);
+      const visible = dot > 0.05;
 
       _dummy.position.copy(pos);
       _dummy.lookAt(0, 0, 0);
 
       if (!visible) {
-        _dummy.scale.setScalar(0.001); // hide
+        _dummy.scale.setScalar(0.001);
       } else {
-        // Scale: selected = pulse, hovered = bigger, normal = 1
         const isSelected = nodes[i].id === selectedId;
         const isHovered = i === hoveredIdx;
         let s = 1;
-        if (isSelected) s = 1.2 + Math.sin(Date.now() * 0.004) * 0.15;
-        else if (isHovered) s = 1.4;
+        if (isSelected) s = 1.3 + Math.sin(Date.now() * 0.004) * 0.1;
+        else if (isHovered) s = 1.5;
         _dummy.scale.setScalar(s);
+
+        // Highlight color on hover/select
+        if (isHovered) {
+          meshRef.current.setColorAt(i, new THREE.Color('#ffffff'));
+          needsColorUpdate = true;
+        } else if (isSelected) {
+          meshRef.current.setColorAt(i, new THREE.Color('#ffaa00'));
+          needsColorUpdate = true;
+        } else {
+          meshRef.current.setColorAt(i, color);
+        }
       }
 
       _dummy.updateMatrix();
       meshRef.current.setMatrixAt(i, _dummy.matrix);
     }
+
     meshRef.current.instanceMatrix.needsUpdate = true;
+    if (needsColorUpdate && meshRef.current.instanceColor) {
+      meshRef.current.instanceColor.needsUpdate = true;
+    }
   });
 
   // ── Pointer handlers ───────────────────────────────────────────────────
@@ -181,15 +202,10 @@ export function GlobeMarkers({ nodes, selectedId, onClick, onDoubleClick }: Glob
     }
   }, [nodes, onDoubleClick]);
 
-  // ── Tooltip for hovered instance ───────────────────────────────────────
+  // ── Tooltip ────────────────────────────────────────────────────────────
 
   const hoveredNode = hoveredIdx != null ? nodes[hoveredIdx] : null;
   const hoveredPos = hoveredIdx != null ? instanceData[hoveredIdx]?.pos : null;
-
-  const TYPE_SYMBOLS: Record<string, string> = {
-    constellation: '⟡', system: '✦', star: '★', planet: '●',
-    nebula: '◈', dso: '◇', info: '◎', galaxy: '☉',
-  };
 
   return (
     <>
@@ -202,10 +218,9 @@ export function GlobeMarkers({ nodes, selectedId, onClick, onDoubleClick }: Glob
         onPointerOut={handlePointerOut}
       />
 
-      {/* Single tooltip for hovered marker */}
       {hoveredNode && hoveredPos && (
         <Html
-          position={[hoveredPos.x, hoveredPos.y + HEX_RADIUS + 0.3, hoveredPos.z]}
+          position={[hoveredPos.x * 1.1, hoveredPos.y * 1.1 + 0.4, hoveredPos.z * 1.1]}
           center
           distanceFactor={14}
           zIndexRange={[100, 0]}

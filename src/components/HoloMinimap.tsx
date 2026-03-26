@@ -1,12 +1,11 @@
 /**
  * HoloMinimap — Holographic navigation globe with recursive drill-down.
  *
- * One sphere, rebuilt on drill. SpaceNode tree drives data.
+ * VoronoiShell: plates ARE the sphere (no separate sphere mesh).
  * CameraControls for rotation + animated fly-to on drill.
- * GlobeMaterial shader: fresnel rim, grid, scanlines.
- * GlobeBackdrop: dark vignette for scene separation.
+ * SpaceNode tree drives data at every level.
  */
-import { useRef, useMemo, useCallback, useEffect, useState } from 'react';
+import { useRef, useCallback, useEffect, useState, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Hud, PerspectiveCamera, CameraControls } from '@react-three/drei';
 import type CameraControlsImpl from 'camera-controls';
@@ -14,10 +13,7 @@ import * as THREE from 'three';
 import { useAppStore } from '../stores/useAppStore';
 import { useMinimapStore } from '../stores/useMinimapStore';
 import { usePanelStore } from '../stores/usePanelStore';
-import { useDispose } from '../hooks/useDispose';
-import { GlobeMaterial } from './GlobeMaterial';
-import { GlobeBackdrop } from './GlobeBackdrop';
-import { GlobeMarkers } from './GlobeMarkers';
+import { VoronoiShell } from './VoronoiShell';
 import { getGalaxyTree, resolveNode, type SpaceNode } from '../core/spaceTree';
 import {
   flyToConstellation,
@@ -29,10 +25,9 @@ import { HR_TO_SYSTEM } from '../data/starSystems';
 
 // ── Constants ────────────────────────────────────────────────────────────
 
-const GLOBE_RADIUS = 5;
-const GLOBE_SEGMENTS = 64;
-const DEFAULT_CAM_POS: [number, number, number] = [0, 4, 15];
-const GLOBE_CENTER: [number, number, number] = [0, -3, 0];
+const DEFAULT_CAM_POS: [number, number, number] = [0, 0, 15];
+const GLOBE_CENTER: [number, number, number] = [0, 0, 0];
+const DRILL_CAM_DIST = 15; // same distance as overview — globe stays same size
 
 // ── Scratch ──────────────────────────────────────────────────────────────
 
@@ -61,21 +56,17 @@ function HoloMinimapInner() {
   const tree = useMemo(() => getGalaxyTree(), []);
   const currentNode = useMemo(() => resolveNode(tree, drillPath), [tree, drillPath]);
 
-  // Staggered marker appear — brief delay on drill change
-  const [markersVisible, setMarkersVisible] = useState(true);
+  // Staggered shell appear on drill change
+  const [shellVisible, setShellVisible] = useState(true);
   const drillKey = drillPath.join('/');
   useEffect(() => {
-    setMarkersVisible(false);
-    const t = setTimeout(() => setMarkersVisible(true), 150);
+    setShellVisible(false);
+    const t = setTimeout(() => setShellVisible(true), 120);
     return () => clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drillKey]);
 
-  // Sphere geometry (reused)
-  const sphereGeo = useMemo(() => new THREE.SphereGeometry(GLOBE_RADIUS, GLOBE_SEGMENTS, GLOBE_SEGMENTS), []);
-  useDispose(sphereGeo);
-
-  // ── Scale animation (expand from 0) ────────────────────────────────────
+  // ── Scale animation (expand from 0 on mount) ──────────────────────────
 
   useFrame((_, dt) => {
     if (!groupRef.current) return;
@@ -87,7 +78,7 @@ function HoloMinimapInner() {
 
   useEffect(() => { scaleProgress.current = 0; }, []);
 
-  // ── Camera fly-to on drill ─────────────────────────────────────────────
+  // ── Camera: initial position ───────────────────────────────────────────
 
   useEffect(() => {
     if (!controlsRef.current) return;
@@ -98,29 +89,24 @@ function HoloMinimapInner() {
     );
   }, []);
 
-  // Find the drilled child's position and fly camera there
+  // ── Camera: fly-to on drill change ─────────────────────────────────────
+
   useEffect(() => {
     if (!controlsRef.current) return;
     if (drillDepth > 0) {
-      // Find position of the last drilled node on its parent sphere
+      // Find drilled child's position on parent sphere → fly camera there
       const parentNode = drillDepth >= 2 ? resolveNode(tree, drillPath.slice(0, -1)) : tree;
       const childId = drillPath[drillPath.length - 1];
       const child = parentNode.children.find((c) => c.id === childId);
       const [px, py, pz] = child?.position ?? [0, 0, 1];
+      const dir = new THREE.Vector3(px, py, pz).normalize();
 
-      // Camera moves toward the marker — globe nearly fills screen
-      // Edges touch left panel + codex boundaries
-      const zoomDist = 15;
-      const camX = GLOBE_CENTER[0] + px * zoomDist;
-      const camY = GLOBE_CENTER[1] + py * zoomDist;
-      const camZ = GLOBE_CENTER[2] + pz * zoomDist;
       void controlsRef.current.setLookAt(
-        camX, camY, camZ,
+        dir.x * DRILL_CAM_DIST, dir.y * DRILL_CAM_DIST, dir.z * DRILL_CAM_DIST,
         GLOBE_CENTER[0], GLOBE_CENTER[1], GLOBE_CENTER[2],
         true,
       );
     } else {
-      // Overview
       void controlsRef.current.setLookAt(
         DEFAULT_CAM_POS[0], DEFAULT_CAM_POS[1], DEFAULT_CAM_POS[2],
         GLOBE_CENTER[0], GLOBE_CENTER[1], GLOBE_CENTER[2],
@@ -129,7 +115,8 @@ function HoloMinimapInner() {
     }
   }, [drillPath, drillDepth, tree]);
 
-  // Auto-collapse on flight
+  // ── Auto-collapse on flight ────────────────────────────────────────────
+
   const flyTarget = useAppStore((s) => s.flyTarget);
   useEffect(() => {
     if (flyTarget) useMinimapStore.getState().collapse();
@@ -137,30 +124,26 @@ function HoloMinimapInner() {
 
   // ── Handlers ───────────────────────────────────────────────────────────
 
-  const handleMarkerClick = useCallback((node: SpaceNode) => {
+  const handleClick = useCallback((node: SpaceNode) => {
     if (node.children.length > 0) {
-      // Has children → drill in
       useMinimapStore.getState().drillIn(node.id);
     } else {
-      // Leaf node → select for Codex
       useMinimapStore.getState().select(node.id);
     }
     usePanelStore.getState().open('atlas');
   }, []);
 
-  const handleMarkerDblClick = useCallback((node: SpaceNode) => {
+  const handleDblClick = useCallback((node: SpaceNode) => {
     useMinimapStore.getState().collapse();
-    // Navigate in 3D scene based on node type
     flyToNode(node);
   }, []);
 
-  // Determine node type for shader
-  const nodeType = currentNode.type === 'galaxy' ? 'galaxy' : currentNode.type;
+  // ── Render ─────────────────────────────────────────────────────────────
 
   return (
     <Hud renderPriority={3}>
-      <PerspectiveCamera makeDefault position={[0, 4, 15]} fov={40} />
-      <ambientLight intensity={0.1} />
+      <PerspectiveCamera makeDefault position={DEFAULT_CAM_POS} fov={40} />
+      <ambientLight intensity={0.15} />
 
       <CameraControls
         ref={controlsRef}
@@ -175,21 +158,14 @@ function HoloMinimapInner() {
       />
 
       <group ref={groupRef} position={GLOBE_CENTER} scale={[0, 0, 0]}>
-        {/* Dark backdrop — scene separation */}
-        <GlobeBackdrop radius={GLOBE_RADIUS} />
-
-        {/* Holographic sphere */}
-        <mesh geometry={sphereGeo} raycast={() => null}>
-          <GlobeMaterial depth={drillDepth} nodeType={nodeType} />
-        </mesh>
-
-        {/* Instanced hex markers — 1 draw call */}
-        {markersVisible && (
-          <GlobeMarkers
+        {/* The Voronoi plates ARE the globe */}
+        {shellVisible && (
+          <VoronoiShell
             nodes={currentNode.children}
             selectedId={selectedId}
-            onClick={handleMarkerClick}
-            onDoubleClick={handleMarkerDblClick}
+            drillDepth={drillDepth}
+            onClick={handleClick}
+            onDoubleClick={handleDblClick}
           />
         )}
       </group>
@@ -203,7 +179,6 @@ function flyToNode(node: SpaceNode): void {
   if (node.type === 'constellation') {
     flyToConstellation(node.id);
   } else if (node.type === 'system') {
-    // Find HR for this system to use flyToBrightStar
     const hr = Object.entries(HR_TO_SYSTEM).find(([, sysId]) => sysId === node.id)?.[0];
     if (hr) {
       const star = BRIGHT_STARS.find((s) => s.hr === Number(hr));
