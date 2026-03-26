@@ -14,7 +14,7 @@ import { PLANETS } from './data/planets';
 import { flyToTarget } from './core/flyTo';
 import { SolarCompass } from './components/ui/SolarCompass';
 import { MainHUD } from './components/ui/MainHUD';
-import { ScaleSlider } from './components/ui/ScaleSlider';
+import { SingularityAxis } from './components/ui/SingularityAxis';
 import { DetailPanel } from './components/ui/DetailPanel';
 import { GalacticCoordinates } from './components/ui/GalacticCoordinates';
 import { PlanetContextBar } from './components/ui/PlanetContextBar';
@@ -238,7 +238,7 @@ function App() {
 
       {/* ═══ MAIN HUD — left panel ═══ */}
       <MainHUD />
-      <ScaleSlider />
+      <SingularityAxis />
 
       {/* ═══ DETAIL PANEL — right, opens on object selection ═══ */}
       <DetailPanel />

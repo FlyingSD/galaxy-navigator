@@ -32,7 +32,7 @@ interface MinimapState {
 
 export const useMinimapStore = create<MinimapState>((set, get) => ({
   visible: false,
-  drillPath: ['galaxy'],
+  drillPath: ['galaxy', 'solar-system'],
   selectedId: null,
   highlightedId: null,
   globeInteracting: false,
@@ -63,7 +63,7 @@ export const useMinimapStore = create<MinimapState>((set, get) => ({
   },
 
   goHome: () => {
-    set({ drillPath: ['galaxy'], selectedId: null });
+    set({ drillPath: ['galaxy', 'solar-system'], selectedId: null });
   },
 
   select: (id) => {
@@ -83,7 +83,7 @@ export const useMinimapStore = create<MinimapState>((set, get) => ({
   },
 
   collapse: () => {
-    set({ visible: false, drillPath: ['galaxy'], selectedId: null, highlightedId: null });
+    set({ visible: false, drillPath: ['galaxy', 'solar-system'], selectedId: null, highlightedId: null });
   },
 }));
 
