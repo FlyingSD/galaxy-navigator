@@ -102,6 +102,7 @@ interface PlateData {
 interface VoronoiShellProps {
   nodes: SpaceNode[];
   selectedId: string | null;
+  highlightedId: string | null;
   drillDepth: number;
   onClick: (node: SpaceNode) => void;
   onDoubleClick: (node: SpaceNode) => void;
@@ -215,7 +216,7 @@ function buildPlates(nodes: SpaceNode[], radius: number): PlateData[] {
 
 // ── VoronoiShell component ───────────────────────────────────────────────
 
-export function VoronoiShell({ nodes, selectedId, drillDepth, onClick, onDoubleClick }: VoronoiShellProps) {
+export function VoronoiShell({ nodes, selectedId, highlightedId, drillDepth, onClick, onDoubleClick }: VoronoiShellProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const plateRefs = useRef<(THREE.Group | null)[]>([]);
   const edgeRefs = useRef<(THREE.LineSegments | null)[]>([]);
@@ -264,10 +265,11 @@ export function VoronoiShell({ nodes, selectedId, drillDepth, onClick, onDoubleC
 
       const isHovered = i === hoveredIdx;
       const isSelected = nodes[i]?.id === selectedId;
+      const isHighlighted = nodes[i]?.id === highlightedId;
 
-      // Target values
-      const targetPosT = isHovered ? 1 : isSelected ? 0.5 : 0;
-      const targetOpacityT = isHovered ? 1 : isSelected ? 0.7 : 0;
+      // Target values: hover > selected > highlighted > idle
+      const targetPosT = isHovered ? 1 : isSelected ? 0.5 : isHighlighted ? 0.3 : 0;
+      const targetOpacityT = isHovered ? 1 : isSelected ? 0.7 : isHighlighted ? 0.5 : 0;
 
       // Damp
       easing.damp(anim, 'posT', targetPosT, 0.15, dt);
@@ -278,21 +280,26 @@ export function VoronoiShell({ nodes, selectedId, drillDepth, onClick, onDoubleC
       _targetPos.copy(centroid).normalize().multiplyScalar(GLOBE_RADIUS * 0.04 * anim.posT);
       group.position.copy(_targetPos);
 
-      // Edge color: idle = LEVEL color, hover → identity (node type) color
+      // "You Are Here" — solar-system plate always glows its identity color
       const edgeMat = edgeSeg.material as THREE.LineBasicMaterial;
       const identity = plates[i].identityColor;
-      _levelColor.copy(pal.edgeColor);
-      // Lerp from level color toward identity color as hover increases
+      const isSolarSystem = nodes[i]?.id === 'solar-system';
+      const idTint = isSolarSystem ? 1.0 : 0.25; // solar = full identity, others = subtle tint
+
+      // Edge color: base = level color + identity tint, hover → full identity → white neon
+      _levelColor.copy(pal.edgeColor).lerp(identity, idTint);
       _levelColor.lerp(identity, anim.opacityT * 0.7);
-      // Then push toward white neon at full hover
       _hoverColor.setRGB(1, 1, 1);
       _levelColor.lerp(_hoverColor, anim.opacityT * 0.4);
       edgeMat.color.copy(_levelColor);
-      edgeMat.opacity = pal.edgeOpacity + anim.opacityT * (1.0 - pal.edgeOpacity);
+      edgeMat.opacity = isSolarSystem
+        ? 0.95 + anim.opacityT * 0.05
+        : pal.edgeOpacity + anim.opacityT * (1.0 - pal.edgeOpacity);
 
-      // Face: idle = dark level color, hover = identity color floods in
+      // Face: solar-system gets a warm glow, others stay dark
       const faceMat = faceMesh.material as THREE.MeshBasicMaterial;
-      faceMat.color.set(pal.faceColor).lerp(identity, anim.opacityT * pal.hoverFaceFlood);
+      const baseFaceFlood = isSolarSystem ? 0.15 : 0; // solar = always slightly lit
+      faceMat.color.set(pal.faceColor).lerp(identity, baseFaceFlood + anim.opacityT * pal.hoverFaceFlood);
       faceMat.opacity = pal.faceOpacity + anim.opacityT * 0.07;
     }
   });

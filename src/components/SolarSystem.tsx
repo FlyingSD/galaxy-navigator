@@ -277,6 +277,17 @@ function WebGLContextHandler() {
   return null;
 }
 
+/** Signals sceneReady after first rendered frame */
+function SceneReadySignal() {
+  const fired = useRef(false);
+  useFrame(() => {
+    if (fired.current) return;
+    fired.current = true;
+    useAppStore.getState().setSceneReady(true);
+  });
+  return null;
+}
+
 /** Single Canvas — one WebGL context, seamless transitions */
 export function SolarSystem() {
   return (
@@ -290,6 +301,7 @@ export function SolarSystem() {
         <AdaptiveDpr pixelated />
       </PerformanceMonitor>
       <WebGLContextHandler />
+      <SceneReadySignal />
       <CameraController />
       <SceneCompiler />
       <Suspense fallback={null}>

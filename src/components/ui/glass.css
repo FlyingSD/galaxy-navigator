@@ -900,3 +900,471 @@
   .briefing-title { font-size: 18px; letter-spacing: 0.08em; }
   .briefing-shortcuts { flex-direction: column; align-items: center; }
 }
+
+/* ================================================================
+   Landing Page — Cinematic Intro
+   ================================================================ */
+
+.landing-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #030508;
+  overflow: hidden;
+}
+
+/* ── Background layers ── */
+.landing-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.landing-bg-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 40%;
+  will-change: transform, opacity;
+  user-select: none;
+}
+
+.landing-bg-overlay {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 70% 80%, rgba(3, 5, 8, 0.6) 0%, transparent 50%),
+    radial-gradient(ellipse at 50% 100%, rgba(3, 5, 8, 0.95) 0%, transparent 55%),
+    radial-gradient(ellipse at 50% 0%, rgba(3, 5, 8, 0.85) 0%, transparent 45%),
+    linear-gradient(to bottom, rgba(3, 5, 8, 0.2) 0%, rgba(3, 5, 8, 0.7) 100%);
+}
+
+/* ── Scan line sweep — slow vertical pass ── */
+.landing-scanline {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    transparent calc(var(--scan-pos, 0%) - 2%),
+    rgba(62, 218, 224, 0.03) var(--scan-pos, 0%),
+    transparent calc(var(--scan-pos, 0%) + 2%),
+    transparent 100%
+  );
+  animation: landing-scanline-sweep 6s ease-in-out infinite;
+}
+
+/* ── Planet decoration — GPU-accelerated ── */
+.landing-planet {
+  position: absolute;
+  right: -60px;
+  bottom: -100px;
+  width: 520px;
+  height: 520px;
+  pointer-events: none;
+}
+
+/* Circular clip for the rotating texture */
+.landing-planet-clip {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  position: relative;
+  opacity: 0.55;
+}
+
+/* Wide texture strip that rotates via translateX (GPU-accelerated) */
+.landing-planet-texture {
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 300%;
+  height: 100%;
+  background-image: url('/textures/earth.jpg');
+  background-size: 33.33% 100%;
+  background-repeat: repeat-x;
+  animation: landing-planet-scroll 80s linear infinite;
+  will-change: transform;
+  filter: brightness(0.7) saturate(1.4);
+}
+
+/* Atmosphere rim — thin teal edge */
+.landing-planet-atmosphere {
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 2px solid rgba(62, 218, 224, 0.15);
+  box-shadow:
+    inset -60px -20px 80px rgba(3, 5, 8, 0.9),
+    0 0 40px rgba(62, 218, 224, 0.06);
+  pointer-events: none;
+}
+
+.landing-planet-glow {
+  position: absolute;
+  inset: -60px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%,
+    rgba(62, 218, 224, 0.06) 0%,
+    rgba(62, 150, 224, 0.02) 40%,
+    transparent 65%
+  );
+  filter: blur(30px);
+  animation: landing-glow-pulse 5s ease-in-out infinite alternate;
+}
+
+/* ── Content ── */
+.landing-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 0 24px;
+  max-width: 560px;
+}
+
+/* Status */
+.landing-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.landing-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e8a840;
+  box-shadow: 0 0 10px rgba(232, 168, 64, 0.7);
+  animation: landing-pulse 1.5s ease-in-out infinite;
+  transition: background 0.6s, box-shadow 0.6s;
+}
+
+.landing-dot-ready {
+  background: #3edae0;
+  box-shadow: 0 0 16px rgba(62, 218, 224, 0.9);
+  animation: landing-pulse-ready 2s ease-in-out infinite;
+}
+
+.landing-status-text {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: rgba(232, 168, 64, 0.8);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  transition: color 0.6s;
+}
+
+.landing-dot-ready ~ .landing-status-text {
+  color: rgba(62, 218, 224, 0.9);
+}
+
+/* Title */
+.landing-title {
+  font-size: 48px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.05;
+  color: #f0f2f8;
+  margin: 0 0 16px;
+  font-family: 'Outfit', system-ui, sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.landing-title-line {
+  display: block;
+  text-shadow:
+    0 0 60px rgba(62, 218, 224, 0.12),
+    0 2px 30px rgba(0, 0, 0, 0.6);
+}
+
+.landing-title-accent {
+  background: linear-gradient(135deg, #f0f2f8 30%, #3edae0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 30px rgba(62, 218, 224, 0.2));
+  animation: landing-title-shimmer 4s ease-in-out infinite alternate;
+}
+
+.landing-subtitle {
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.4);
+  margin: 0 0 40px;
+  font-family: 'Outfit', system-ui, sans-serif;
+  letter-spacing: 0.06em;
+}
+
+/* Hints */
+.landing-hints {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+.landing-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  transition: background 0.3s, border-color 0.3s;
+}
+
+.landing-hint:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(62, 218, 224, 0.15);
+}
+
+.landing-hint-icon {
+  font-size: 16px;
+  color: rgba(62, 218, 224, 0.6);
+  flex-shrink: 0;
+}
+
+.landing-hint-keys {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: rgba(62, 218, 224, 0.85);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+.landing-hint-label {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+/* Launch button */
+.landing-launch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 18px 48px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  cursor: not-allowed;
+  transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  opacity: 0.4;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Shimmer sweep on ready button */
+.landing-launch-ready::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(62, 218, 224, 0.08), transparent);
+  animation: landing-btn-shimmer 3s ease-in-out infinite;
+}
+
+.landing-launch-ready {
+  cursor: pointer;
+  opacity: 1;
+  background: linear-gradient(135deg, rgba(62, 218, 224, 0.1) 0%, rgba(62, 218, 224, 0.03) 100%);
+  border-color: rgba(62, 218, 224, 0.35);
+  box-shadow:
+    0 0 40px rgba(62, 218, 224, 0.1),
+    inset 0 0 20px rgba(62, 218, 224, 0.03);
+  animation: landing-btn-glow 3s ease-in-out infinite;
+}
+
+.landing-launch-ready:hover {
+  background: linear-gradient(135deg, rgba(62, 218, 224, 0.18) 0%, rgba(62, 218, 224, 0.06) 100%);
+  border-color: rgba(62, 218, 224, 0.5);
+  box-shadow:
+    0 0 60px rgba(62, 218, 224, 0.18),
+    inset 0 0 30px rgba(62, 218, 224, 0.05);
+}
+
+.landing-launch-ready:active {
+  transform: scale(0.97);
+}
+
+.landing-launch-text {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.35);
+  font-family: 'Outfit', system-ui, sans-serif;
+  transition: color 0.5s;
+}
+
+.landing-launch-ready .landing-launch-text {
+  color: rgba(62, 218, 224, 0.95);
+}
+
+.landing-launch-arrow {
+  font-size: 20px;
+  color: rgba(62, 218, 224, 0.7);
+  transition: transform 0.25s;
+}
+
+.landing-launch-ready:hover .landing-launch-arrow {
+  transform: translateX(5px);
+}
+
+/* ── Bottom bar ── */
+.landing-bottom {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  padding: 0 32px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.landing-progress-track {
+  width: min(320px, 65vw);
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.landing-progress-bar {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, rgba(232, 168, 64, 0.6), rgba(62, 218, 224, 0.8));
+  border-radius: 2px;
+  transform-origin: left;
+  transition: background 0.6s;
+  position: relative;
+}
+
+.landing-progress-bar::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(62, 218, 224, 0.9);
+  box-shadow: 0 0 8px rgba(62, 218, 224, 0.6);
+}
+
+.landing-progress-done {
+  background: linear-gradient(90deg, rgba(62, 218, 224, 0.5), rgba(62, 218, 224, 1));
+}
+
+.landing-loading-text {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.35);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  text-align: center;
+  min-height: 1.4em;
+}
+
+.landing-fact {
+  font-size: 11px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.22);
+  text-align: center;
+  max-width: 420px;
+  margin: 0;
+  font-family: 'Outfit', system-ui, sans-serif;
+}
+
+.landing-fact-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: rgba(62, 218, 224, 0.45);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  margin-right: 6px;
+}
+
+/* ── Animations — ALL GPU-accelerated (transform/opacity only) ── */
+
+/* Planet rotation — translateX on wide strip */
+@keyframes landing-planet-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-33.33%); }
+}
+
+/* Scan line sweep — uses CSS custom property */
+@keyframes landing-scanline-sweep {
+  0%   { --scan-pos: -5%; }
+  100% { --scan-pos: 105%; }
+}
+
+/* Status dot pulse */
+@keyframes landing-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.85); }
+}
+
+@keyframes landing-pulse-ready {
+  0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 16px rgba(62, 218, 224, 0.9); }
+  50% { opacity: 0.7; transform: scale(1.15); box-shadow: 0 0 24px rgba(62, 218, 224, 0.5); }
+}
+
+/* Title accent shimmer */
+@keyframes landing-title-shimmer {
+  0% { filter: drop-shadow(0 0 30px rgba(62, 218, 224, 0.15)); }
+  100% { filter: drop-shadow(0 0 50px rgba(62, 218, 224, 0.3)); }
+}
+
+/* Planet glow pulse */
+@keyframes landing-glow-pulse {
+  from { opacity: 0.6; }
+  to { opacity: 1; }
+}
+
+/* Button glow */
+@keyframes landing-btn-glow {
+  0%, 100% { box-shadow: 0 0 40px rgba(62, 218, 224, 0.1), inset 0 0 20px rgba(62, 218, 224, 0.03); }
+  50% { box-shadow: 0 0 60px rgba(62, 218, 224, 0.2), inset 0 0 30px rgba(62, 218, 224, 0.05); }
+}
+
+/* Button shimmer sweep */
+@keyframes landing-btn-shimmer {
+  0% { left: -100%; }
+  50% { left: 100%; }
+  100% { left: 100%; }
+}
+
+/* ── @property for scan line animation ── */
+@property --scan-pos {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+/* Responsive */
+@media (max-width: 600px) {
+  .landing-title { font-size: 32px; letter-spacing: 0.04em; }
+  .landing-subtitle { font-size: 12px; }
+  .landing-hints { flex-direction: column; align-items: center; }
+  .landing-planet { width: 300px; height: 300px; right: -50px; bottom: -60px; }
+  .landing-launch { padding: 14px 32px; }
+}

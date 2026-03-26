@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { HoverLabel, AnimatedDashedLine } from './HudAnimations';
 import type { NavigationTarget } from './NavigationSelector';
 import { usePanelStore, type SelectedObject, type PanelState } from '../../stores/usePanelStore';
-import { useAppStore } from '../../stores/useAppStore';
 import { useMinimapStore } from '../../stores/useMinimapStore';
+import { useAppStore } from '../../stores/useAppStore';
 import { resolveStarName } from '../../core/displayNames';
 import { flyToTarget } from '../../core/flyTo';
 import { PLANETS } from '../../data/planets';
@@ -13,8 +13,6 @@ import { ConstellationsContent, DeepSpaceContent } from './MainHUDContent';
 import { MissionsContent } from './MissionsContent';
 import { planetPositions } from '../../core/planetPositions';
 import { getCosmicObjectsByCategory, type EducationalEntry } from '../../data/contentAccess';
-import { STAR_SYSTEMS } from '../../data/starSystems';
-import { BRIGHT_STARS } from '../../data/brightStars';
 
 export type Category = 'solar-system' | 'constellations' | 'deep-space' | 'missions';
 
@@ -47,31 +45,6 @@ function catColorVars(rgb: [number, number, number]): CSSProperties {
 
 
 
-// Zone color configs for minimap mode
-const ZONE_RGB: Record<string, [number, number, number]> = {
-  solar: [62, 218, 224],
-  constellation: [232, 168, 64],
-  system: [62, 218, 224],
-};
-
-// Notable stars per constellation for zone content
-const CONSTELLATION_ZONE_STARS: Record<string, { nameBg: string; hr: number }[]> = {
-  Ori: [{ nameBg: 'Бетелгейз', hr: 2061 }, { nameBg: 'Ригел', hr: 1713 }, { nameBg: 'Белатрикс', hr: 1790 }],
-  UMa: [{ nameBg: 'Дубхе', hr: 4301 }, { nameBg: 'Мерак', hr: 4295 }],
-  UMi: [{ nameBg: 'Полярна звезда', hr: 424 }],
-  Cas: [{ nameBg: 'Шедар', hr: 168 }],
-  Cyg: [{ nameBg: 'Денеб', hr: 7924 }, { nameBg: 'Албирео', hr: 7417 }],
-  Leo: [{ nameBg: 'Регул', hr: 3982 }, { nameBg: 'Денебола', hr: 4534 }],
-  Sco: [{ nameBg: 'Антарес', hr: 6134 }],
-  CMa: [{ nameBg: 'Сириус', hr: 2491 }],
-  Lyr: [{ nameBg: 'Вега', hr: 7001 }],
-  Aql: [{ nameBg: 'Алтаир', hr: 7557 }],
-  Tau: [{ nameBg: 'Алдебаран', hr: 1457 }],
-  Gem: [{ nameBg: 'Полукс', hr: 2990 }],
-  Vir: [{ nameBg: 'Спика', hr: 5056 }],
-  Cen: [{ nameBg: 'Ригил Кентавър', hr: 5459 }, { nameBg: 'Хадар', hr: 5267 }],
-  Cru: [{ nameBg: 'Акрукс', hr: 4730 }, { nameBg: 'Мимоза', hr: 4853 }],
-};
 
 export function MainHUD() {
   const atlasState: PanelState = usePanelStore((s) => s.panels.atlas);
@@ -79,15 +52,6 @@ export function MainHUD() {
   const [search, setSearch] = useState('');
   const [selectedItemLabel, setSelectedItemLabel] = useState<string | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-
-  // Minimap zone mode — derived from drillPath
-  const drillPath = useMinimapStore((s) => s.drillPath);
-  const isZoneMode = drillPath.length > 1;
-  // Determine zone type and id from drillPath
-  const minimapType = drillPath.length === 2 ? 'constellation' : drillPath.length >= 3 ? 'system' : null;
-  const minimapZone = drillPath.length >= 2
-    ? (minimapType === 'constellation' ? `const-${drillPath[1]}` : `sys-${drillPath[2] ?? ''}`)
-    : null;
 
   const breadcrumb = useBreadcrumb();
   const handleCategory = useCallback((id: Category) => { setActiveCategory(id); setSelectedItemLabel(null); setSearch(''); }, []);
@@ -127,9 +91,7 @@ export function MainHUD() {
   }, []);
 
   const activeDef = CATEGORIES.find((c) => c.id === activeCategory)!;
-  // In zone mode, use zone-specific color; otherwise category color
-  const zoneRgb = isZoneMode && minimapType ? (ZONE_RGB[minimapType] ?? [62, 218, 224]) : activeDef.rgb;
-  const colorVars = catColorVars(isZoneMode ? zoneRgb : activeDef.rgb);
+  const colorVars = catColorVars(activeDef.rgb);
 
   // Pulse effect on minimized category icon when 3D planet clicked (hooks must be before early returns)
   const pulseRef = useRef<HTMLButtonElement>(null);
@@ -148,8 +110,7 @@ export function MainHUD() {
 
   if (atlasState === 'hidden') return null;
 
-  // In zone mode, always show full panel (not minimized icons)
-  if (atlasState === 'minimized' && !isZoneMode) {
+  if (atlasState === 'minimized') {
     return (
       <div data-ui-panel="navigator-mini" style={{ position: 'absolute', top: 12, left: 0, bottom: 12, zIndex: 30, width: 46, display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 20, gap: 16, pointerEvents: 'auto', background: 'linear-gradient(to right, rgba(8,12,20,0.6), transparent)' }}>
         {/* Neon edge — inner div */}
@@ -164,277 +125,73 @@ export function MainHUD() {
     );
   }
 
+  const r = activeDef.rgb[0], g = activeDef.rgb[1], b = activeDef.rgb[2];
+
   return (
     <div ref={panelRef} tabIndex={-1} data-ui-panel="navigator" className={`holo-panel-left hud-slide-left`} style={{ ...colorVars, position: 'absolute', top: 12, left: 0, bottom: 12, width: '28vw', minWidth: 340, maxWidth: 480, zIndex: 30, display: 'flex', flexDirection: 'column', overflow: 'hidden', pointerEvents: 'auto', color: '#e0e0e0', outline: 'none' } as CSSProperties}>
-      {/* Neon edge — inner div, not pseudo-element, so clip-path contains it */}
-      <div style={{ position: 'absolute', top: 0, left: 0, bottom: 0, width: 3, background: `rgb(${zoneRgb[0]},${zoneRgb[1]},${zoneRgb[2]})`, zIndex: 2, transition: 'background 1.2s ease', boxShadow: `0 0 12px rgba(${zoneRgb[0]},${zoneRgb[1]},${zoneRgb[2]},0.35)` }} />
-      <div style={{ position: 'absolute', top: 0, left: 3, bottom: 0, width: 24, background: `linear-gradient(to right, rgba(${zoneRgb[0]},${zoneRgb[1]},${zoneRgb[2]},0.3), transparent)`, zIndex: 1, pointerEvents: 'none', transition: 'background 1.2s ease' }} />
+      {/* Neon edge */}
+      <div style={{ position: 'absolute', top: 0, left: 0, bottom: 0, width: 3, background: `rgb(${r},${g},${b})`, zIndex: 2, transition: 'background 1.2s ease', boxShadow: `0 0 12px rgba(${r},${g},${b},0.35)` }} />
+      <div style={{ position: 'absolute', top: 0, left: 3, bottom: 0, width: 24, background: `linear-gradient(to right, rgba(${r},${g},${b},0.3), transparent)`, zIndex: 1, pointerEvents: 'none', transition: 'background 1.2s ease' }} />
       <div style={{ padding: '14px 20px 12px', flexShrink: 0 }}>
-        {/* Row 1: title + back/minimize */}
+        {/* Row 1: title + minimize */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {isZoneMode && (
-              <button
-                onClick={() => useMinimapStore.getState().drillOut()}
-                style={{ background: 'none', border: 'none', color: `rgb(${zoneRgb[0]},${zoneRgb[1]},${zoneRgb[2]})`, fontSize: 12, cursor: 'pointer', padding: 0, transition: 'opacity 0.15s', fontFamily: "'Outfit', system-ui, sans-serif" }}
-                onMouseEnter={(e) => { e.currentTarget.style.opacity = '0.7'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.opacity = '1'; }}
-                title="Назад към категории"
-              >←</button>
-            )}
-            <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.60)', fontFamily: "'Outfit', system-ui, sans-serif" }}>НАВИГАТОР</span>
-          </div>
+          <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.60)', fontFamily: "'Outfit', system-ui, sans-serif" }}>НАВИГАТОР</span>
           <button onClick={() => usePanelStore.getState().minimize('atlas')} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.3)', fontSize: 14, cursor: 'pointer', padding: '2px 4px', transition: 'color 0.15s' }} onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.7)'; }} onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.3)'; }} title="Минимизирай">—</button>
         </div>
         {/* Row 2: breadcrumb path */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 0, overflow: 'hidden', marginTop: 6 }}>
-          {isZoneMode ? (
-            <>
-              <button
-                onClick={() => useMinimapStore.getState().drillOut()}
-                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 9, fontWeight: 500, letterSpacing: '0.06em', color: 'rgba(255,255,255,0.30)', textTransform: 'uppercase', transition: 'color 0.15s', fontFamily: "'JetBrains Mono', monospace" }}
-                onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.7)'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.30)'; }}
-              >Млечен път</button>
-              <span style={{ color: 'rgba(255,255,255,0.12)', fontSize: 8, margin: '0 5px', userSelect: 'none' }}>›</span>
-              <span style={{ fontSize: 9, fontWeight: 500, letterSpacing: '0.06em', color: `rgba(${zoneRgb[0]},${zoneRgb[1]},${zoneRgb[2]},0.7)`, textTransform: 'uppercase', fontFamily: "'JetBrains Mono', monospace" }}>
-                {resolveZoneName(minimapZone ?? '', minimapType ?? '')}
+          {breadcrumb.map((seg, i) => {
+            const isLast = i === breadcrumb.length - 1;
+            const canClick = !isLast && breadcrumb.length > 1;
+            return (
+              <span key={i} style={{ display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
+                {i > 0 && <span style={{ color: 'rgba(255,255,255,0.12)', fontSize: 8, margin: '0 5px', userSelect: 'none' }}>›</span>}
+                {canClick ? (
+                  <button
+                    onClick={() => useAppStore.getState().swapToGalaxy()}
+                    style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 9, fontWeight: 500, letterSpacing: '0.06em', color: 'rgba(255,255,255,0.30)', textTransform: 'uppercase', transition: 'color 0.15s', fontFamily: "'JetBrains Mono', monospace" }}
+                    onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.7)'; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.30)'; }}
+                  >{seg}</button>
+                ) : (
+                  <span style={{ fontSize: 9, fontWeight: 500, letterSpacing: '0.06em', color: isLast ? 'rgba(255,255,255,0.50)' : 'rgba(255,255,255,0.30)', textTransform: 'uppercase', fontFamily: "'JetBrains Mono', monospace" }}>{seg}</span>
+                )}
               </span>
-            </>
-          ) : (
-            breadcrumb.map((seg, i) => {
-              const isLast = i === breadcrumb.length - 1;
-              const canClick = !isLast && breadcrumb.length > 1;
-              return (
-                <span key={i} style={{ display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
-                  {i > 0 && <span style={{ color: 'rgba(255,255,255,0.12)', fontSize: 8, margin: '0 5px', userSelect: 'none' }}>›</span>}
-                  {canClick ? (
-                    <button
-                      onClick={() => useAppStore.getState().swapToGalaxy()}
-                      style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 9, fontWeight: 500, letterSpacing: '0.06em', color: 'rgba(255,255,255,0.30)', textTransform: 'uppercase', transition: 'color 0.15s', fontFamily: "'JetBrains Mono', monospace" }}
-                      onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.7)'; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.30)'; }}
-                    >{seg}</button>
-                  ) : (
-                    <span style={{ fontSize: 9, fontWeight: 500, letterSpacing: '0.06em', color: isLast ? 'rgba(255,255,255,0.50)' : 'rgba(255,255,255,0.30)', textTransform: 'uppercase', fontFamily: "'JetBrains Mono', monospace" }}>{seg}</span>
-                  )}
-                </span>
-              );
-            })
-          )}
+            );
+          })}
         </div>
       </div>
 
-      {/* Category tabs — hidden in zone mode */}
-      {!isZoneMode && (
-        <div style={{ display: 'flex', gap: 4, padding: '6px 20px 12px', flexShrink: 0 }}>
-          {CATEGORIES.map((cat) => {
-            const isActive = activeCategory === cat.id;
-            const r = cat.rgb[0], g = cat.rgb[1], b = cat.rgb[2];
-            return <button key={cat.id} onClick={() => handleCategory(cat.id)} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: '8px 4px', borderRadius: 6, cursor: 'pointer', transition: 'all 0.3s ease', border: isActive ? `1px solid rgba(${r},${g},${b},0.2)` : '1px solid transparent', background: isActive ? `radial-gradient(ellipse at 50% 80%, rgba(${r},${g},${b},0.08), transparent)` : 'none', color: isActive ? `rgb(${r},${g},${b})` : 'rgba(255,255,255,0.28)', boxShadow: isActive ? `0 0 16px rgba(${r},${g},${b},0.1)` : 'none' }}>
-              <span style={{ fontSize: 16, lineHeight: 1 }}>{cat.icon}</span>
-              <span style={{ fontSize: 8, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase' }}>{cat.id === 'solar-system' ? 'СИСТЕМА' : cat.id === 'constellations' ? 'СЪЗВЕЗДИЯ' : cat.id === 'deep-space' ? 'КОСМОС' : 'МИСИИ'}</span>
-            </button>;
-          })}
-        </div>
-      )}
+      {/* Category tabs — always visible */}
+      <div style={{ display: 'flex', gap: 4, padding: '6px 20px 12px', flexShrink: 0 }}>
+        {CATEGORIES.map((cat) => {
+          const isActive = activeCategory === cat.id;
+          const cr = cat.rgb[0], cg = cat.rgb[1], cb = cat.rgb[2];
+          return <button key={cat.id} onClick={() => handleCategory(cat.id)} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: '8px 4px', borderRadius: 6, cursor: 'pointer', transition: 'all 0.3s ease', border: isActive ? `1px solid rgba(${cr},${cg},${cb},0.2)` : '1px solid transparent', background: isActive ? `radial-gradient(ellipse at 50% 80%, rgba(${cr},${cg},${cb},0.08), transparent)` : 'none', color: isActive ? `rgb(${cr},${cg},${cb})` : 'rgba(255,255,255,0.28)', boxShadow: isActive ? `0 0 16px rgba(${cr},${cg},${cb},0.1)` : 'none' }}>
+            <span style={{ fontSize: 16, lineHeight: 1 }}>{cat.icon}</span>
+            <span style={{ fontSize: 8, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase' }}>{cat.id === 'solar-system' ? 'СИСТЕМА' : cat.id === 'constellations' ? 'СЪЗВЕЗДИЯ' : cat.id === 'deep-space' ? 'КОСМОС' : 'МИСИИ'}</span>
+          </button>;
+        })}
+      </div>
 
       {/* Search */}
       <div style={{ padding: '0 20px 10px', position: 'relative', flexShrink: 0 }}>
         <span style={{ position: 'absolute', left: 30, top: 8, color: 'rgba(255,255,255,0.2)', fontSize: 13, pointerEvents: 'none' }}>⌕</span>
-        <input type="text" placeholder="Търси обект..." value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: '100%', padding: '8px 12px 8px 34px', background: 'rgba(255,255,255,0.03)', border: 'none', borderBottom: '1px solid rgba(255,255,255,0.08)', borderRadius: 0, fontSize: 12, fontFamily: "'Outfit', system-ui, sans-serif", color: '#ddd', outline: 'none', transition: 'border-color 0.2s' }} onFocus={(e) => { e.currentTarget.style.borderBottomColor = `rgb(${zoneRgb[0]},${zoneRgb[1]},${zoneRgb[2]})`; }} onBlur={(e) => { e.currentTarget.style.borderBottomColor = 'rgba(255,255,255,0.08)'; }} />
+        <input type="text" placeholder="Търси обект..." value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: '100%', padding: '8px 12px 8px 34px', background: 'rgba(255,255,255,0.03)', border: 'none', borderBottom: '1px solid rgba(255,255,255,0.08)', borderRadius: 0, fontSize: 12, fontFamily: "'Outfit', system-ui, sans-serif", color: '#ddd', outline: 'none', transition: 'border-color 0.2s' }} onFocus={(e) => { e.currentTarget.style.borderBottomColor = `rgb(${r},${g},${b})`; }} onBlur={(e) => { e.currentTarget.style.borderBottomColor = 'rgba(255,255,255,0.08)'; }} />
       </div>
 
-      {/* Content — zone mode or category mode */}
+      {/* Content — always category mode */}
       <div className="hud-scroll" style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', position: 'relative' }}>
-        {isZoneMode ? (
-          <ZoneContent zone={minimapZone ?? ''} type={minimapType ?? ''} search={search} onDetail={handleItemDetail} rgb={zoneRgb} selectedLabel={selectedItemLabel} />
-        ) : (
-          <>
-            {activeCategory === 'solar-system' && <SolarSystemContent search={search} onDetail={handleItemDetail} rgb={activeDef.rgb} selectedLabel={selectedItemLabel} />}
-            {activeCategory === 'constellations' && <ConstellationsContent search={search} onDetail={handleItemDetail} rgb={activeDef.rgb} />}
-            {activeCategory === 'deep-space' && <DeepSpaceContent search={search} onDetail={handleItemDetail} rgb={activeDef.rgb} />}
-            {activeCategory === 'missions' && <MissionsContent search={search} onDetail={handleItemDetail} rgb={activeDef.rgb} />}
-          </>
-        )}
+        {activeCategory === 'solar-system' && <SolarSystemContent search={search} onDetail={handleItemDetail} rgb={activeDef.rgb} selectedLabel={selectedItemLabel} />}
+        {activeCategory === 'constellations' && <ConstellationsContent search={search} onDetail={handleItemDetail} rgb={activeDef.rgb} />}
+        {activeCategory === 'deep-space' && <DeepSpaceContent search={search} onDetail={handleItemDetail} rgb={activeDef.rgb} />}
+        {activeCategory === 'missions' && <MissionsContent search={search} onDetail={handleItemDetail} rgb={activeDef.rgb} />}
       </div>
     </div>
   );
 }
 
 
-// ─── Zone mode helpers ──────────────────────────────────────────────────────
-
-function resolveZoneName(zone: string, type: string): string {
-  if (type === 'solar') return 'Слънчева система';
-  if (type === 'constellation') {
-    const abbr = zone.replace(/^const-/, '');
-    return CONSTELLATION_NAMES_BG[abbr] ?? abbr;
-  }
-  if (type === 'system') {
-    const sysId = zone.replace(/^sys-/, '');
-    const sys = STAR_SYSTEMS[sysId];
-    return sys?.nameBg ?? sysId;
-  }
-  return zone;
-}
-
-type ObjectType = 'planet' | 'star' | 'constellation' | 'mission' | 'dso' | 'sun' | 'moon';
-
-function ZoneContent({ zone, type, search, onDetail, rgb, selectedLabel }: {
-  zone: string;
-  type: string;
-  search: string;
-  onDetail: (label: string, type?: ObjectType) => void;
-  rgb: [number, number, number];
-  selectedLabel: string | null;
-}) {
-  if (type === 'solar') {
-    return <SolarSystemContent search={search} onDetail={onDetail} rgb={rgb} selectedLabel={selectedLabel} />;
-  }
-  if (type === 'constellation') {
-    const abbr = zone.replace(/^const-/, '');
-    return <ConstellationZoneContent abbr={abbr} search={search} onDetail={onDetail} rgb={rgb} />;
-  }
-  if (type === 'system') {
-    const sysId = zone.replace(/^sys-/, '');
-    return <SystemZoneContent systemId={sysId} search={search} onDetail={onDetail} rgb={rgb} />;
-  }
-  return null;
-}
-
-/** Constellation zone — stars in this constellation + educational items */
-function ConstellationZoneContent({ abbr, search, onDetail, rgb }: {
-  abbr: string; search: string; onDetail: (label: string, type?: ObjectType) => void; rgb: [number, number, number];
-}) {
-  const hoverColor = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
-  const hoverBg = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.06)`;
-  const q = search.toLowerCase();
-  const constellationName = CONSTELLATION_NAMES_BG[abbr] ?? abbr;
-
-  // Stars in this constellation — abbr is stable per mount
-  const matchedStars = useMemo(() => {
-    const stars = CONSTELLATION_ZONE_STARS[abbr] ?? [];
-    return stars.map((zs) => {
-      const bright = BRIGHT_STARS.find((e) => e.hr === zs.hr);
-      return { nameBg: zs.nameBg, hr: zs.hr, magnitude: bright?.magnitude ?? 0 };
-    }).filter((s) => q.length < 2 || s.nameBg.toLowerCase().includes(q));
-  }, [abbr, q]);
-
-  return (
-    <div style={{ padding: '12px 0' }}>
-      {/* Constellation header */}
-      <div style={{ padding: '4px 20px' }}>
-        <button
-          onClick={() => onDetail(constellationName, 'constellation')}
-          style={{ background: 'none', border: 'none', color: hoverColor, cursor: 'pointer', fontSize: 14, fontWeight: 600, padding: 0, fontFamily: "'Outfit', system-ui, sans-serif", transition: 'opacity 0.15s' }}
-          onMouseEnter={(e) => { e.currentTarget.style.opacity = '0.7'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.opacity = '1'; }}
-        >⟡ {constellationName}</button>
-      </div>
-      <div style={{ padding: '4px 20px 8px' }}><AnimatedDashedLine color={hoverColor} opacity={0.15} speed={2} /></div>
-
-      {/* ОБЕКТИ — stars */}
-      <div className="readout-section" style={{ padding: '2px 20px' }}><span className="readout-section-title">ЯРКИ ЗВЕЗДИ</span></div>
-      {matchedStars.map((star) => (
-        <button
-          key={star.hr}
-          onClick={() => onDetail(star.nameBg, 'star')}
-          style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', width: '100%', background: 'none', border: 'none', color: '#e8e8ed', cursor: 'pointer', transition: 'background 0.15s, color 0.15s', fontSize: 14, textAlign: 'left', fontFamily: "'Outfit', system-ui, sans-serif" }}
-          onMouseEnter={(e) => { e.currentTarget.style.background = hoverBg; e.currentTarget.style.color = hoverColor; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; e.currentTarget.style.color = '#e8e8ed'; }}
-        >
-          <span style={{ width: 6, height: 6, borderRadius: '50%', background: hoverColor, flexShrink: 0 }} />
-          <span style={{ flex: 1, fontWeight: 500 }}>★ {star.nameBg}</span>
-          <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', fontFamily: "'JetBrains Mono', monospace" }}>mag {star.magnitude.toFixed(1)}</span>
-        </button>
-      ))}
-      {matchedStars.length === 0 && (
-        <div style={{ padding: '10px 20px', fontSize: 12, color: 'rgba(255,255,255,0.25)' }}>Няма данни за звезди</div>
-      )}
-
-      {/* НАУЧИ ОЩЕ */}
-      <div style={{ padding: '4px 20px 8px', marginTop: 8 }}><AnimatedDashedLine color={hoverColor} opacity={0.08} speed={2} /></div>
-      <div className="readout-section" style={{ padding: '2px 20px' }}><span className="readout-section-title">НАУЧИ ОЩЕ</span></div>
-      <button
-        onClick={() => onDetail(constellationName, 'constellation')}
-        style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', width: '100%', background: 'none', border: 'none', color: '#ddd', cursor: 'pointer', transition: 'background 0.2s, color 0.2s', fontSize: 14, textAlign: 'left' }}
-        onMouseEnter={(e) => { e.currentTarget.style.background = hoverBg; e.currentTarget.style.color = hoverColor; }}
-        onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; e.currentTarget.style.color = '#ddd'; }}
-      >
-        <span style={{ width: 6, height: 6, borderRadius: '50%', border: `1px solid rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.4)`, flexShrink: 0 }} />
-        <span>Митология</span>
-      </button>
-    </div>
-  );
-}
-
-/** Star system zone — stars + exoplanets */
-function SystemZoneContent({ systemId, search, onDetail, rgb }: {
-  systemId: string; search: string; onDetail: (label: string, type?: ObjectType) => void; rgb: [number, number, number];
-}) {
-  const hoverColor = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
-  const hoverBg = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.06)`;
-  const q = search.toLowerCase();
-  const sys = STAR_SYSTEMS[systemId];
-  if (!sys) return <div style={{ padding: '20px', color: 'rgba(255,255,255,0.3)' }}>Системата не е намерена</div>;
-
-  const filteredStars = sys.stars.filter((s) => q.length < 2 || s.nameBg.toLowerCase().includes(q));
-  const filteredPlanets = sys.planets.filter((p) => q.length < 2 || p.nameBg.toLowerCase().includes(q));
-
-  return (
-    <div style={{ padding: '12px 0' }}>
-      {/* System header */}
-      <div style={{ padding: '4px 20px' }}>
-        <button
-          onClick={() => onDetail(sys.nameBg, 'star')}
-          style={{ background: 'none', border: 'none', color: hoverColor, cursor: 'pointer', fontSize: 14, fontWeight: 600, padding: 0, fontFamily: "'Outfit', system-ui, sans-serif", transition: 'opacity 0.15s' }}
-          onMouseEnter={(e) => { e.currentTarget.style.opacity = '0.7'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.opacity = '1'; }}
-        >✦ {sys.nameBg}</button>
-        <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', marginTop: 2, fontFamily: "'JetBrains Mono', monospace" }}>{sys.distanceLy.toFixed(1)} св.г.</div>
-      </div>
-      <div style={{ padding: '4px 20px 8px' }}><AnimatedDashedLine color={hoverColor} opacity={0.15} speed={2} /></div>
-
-      {/* ОБЕКТИ — stars */}
-      <div className="readout-section" style={{ padding: '2px 20px' }}><span className="readout-section-title">ЗВЕЗДИ</span></div>
-      {filteredStars.map((star) => (
-        <button
-          key={star.name}
-          onClick={() => onDetail(star.nameBg, 'star')}
-          style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', width: '100%', background: 'none', border: 'none', color: '#e8e8ed', cursor: 'pointer', transition: 'background 0.15s, color 0.15s', fontSize: 14, textAlign: 'left', fontFamily: "'Outfit', system-ui, sans-serif" }}
-          onMouseEnter={(e) => { e.currentTarget.style.background = hoverBg; e.currentTarget.style.color = hoverColor; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; e.currentTarget.style.color = '#e8e8ed'; }}
-        >
-          <span style={{ width: 6, height: 6, borderRadius: '50%', background: hoverColor, flexShrink: 0 }} />
-          <span style={{ flex: 1, fontWeight: 500 }}>{star.nameBg}</span>
-          <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', fontFamily: "'JetBrains Mono', monospace" }}>{star.type}</span>
-        </button>
-      ))}
-
-      {/* НАУЧИ ОЩЕ — exoplanets */}
-      {filteredPlanets.length > 0 && (
-        <>
-          <div style={{ padding: '4px 20px 8px', marginTop: 8 }}><AnimatedDashedLine color={hoverColor} opacity={0.08} speed={2} /></div>
-          <div className="readout-section" style={{ padding: '2px 20px' }}><span className="readout-section-title">ЕКЗОПЛАНЕТИ</span></div>
-          {filteredPlanets.map((planet) => (
-            <button
-              key={planet.name}
-              onClick={() => onDetail(planet.nameBg, 'planet')}
-              style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', width: '100%', background: 'none', border: 'none', color: '#ddd', cursor: 'pointer', transition: 'background 0.2s, color 0.2s', fontSize: 14, textAlign: 'left' }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = hoverBg; e.currentTarget.style.color = hoverColor; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; e.currentTarget.style.color = '#ddd'; }}
-            >
-              <span style={{ width: 6, height: 6, borderRadius: '50%', border: planet.habitable ? '1px solid #4ade80' : `1px solid rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.4)`, background: planet.habitable ? 'rgba(74,222,128,0.3)' : 'transparent', flexShrink: 0 }} />
-              <span style={{ flex: 1 }}>{planet.nameBg}</span>
-              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.30)', fontFamily: "'JetBrains Mono', monospace" }}>{planet.orbitRadius.toFixed(2)} AU</span>
-            </button>
-          ))}
-        </>
-      )}
-    </div>
-  );
-}
 
 // Bulgarian display names for cosmic objects (id → nameBg)
 const COSMIC_NAMES_BG: Record<string, string> = {
@@ -503,6 +260,10 @@ function SolarSystemContent({ search, onDetail, rgb, selectedLabel }: { search: 
     useAppStore.getState().setHighlightedObject(
       planetName ? { type: 'planet', id: planetName } : null,
     );
+    // Companion sync: highlight on globe when visible
+    if (useMinimapStore.getState().visible) {
+      useMinimapStore.getState().highlight(planetName ? `planet-${planetName}` : null);
+    }
   }, []);
 
   const handlePlanetNav = useCallback((planet: typeof PLANETS[number]) => {

@@ -4,8 +4,10 @@ interface MinimapState {
   visible: boolean;
   /** Navigation path: ['galaxy'] → ['galaxy','Ori'] → ['galaxy','Ori','sirius'] */
   drillPath: string[];
-  /** Selected child in left panel (shows info in Codex). Does NOT drill. */
+  /** Selected node — persistent, drives Codex */
   selectedId: string | null;
+  /** Highlighted node — ephemeral, from MainHUD hover or globe hover */
+  highlightedId: string | null;
   /** Globe interaction flag — blocks main camera when true */
   globeInteracting: boolean;
   /** Pointer is over globe area — blocks star hover */
@@ -18,8 +20,10 @@ interface MinimapState {
   drillOut: () => void;
   /** Go to root — reset path to ['galaxy'] */
   goHome: () => void;
-  /** Select a child in left panel (for Codex) — no navigation */
+  /** Select a node — persistent, opens Codex */
   select: (id: string | null) => void;
+  /** Highlight a node — ephemeral, from MainHUD hover */
+  highlight: (id: string | null) => void;
   setGlobeInteracting: (v: boolean) => void;
   setPointerOver: (v: boolean) => void;
   /** Close minimap entirely */
@@ -30,6 +34,7 @@ export const useMinimapStore = create<MinimapState>((set, get) => ({
   visible: false,
   drillPath: ['galaxy'],
   selectedId: null,
+  highlightedId: null,
   globeInteracting: false,
   pointerOver: false,
 
@@ -65,6 +70,10 @@ export const useMinimapStore = create<MinimapState>((set, get) => ({
     set({ selectedId: id });
   },
 
+  highlight: (id) => {
+    set({ highlightedId: id });
+  },
+
   setGlobeInteracting: (v) => {
     set({ globeInteracting: v });
   },
@@ -74,7 +83,7 @@ export const useMinimapStore = create<MinimapState>((set, get) => ({
   },
 
   collapse: () => {
-    set({ visible: false, drillPath: ['galaxy'], selectedId: null });
+    set({ visible: false, drillPath: ['galaxy'], selectedId: null, highlightedId: null });
   },
 }));
 

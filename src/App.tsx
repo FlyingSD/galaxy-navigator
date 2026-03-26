@@ -17,7 +17,7 @@ import { MainHUD } from './components/ui/MainHUD';
 import { DetailPanel } from './components/ui/DetailPanel';
 import { GalacticCoordinates } from './components/ui/GalacticCoordinates';
 import { PlanetContextBar } from './components/ui/PlanetContextBar';
-import { WelcomeBriefing } from './components/ui/WelcomeBriefing';
+import { LandingPage } from './components/ui/LandingPage';
 import { WarpTelemetry } from './components/ui/WarpTelemetry';
 import { EscIndicator } from './components/ui/EscIndicator';
 import { Breadcrumb } from './components/ui/Breadcrumb';
@@ -37,19 +37,19 @@ function App() {
 
   const zoomLevel = useZoomLevel();
 
-  // Onboarding state
-  const [showBriefing, setShowBriefing] = useState(() => !WelcomeBriefing.hasBeenSeen());
-  const handleDismissBriefing = useCallback(() => setShowBriefing(false), []);
-  const handleShowBriefing = useCallback(() => setShowBriefing(true), []);
+  // Landing page — always shows on load, dismissed when user clicks "enter"
+  const sceneReady = useAppStore((s) => s.sceneReady);
+  const [showLanding, setShowLanding] = useState(true);
+  const handleEnterApp = useCallback(() => setShowLanding(false), []);
 
-  // "?" key opens briefing
+  // "?" key opens help (re-shows landing)
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
         e.preventDefault();
-        setShowBriefing(true);
+        setShowLanding(true);
       }
     };
     window.addEventListener('keydown', handler);
@@ -271,14 +271,14 @@ function App() {
         <WarpTelemetry />
       </div>
 
-      {/* Onboarding overlay */}
-      {showBriefing && <WelcomeBriefing onDismiss={handleDismissBriefing} />}
+      {/* Landing page overlay — always shows on load, Canvas renders behind it */}
+      {showLanding && <LandingPage onEnter={handleEnterApp} sceneReady={sceneReady} />}
 
-      {/* Help button — always visible */}
-      {!showBriefing && (
+      {/* Help button — always visible when landing is dismissed */}
+      {!showLanding && (
         <button
           className="briefing-help-btn"
-          onClick={handleShowBriefing}
+          onClick={() => setShowLanding(true)}
           title="Помощ (?)"
         >
           ?

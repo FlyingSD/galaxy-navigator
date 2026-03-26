@@ -76,6 +76,10 @@ interface AppState {
   // Spacecraft detail
   viewingSpacecraft: string | null;
 
+  // Landing page — true when Canvas has rendered first frame
+  sceneReady: boolean;
+  setSceneReady: (ready: boolean) => void;
+
   // Scene swap
   swapToStarSystem: (systemId: string, galaxyPosition: [number, number, number]) => void;
   swapToConstellation: (abbr: string) => void;
@@ -107,6 +111,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   previewLock: false,
 
   activeScene: { type: 'galaxy' } as CanvasScene,
+  sceneReady: false,
+  setSceneReady: (ready) => set({ sceneReady: ready }),
+
   pendingStarSystem: null,
   pendingStarGalaxyPos: null,
   viewingSpacecraft: null,

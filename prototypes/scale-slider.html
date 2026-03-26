@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<title>Спектрална лента — Scale Slider Prototype</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0c12;
+    color: #e0e0e0;
+    font-family: 'SF Mono', 'JetBrains Mono', 'Consolas', monospace;
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .panel {
+    width: 440px;
+    height: 96vh;
+    background: rgba(10, 14, 22, 0.85);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+    backdrop-filter: blur(20px);
+  }
+
+  /* ── Bubble area ── */
+  .bubble-area {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  .bubble {
+    position: absolute;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.15s ease-out, box-shadow 0.2s;
+    transform: scale(0);
+    opacity: 0;
+    pointer-events: none;
+    text-align: center;
+    backdrop-filter: blur(8px);
+  }
+
+  .bubble.visible {
+    transform: scale(1);
+    opacity: 1;
+    pointer-events: auto;
+    animation: bubblePop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  }
+
+  .bubble.hiding {
+    animation: bubbleHide 0.25s ease-out forwards;
+  }
+
+  .bubble:hover {
+    transform: scale(1.15) !important;
+    z-index: 100;
+  }
+
+  .bubble-icon { font-size: 1.2em; line-height: 1; }
+  .bubble-name {
+    font-size: 8px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    margin-top: 3px;
+    white-space: nowrap;
+    text-shadow: 0 0 8px currentColor;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .bubble .tooltip {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(6, 10, 18, 0.95);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 10px;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    z-index: 200;
+  }
+
+  .bubble:hover .tooltip { opacity: 1; }
+
+  @keyframes bubblePop {
+    0% { transform: scale(0); opacity: 0; }
+    60% { transform: scale(1.2); opacity: 1; }
+    80% { transform: scale(0.95); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  @keyframes bubbleHide {
+    0% { transform: scale(1); opacity: 1; }
+    100% { transform: scale(0); opacity: 0; }
+  }
+
+  /* ── Scale display ── */
+  .scale-display {
+    padding: 16px 24px 8px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  .scale-value {
+    font-size: 28px;
+    font-weight: 300;
+    letter-spacing: 0.05em;
+    color: #fff;
+    text-shadow: 0 0 20px rgba(62, 218, 224, 0.4);
+  }
+
+  .scale-label {
+    font-size: 11px;
+    color: rgba(255,255,255,0.4);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  /* ── Slider area ── */
+  .slider-area {
+    padding: 12px 24px 24px;
+    flex-shrink: 0;
+  }
+
+  .slider-track {
+    position: relative;
+    height: 32px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .slider-rail {
+    position: absolute;
+    top: 14px;
+    left: 0;
+    right: 0;
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(to right,
+      #4ade80 0%,
+      #3edae0 25%,
+      #e8a840 50%,
+      #e06055 75%,
+      #aa66ff 100%
+    );
+    opacity: 0.4;
+  }
+
+  .slider-rail-glow {
+    position: absolute;
+    top: 12px;
+    left: 0;
+    right: 0;
+    height: 8px;
+    border-radius: 4px;
+    background: linear-gradient(to right,
+      rgba(74,222,128,0.2) 0%,
+      rgba(62,218,224,0.2) 25%,
+      rgba(232,168,64,0.2) 50%,
+      rgba(224,96,85,0.2) 75%,
+      rgba(170,102,255,0.2) 100%
+    );
+    filter: blur(6px);
+  }
+
+  .slider-thumb {
+    position: absolute;
+    top: 8px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 12px rgba(62, 218, 224, 0.6), 0 0 24px rgba(62, 218, 224, 0.3);
+    transform: translateX(-50%);
+    transition: box-shadow 0.2s;
+    pointer-events: none;
+  }
+
+  .slider-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 8px;
+    font-size: 9px;
+    color: rgba(255,255,255,0.25);
+    letter-spacing: 0.06em;
+  }
+
+  /* ── Particles ── */
+  .particle {
+    position: absolute;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.15);
+    pointer-events: none;
+    animation: drift linear infinite;
+  }
+
+  @keyframes drift {
+    0% { transform: translateY(0) translateX(0); opacity: 0; }
+    10% { opacity: 1; }
+    90% { opacity: 1; }
+    100% { transform: translateY(-200px) translateX(30px); opacity: 0; }
+  }
+
+  /* ── Empty state ── */
+  .empty-hint {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    color: rgba(255,255,255,0.12);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+
+  /* ── Title ── */
+  .panel-title {
+    padding: 16px 24px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.5);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(to right, rgba(255,255,255,0.08), transparent);
+  }
+</style>
+</head>
+<body>
+
+<div class="panel">
+  <div class="panel-title">Спектрална лента</div>
+
+  <div class="bubble-area" id="bubbleArea">
+    <div class="empty-hint" id="emptyHint">плъзни мащаба ↓</div>
+  </div>
+
+  <div class="scale-display">
+    <div class="scale-value" id="scaleValue">10⁵ м</div>
+    <div class="scale-label" id="scaleLabel">Орбитален мащаб</div>
+  </div>
+
+  <div class="slider-area">
+    <div class="slider-track" id="sliderTrack">
+      <div class="slider-rail-glow"></div>
+      <div class="slider-rail"></div>
+      <div class="slider-thumb" id="sliderThumb"></div>
+    </div>
+    <div class="slider-labels">
+      <span>км</span>
+      <span>AU</span>
+      <span>св.г.</span>
+      <span>кпс</span>
+      <span>Мпс</span>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Data ──
+const objects = [
+  // Satellites & missions (green)
+  { name: 'МКС', icon: '🛰', scale: 5.6, type: 'mission', fact: 'Орбита: 408 км · 15.5 обиколки/ден', size: 30 },
+  { name: 'JWST', icon: '🔭', scale: 6.2, type: 'mission', fact: 'L2 точка · 1.5 млн. км от Земята', size: 28 },
+  { name: 'Вояджър 1', icon: '🛸', scale: 7.3, type: 'mission', fact: 'Най-далечният човешки обект · 24 млрд. км', size: 26 },
+
+  // Moons (silver)
+  { name: 'Луна', icon: '🌙', scale: 6.5, type: 'moon', fact: '384,400 км от Земята · 3,474 км', size: 36 },
+  { name: 'Фобос', icon: '·', scale: 7.0, type: 'moon', fact: 'Луна на Марс · 22 км · обикаля за 7.6ч', size: 20 },
+  { name: 'Йо', icon: '◐', scale: 8.9, type: 'moon', fact: 'Луна на Юпитер · 400+ вулкана', size: 30 },
+  { name: 'Европа', icon: '◑', scale: 8.9, type: 'moon', fact: 'Океан под леда · възможен живот', size: 28 },
+  { name: 'Титан', icon: '◕', scale: 9.1, type: 'moon', fact: 'Луна на Сатурн · метанови езера', size: 34 },
+  { name: 'Енцелад', icon: '○', scale: 9.1, type: 'moon', fact: 'Гейзери от водна пара · 504 км', size: 24 },
+
+  // Planets (cyan)
+  { name: 'Меркурий', icon: '●', scale: 7.8, type: 'planet', fact: 'Най-близо до Слънцето · 4,879 км', size: 28 },
+  { name: 'Венера', icon: '●', scale: 7.9, type: 'planet', fact: 'Най-горещата планета · 462°C', size: 34 },
+  { name: 'Земя', icon: '🜨', scale: 8.0, type: 'planet', fact: 'Нашият дом · 12,742 км · 1 луна', size: 36 },
+  { name: 'Марс', icon: '●', scale: 8.3, type: 'planet', fact: 'Червената планета · 6,779 км · 2 луни', size: 30 },
+  { name: 'Юпитер', icon: '⬤', scale: 8.8, type: 'planet', fact: 'Кралят · 139,820 км · 95 луни', size: 52 },
+  { name: 'Сатурн', icon: '⬤', scale: 9.0, type: 'planet', fact: 'Пръстените · 116,460 км · 146 луни', size: 48 },
+  { name: 'Уран', icon: '●', scale: 9.4, type: 'planet', fact: 'Леден гигант · наклонен на 98°', size: 38 },
+  { name: 'Нептун', icon: '●', scale: 9.6, type: 'planet', fact: 'Най-далечната планета · 49,244 км', size: 36 },
+
+  // Belts
+  { name: 'Астероиден пояс', icon: '⁘', scale: 8.5, type: 'dso', fact: 'Между Марс и Юпитер · милиони обекта', size: 32 },
+  { name: 'Пояс на Кайпер', icon: '⁘', scale: 10.2, type: 'dso', fact: 'Отвъд Нептун · Плутон живее тук', size: 34 },
+  { name: 'Облак на Оорт', icon: '◌', scale: 12.5, type: 'dso', fact: 'Сферична обвивка · 100,000 AU', size: 30 },
+
+  // Stars (amber)
+  { name: 'Слънце', icon: '☉', scale: 8.0, type: 'star', fact: 'Нашата звезда · G2V · 1.4 млн. км', size: 56 },
+  { name: 'Проксима', icon: '★', scale: 16.0, type: 'star', fact: 'Най-близката звезда · 4.24 св.г.', size: 26 },
+  { name: 'Сириус', icon: '★', scale: 16.9, type: 'star', fact: 'Най-ярката звезда · 8.6 св.г.', size: 40 },
+  { name: 'Вега', icon: '★', scale: 17.3, type: 'star', fact: 'Лира · 25 св.г. · бивша Полярна', size: 34 },
+  { name: 'Бетелгейзе', icon: '★', scale: 18.2, type: 'star', fact: '700× Слънцето · ще стане свръхнова', size: 50 },
+  { name: 'Ригел', icon: '★', scale: 18.3, type: 'star', fact: 'Орион · 120,000× по-ярка от Слънцето', size: 44 },
+  { name: 'Денеб', icon: '★', scale: 19.0, type: 'star', fact: 'Лебед · ~2,600 св.г. · свръхгигант', size: 42 },
+
+  // Nebulae & DSO (red)
+  { name: 'Мъглявина Орион', icon: '◈', scale: 19.2, type: 'nebula', fact: 'M42 · 1,344 св.г. · звездна люлка', size: 46 },
+  { name: 'Крабовидна', icon: '◈', scale: 19.7, type: 'nebula', fact: 'M1 · остатък от свръхнова 1054', size: 38 },
+  { name: 'Конска глава', icon: '◈', scale: 19.5, type: 'nebula', fact: 'Тъмна мъглявина в Орион · 1,500 св.г.', size: 36 },
+  { name: 'Стълбове', icon: '◈', scale: 20.0, type: 'nebula', fact: 'Стълбовете на Творението · M16 · 7,000 св.г.', size: 44 },
+
+  // Galactic (purple)
+  { name: 'Sgr A*', icon: '◉', scale: 20.5, type: 'galaxy', fact: 'Центърът на Млечния път · 4 млн. M☉', size: 48 },
+  { name: 'Млечен път', icon: '☉', scale: 21.0, type: 'galaxy', fact: 'Нашата галактика · 100,000 св.г. · 200 млрд. звезди', size: 56 },
+  { name: 'Андромеда', icon: '⊛', scale: 22.3, type: 'galaxy', fact: 'M31 · 2.5 млн. св.г. · идва към нас', size: 50 },
+];
+
+const typeColors = {
+  mission: { border: '#4ade80', bg: 'rgba(74,222,128,0.08)', glow: 'rgba(74,222,128,0.3)' },
+  moon:    { border: '#8899bb', bg: 'rgba(136,153,187,0.08)', glow: 'rgba(136,153,187,0.3)' },
+  planet:  { border: '#3edae0', bg: 'rgba(62,218,224,0.08)', glow: 'rgba(62,218,224,0.3)' },
+  star:    { border: '#e8a840', bg: 'rgba(232,168,64,0.08)', glow: 'rgba(232,168,64,0.3)' },
+  nebula:  { border: '#e06055', bg: 'rgba(224,96,85,0.08)', glow: 'rgba(224,96,85,0.3)' },
+  dso:     { border: '#e06055', bg: 'rgba(224,96,85,0.06)', glow: 'rgba(224,96,85,0.2)' },
+  galaxy:  { border: '#aa66ff', bg: 'rgba(170,102,255,0.08)', glow: 'rgba(170,102,255,0.3)' },
+};
+
+const scaleLabels = [
+  [5, 'Сателити'],
+  [6, 'Лунна орбита'],
+  [7, 'Вътрешни планети'],
+  [8, 'Слънчева система'],
+  [9, 'Външни планети'],
+  [10, 'Пояс на Кайпер'],
+  [12, 'Облак на Оорт'],
+  [16, 'Близки звезди'],
+  [17, 'Съседни звезди'],
+  [18, 'Ярки звезди'],
+  [19, 'Мъглявини'],
+  [20, 'Галактичен мащаб'],
+  [21, 'Млечен път'],
+  [22, 'Местна група'],
+];
+
+// ── State ──
+const MIN_SCALE = 5;
+const MAX_SCALE = 23;
+const VISIBLE_RANGE = 1.2; // how wide the "window" is in log units
+let currentScale = 8.0;
+let isDragging = false;
+let bubbleElements = [];
+
+// ── Create bubbles ──
+const bubbleArea = document.getElementById('bubbleArea');
+const emptyHint = document.getElementById('emptyHint');
+
+// Seed positions for bubbles (deterministic but organic)
+function seededRandom(seed) {
+  let x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+objects.forEach((obj, i) => {
+  const el = document.createElement('div');
+  el.className = 'bubble';
+  const c = typeColors[obj.type] || typeColors.planet;
+
+  const sz = obj.size;
+  // Deterministic position based on index
+  const px = 30 + seededRandom(i * 3 + 1) * 340;
+  const py = 30 + seededRandom(i * 7 + 2) * (bubbleArea.offsetHeight - 100);
+  const depth = 0.6 + seededRandom(i * 13 + 5) * 0.4; // parallax depth
+
+  el.style.cssText = `
+    width: ${sz}px; height: ${sz}px;
+    left: ${px}px; top: ${py}px;
+    border: 1.5px solid ${c.border};
+    background: ${c.bg};
+    box-shadow: 0 0 ${sz/3}px ${c.glow}, inset 0 0 ${sz/4}px ${c.glow};
+    color: ${c.border};
+    font-size: ${Math.max(8, sz/4)}px;
+  `;
+
+  el.innerHTML = `
+    <span class="bubble-icon">${obj.icon}</span>
+    <span class="bubble-name">${obj.name}</span>
+    <div class="tooltip" style="border-color: ${c.border}40; color: ${c.border}">
+      <div style="font-weight:700; margin-bottom:2px">${obj.name}</div>
+      <div style="opacity:0.7">${obj.fact}</div>
+    </div>
+  `;
+
+  el.addEventListener('click', () => {
+    console.log(`Selected: ${obj.name} (scale: 10^${obj.scale})`);
+    // Brief flash
+    el.style.boxShadow = `0 0 ${sz}px ${c.border}, inset 0 0 ${sz/2}px ${c.border}`;
+    setTimeout(() => {
+      el.style.boxShadow = `0 0 ${sz/3}px ${c.glow}, inset 0 0 ${sz/4}px ${c.glow}`;
+    }, 300);
+  });
+
+  bubbleArea.appendChild(el);
+  bubbleElements.push({ el, obj, baseX: px, baseY: py, depth });
+});
+
+// ── Particles ──
+for (let i = 0; i < 15; i++) {
+  const p = document.createElement('div');
+  p.className = 'particle';
+  const sz = 1 + Math.random() * 2;
+  p.style.cssText = `
+    width: ${sz}px; height: ${sz}px;
+    left: ${Math.random() * 420}px;
+    top: ${Math.random() * 100 + 50}%;
+    animation-duration: ${8 + Math.random() * 12}s;
+    animation-delay: ${Math.random() * 10}s;
+  `;
+  bubbleArea.appendChild(p);
+}
+
+// ── Slider logic ──
+const track = document.getElementById('sliderTrack');
+const thumb = document.getElementById('sliderThumb');
+const scaleValueEl = document.getElementById('scaleValue');
+const scaleLabelEl = document.getElementById('scaleLabel');
+
+function scaleToPercent(s) {
+  return (s - MIN_SCALE) / (MAX_SCALE - MIN_SCALE) * 100;
+}
+
+function percentToScale(p) {
+  return MIN_SCALE + (p / 100) * (MAX_SCALE - MIN_SCALE);
+}
+
+function formatScale(s) {
+  const exp = Math.round(s);
+  const superscripts = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+  const sup = String(exp).split('').map(d => superscripts[parseInt(d)]).join('');
+  return `10${sup} м`;
+}
+
+function getScaleLabel(s) {
+  let best = scaleLabels[0];
+  for (const [val, label] of scaleLabels) {
+    if (s >= val - 0.5) best = [val, label];
+  }
+  return best[1];
+}
+
+function updateUI() {
+  const pct = scaleToPercent(currentScale);
+  thumb.style.left = `${pct}%`;
+  scaleValueEl.textContent = formatScale(currentScale);
+  scaleLabelEl.textContent = getScaleLabel(currentScale);
+
+  // Update thumb glow color based on position
+  const t = pct / 100;
+  let r, g, b;
+  if (t < 0.25) { r = 74; g = 222; b = 128; }
+  else if (t < 0.5) { r = 62; g = 218; b = 224; }
+  else if (t < 0.7) { r = 232; g = 168; b = 64; }
+  else if (t < 0.85) { r = 224; g = 96; b = 85; }
+  else { r = 170; g = 102; b = 255; }
+  thumb.style.boxShadow = `0 0 12px rgba(${r},${g},${b},0.6), 0 0 24px rgba(${r},${g},${b},0.3)`;
+
+  // Update bubbles
+  let anyVisible = false;
+  bubbleElements.forEach(({ el, obj, baseX, baseY, depth }) => {
+    const dist = Math.abs(currentScale - obj.scale);
+    const inRange = dist < VISIBLE_RANGE;
+    const wasVisible = el.classList.contains('visible');
+
+    if (inRange && !wasVisible) {
+      el.classList.remove('hiding');
+      el.classList.add('visible');
+      anyVisible = true;
+    } else if (!inRange && wasVisible) {
+      el.classList.remove('visible');
+      el.classList.add('hiding');
+      setTimeout(() => el.classList.remove('hiding'), 250);
+    } else if (inRange) {
+      anyVisible = true;
+    }
+
+    // Parallax: shift position based on scale movement
+    if (inRange) {
+      const offset = (currentScale - obj.scale) * 20 * depth;
+      el.style.transform = `scale(1) translateX(${offset}px)`;
+      // Fade based on distance from center
+      const fade = 1 - (dist / VISIBLE_RANGE) * 0.6;
+      el.style.opacity = String(Math.max(0.3, fade));
+    }
+  });
+
+  emptyHint.style.opacity = anyVisible ? '0' : '1';
+}
+
+// ── Slider interaction ──
+function handleSliderMove(clientX) {
+  const rect = track.getBoundingClientRect();
+  const pct = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+  currentScale = percentToScale(pct);
+  updateUI();
+}
+
+track.addEventListener('mousedown', (e) => {
+  isDragging = true;
+  handleSliderMove(e.clientX);
+});
+
+document.addEventListener('mousemove', (e) => {
+  if (isDragging) handleSliderMove(e.clientX);
+});
+
+document.addEventListener('mouseup', () => { isDragging = false; });
+
+// Touch support
+track.addEventListener('touchstart', (e) => {
+  isDragging = true;
+  handleSliderMove(e.touches[0].clientX);
+}, { passive: true });
+
+document.addEventListener('touchmove', (e) => {
+  if (isDragging) handleSliderMove(e.touches[0].clientX);
+}, { passive: true });
+
+document.addEventListener('touchend', () => { isDragging = false; });
+
+// Scroll wheel
+document.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const delta = e.deltaY > 0 ? 0.15 : -0.15;
+  currentScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, currentScale + delta));
+  updateUI();
+}, { passive: false });
+
+// Keyboard
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') {
+    currentScale = Math.min(MAX_SCALE, currentScale + 0.3);
+    updateUI();
+  } else if (e.key === 'ArrowLeft') {
+    currentScale = Math.max(MIN_SCALE, currentScale - 0.3);
+    updateUI();
+  }
+});
+
+// Initial render
+updateUI();
+</script>
+</body>
+</html>

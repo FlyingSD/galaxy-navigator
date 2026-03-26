@@ -12,7 +12,7 @@ import type CameraControlsImpl from 'camera-controls';
 import * as THREE from 'three';
 import { useAppStore } from '../stores/useAppStore';
 import { useMinimapStore } from '../stores/useMinimapStore';
-import { usePanelStore } from '../stores/usePanelStore';
+import { usePanelStore, type SelectedObject } from '../stores/usePanelStore';
 import { VoronoiShell } from './VoronoiShell';
 import { getGalaxyTree, resolveNode, type SpaceNode } from '../core/spaceTree';
 import {
@@ -50,6 +50,7 @@ function HoloMinimapInner() {
 
   const drillPath = useMinimapStore((s) => s.drillPath);
   const selectedId = useMinimapStore((s) => s.selectedId);
+  const highlightedId = useMinimapStore((s) => s.highlightedId);
   const drillDepth = drillPath.length - 1;
 
   // Resolve current node from tree
@@ -130,7 +131,22 @@ function HoloMinimapInner() {
     } else {
       useMinimapStore.getState().select(node.id);
     }
-    usePanelStore.getState().open('atlas');
+    // Open Codex with node info (map SpaceNode type → SelectedObject type)
+    const typeMap: Record<string, SelectedObject['type']> = {
+      constellation: 'constellation', system: 'star', star: 'star',
+      planet: 'planet', nebula: 'dso', dso: 'dso', info: 'dso', galaxy: 'dso',
+    };
+    const rgbMap: Record<string, [number, number, number]> = {
+      constellation: [232, 168, 64], system: [62, 218, 224], star: [232, 168, 64],
+      planet: [74, 222, 128], nebula: [224, 96, 85], dso: [224, 96, 85],
+      info: [62, 218, 224], galaxy: [62, 218, 224],
+    };
+    usePanelStore.getState().selectObject({
+      label: node.nameBg,
+      type: typeMap[node.type] ?? 'dso',
+      rgb: rgbMap[node.type] ?? [62, 218, 224],
+    });
+    usePanelStore.getState().open('codex');
   }, []);
 
   const handleDblClick = useCallback((node: SpaceNode) => {
@@ -163,6 +179,7 @@ function HoloMinimapInner() {
           <VoronoiShell
             nodes={currentNode.children}
             selectedId={selectedId}
+            highlightedId={highlightedId}
             drillDepth={drillDepth}
             onClick={handleClick}
             onDoubleClick={handleDblClick}
