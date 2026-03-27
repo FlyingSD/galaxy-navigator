@@ -101,9 +101,10 @@ function computeRenderedSize(star: StarPosition, cx: number, cy: number, cz: num
 interface ConnectorPoint { x: number; y: number }
 
 function generateConnector(): { offset: ConnectorPoint; points: ConnectorPoint[] } {
-  const angle = Math.random() * Math.PI * 2;
-  const dist = 100 + Math.random() * 60;
-  const offset = { x: Math.cos(angle) * dist, y: Math.sin(angle) * dist };
+  // Restrict angle to right+down quadrants (30°–150°) so card never covers its own star
+  const angle = (Math.PI / 6) + Math.random() * (Math.PI * 2 / 3);
+  const dist = 110 + Math.random() * 50;
+  const offset = { x: Math.cos(angle) * dist, y: Math.abs(Math.sin(angle)) * dist };
   const bendCount = 1 + Math.floor(Math.random() * 2);
   const points: ConnectorPoint[] = [];
   for (let i = 0; i < bendCount; i++) {
@@ -636,40 +637,40 @@ export function StarInteraction() {
               padding: '14px 18px',
               color: '#e0e0e0',
               whiteSpace: 'nowrap',
-              fontSize: 12,
+              fontSize: 13,
               pointerEvents: 'auto',
-              minWidth: 180,
+              minWidth: 210,
             }}
           >
             {/* Title: ── NAME ── */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
               <div style={{ flex: 1, height: 1, background: 'linear-gradient(to right, transparent, rgba(62,218,224,0.15))' }} />
-              <span style={{ fontWeight: 700, fontSize: 13, color: '#3edae0', fontFamily: "'JetBrains Mono', monospace", textShadow: '0 0 8px rgba(62,218,224,0.3)' }}>
+              <span style={{ fontWeight: 700, fontSize: 15, color: '#3edae0', fontFamily: "'JetBrains Mono', monospace", textShadow: '0 0 8px rgba(62,218,224,0.3)' }}>
                 {selectedInfo.name}
               </span>
               <div style={{ flex: 1, height: 1, background: 'linear-gradient(to left, transparent, rgba(62,218,224,0.15))' }} />
             </div>
             {/* Stats as readout rows */}
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
-              <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', fontFamily: "'JetBrains Mono', monospace", textTransform: 'uppercase' }}>МАГНИТУД</span>
-              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.85)', fontFamily: "'JetBrains Mono', monospace" }}>{selectedInfo.mag}</span>
+              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.40)', fontFamily: "'JetBrains Mono', monospace", textTransform: 'uppercase' }}>МАГНИТУД</span>
+              <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.90)', fontFamily: "'JetBrains Mono', monospace", fontWeight: 600 }}>{selectedInfo.mag}</span>
             </div>
             <div style={{ height: 1, background: 'linear-gradient(to right, rgba(62,218,224,0.06), transparent)', margin: '1px 0' }} />
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
-              <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', fontFamily: "'JetBrains Mono', monospace", textTransform: 'uppercase' }}>РАЗСТОЯНИЕ</span>
-              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.85)', fontFamily: "'JetBrains Mono', monospace" }}>{selectedInfo.dist}</span>
+              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.40)', fontFamily: "'JetBrains Mono', monospace", textTransform: 'uppercase' }}>РАЗСТОЯНИЕ</span>
+              <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.90)', fontFamily: "'JetBrains Mono', monospace", fontWeight: 600 }}>{selectedInfo.dist}</span>
             </div>
             {selectedInfo.constellation && (
               <>
                 <div style={{ height: 1, background: 'linear-gradient(to right, rgba(62,218,224,0.06), transparent)', margin: '1px 0' }} />
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
-                  <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', fontFamily: "'JetBrains Mono', monospace", textTransform: 'uppercase' }}>СЪЗВЕЗДИЕ</span>
-                  <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.85)', fontFamily: "'JetBrains Mono', monospace" }}>{selectedInfo.constellation}</span>
+                  <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.40)', fontFamily: "'JetBrains Mono', monospace", textTransform: 'uppercase' }}>СЪЗВЕЗДИЕ</span>
+                  <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.90)', fontFamily: "'JetBrains Mono', monospace", fontWeight: 600 }}>{selectedInfo.constellation}</span>
                 </div>
               </>
             )}
             {selectedInfo.hint && (
-              <div style={{ color: 'rgba(62, 218, 224, 0.6)', fontSize: 9, marginTop: 6, fontFamily: "'JetBrains Mono', monospace", letterSpacing: '0.04em' }}>{selectedInfo.hint}</div>
+              <div style={{ color: 'rgba(62, 218, 224, 0.7)', fontSize: 11, marginTop: 6, fontFamily: "'JetBrains Mono', monospace", letterSpacing: '0.04em' }}>{selectedInfo.hint}</div>
             )}
             {/* Separator + КОДЕКС glow link */}
             <div style={{ height: 1, background: 'linear-gradient(to right, rgba(62,218,224,0.08), transparent)', margin: '8px 0 6px' }} />
@@ -677,7 +678,7 @@ export function StarInteraction() {
               <span
                 onClick={handleMore}
                 style={{
-                  fontSize: 9, fontWeight: 600, letterSpacing: '0.08em',
+                  fontSize: 11, fontWeight: 600, letterSpacing: '0.08em',
                   color: '#3edae0', cursor: 'pointer',
                   fontFamily: "'JetBrains Mono', monospace",
                   textShadow: '0 0 6px rgba(62,218,224,0.4)',

@@ -13,28 +13,27 @@ Every field in `src/stores/useAppStore.ts`, who writes it, who reads it, and sid
 
 | Direction | File | Function / Line | Mechanism |
 |-----------|------|-----------------|-----------|
-| WRITE | `useAppStore.ts` | `selectPlanet()` L104 | `set({ selectedPlanet: planet })` |
-| WRITE | `useAppStore.ts` | `swapToConstellation()` L221 | clears to `null` |
-| WRITE | `useAppStore.ts` | `swapToStarSystem()` L311 | clears to `null` |
-| WRITE | `useAppStore.ts` | `swapToSpacecraft()` L328 | clears to `null` |
-| WRITE | `useAppStore.ts` | `swapToGalaxy()` L338 | clears to `null` |
-| WRITE | `CameraController.tsx` | `onKeyDown` ESC handler L160 | `store.selectPlanet(null)` |
-| WRITE | `Planet.tsx` | `handleClick()` L517 | `store.selectPlanet(data)` |
-| WRITE | `App.tsx` | keydown handler L72 | `store.selectPlanet(PLANETS[digit-1])` for keys 1-8 |
-| WRITE | `App.tsx` | keydown handler L83 | `store.selectPlanet(null)` for key 0/H |
+| WRITE | `useAppStore.ts` | `selectPlanet()` L125 | `set({ selectedPlanet: planet })` |
+| WRITE | `useAppStore.ts` | `swapToConstellation()` L229 | clears to `null` |
+| WRITE | `useAppStore.ts` | `swapToStarSystem()` L327 | clears to `null` |
+| WRITE | `useAppStore.ts` | `swapToSpacecraft()` L345 | clears to `null` |
+| WRITE | `useAppStore.ts` | `swapToGalaxy()` L358 | clears to `null` |
+| WRITE | `CameraController.tsx` | `onKeyDown` ESC handler L192 | `store.selectPlanet(null)` |
+| WRITE | `Planet.tsx` | `handleClick()` L548 | `store.selectPlanet(data)` |
+| WRITE | `App.tsx` | keydown handler L85 | `store.selectPlanet(PLANETS[digit-1])` for keys 1-8 |
+| WRITE | `App.tsx` | keydown handler L96 | `store.selectPlanet(null)` for key 0/H |
 | WRITE | `NavigationSelector.tsx` | `handleNavigate()` L102 | `store.selectPlanet(planet)` on teleport |
-| WRITE | `PlanetContextBar.tsx` | `goToPlanet()` L27 | `store.selectPlanet(planet)` |
-| WRITE | `SensorReadout.tsx` | `dismiss()` L109 | `useAppStore.getState().selectPlanet(null)` |
-| WRITE | `SensorReadout.tsx` | `handleCodex()` L170 | `useAppStore.getState().selectPlanet(null)` |
-| READ | `Planet.tsx` L218 | hook selector `s.selectedPlanet?.name === data.name` |
-| READ | `Planet.tsx` L497 | `getState().selectedPlanet` in useFrame |
-| READ | `SolarSystem.tsx` L63 | hook selector `s.selectedPlanet?.name` |
-| READ | `App.tsx` L30 | hook selector `s.selectedPlanet` |
-| READ | `SensorReadout.tsx` L87 | hook selector `s.selectedPlanet` |
+| WRITE | `PlanetContextBar.tsx` | `goToPlanet()` L59 | `store.selectPlanet(planet)` |
+| WRITE | `SensorReadout.tsx` | `dismiss()` L105 | `useAppStore.getState().selectPlanet(null)` |
+| WRITE | `SensorReadout.tsx` | `handleCodex()` L163 | `useAppStore.getState().selectPlanet(null)` |
+| READ | `Planet.tsx` L219 | hook selector `s.selectedPlanet?.name === data.name` |
+| READ | `Planet.tsx` L428 | `getState().selectedPlanet` in useFrame |
+| READ | `SolarSystem.tsx` L70 | hook selector `s.selectedPlanet?.name` |
+| READ | `App.tsx` L36 | hook selector `s.selectedPlanet` |
+| READ | `SensorReadout.tsx` L70 | hook selector `s.selectedPlanet` |
 | READ | `SensorProjector.tsx` L18 | `getState().selectedPlanet` in useFrame |
-| READ | `PlanetContextBar.tsx` L15 | hook selector `s.selectedPlanet` |
-| READ | `MainHUD.tsx` L110 | hook selector `s.selectedPlanet` |
-| READ | `MainHUD.tsx` L299 | hook selector `s.selectedPlanet` in SolarSystemContent |
+| READ | `PlanetContextBar.tsx` L22 | hook selector `s.selectedPlanet` |
+| READ | `MainHUD.tsx` L101 | hook selector `s.selectedPlanet` |
 
 **Side effects**: When set non-null, `Planet.tsx` starts following (updating `cameraTarget` each frame). `SensorReadout` card appears. `MainHUD` auto-switches to solar-system category. When cleared, `Planet.tsx` stops following.
 
@@ -44,22 +43,22 @@ Every field in `src/stores/useAppStore.ts`, who writes it, who reads it, and sid
 
 | Direction | File | Function / Line | Mechanism |
 |-----------|------|-----------------|-----------|
-| WRITE | `useAppStore.ts` | `setCameraTarget()` L110 | clones position, sets `{ position, radius }` |
-| WRITE | `useAppStore.ts` | `clearCameraTarget()` L124 | sets `null` |
-| WRITE | `useAppStore.ts` | `swapToConstellation()` L221 | clears to `null` |
-| WRITE | `useAppStore.ts` | `swapToStarSystem()` L311 | clears to `null` |
-| WRITE | `useAppStore.ts` | `swapToSpacecraft()` L328 | clears to `null` |
-| WRITE | `useAppStore.ts` | `swapToGalaxy()` L338 | clears to `null` |
-| WRITE | `Planet.tsx` | `handleClick()` L522 | `store.setCameraTarget(_worldPos, data.radius)` |
-| WRITE | `Planet.tsx` | useFrame L424 | `store.setCameraTarget(_worldPos, data.radius)` — continuous update |
-| WRITE | `ClickableMoon` in Planet.tsx L116 | `store.setCameraTarget(_moonWorldPos, moon.visualRadius)` |
-| WRITE | `ClickableMoon` useFrame L129 | `target.position.copy(_moonWorldPos)` — direct mutation! |
-| WRITE | `CameraController.tsx` | ESC handler L161 | `store.clearCameraTarget()` |
+| WRITE | `useAppStore.ts` | `setCameraTarget()` L133 | clones position, sets `{ position, radius }` |
+| WRITE | `useAppStore.ts` | `clearCameraTarget()` L147 | sets `null` |
+| WRITE | `useAppStore.ts` | `swapToConstellation()` L229 | clears to `null` |
+| WRITE | `useAppStore.ts` | `swapToStarSystem()` L327 | clears to `null` |
+| WRITE | `useAppStore.ts` | `swapToSpacecraft()` L345 | clears to `null` |
+| WRITE | `useAppStore.ts` | `swapToGalaxy()` L358 | clears to `null` |
+| WRITE | `Planet.tsx` | `handleClick()` L571 | `store.setCameraTarget(_worldPos, data.radius)` |
+| WRITE | `Planet.tsx` | useFrame L439 | `store.setCameraTarget(_worldPos, data.radius)` — continuous update |
+| WRITE | `ClickableMoon` in Planet.tsx L117 | `store.setCameraTarget(_moonWorldPos, moon.visualRadius)` |
+| WRITE | `ClickableMoon` useFrame L130 | `target.position.copy(_moonWorldPos)` — direct mutation! |
+| WRITE | `CameraController.tsx` | ESC handler L194 | `store.clearCameraTarget()` |
 | WRITE | `NavigationSelector.tsx` L105 | `store.setCameraTarget(target.lookAt.clone(), planet.radius)` |
-| WRITE | `PlanetContextBar.tsx` L31 | `store.setCameraTarget(pos.clone(), planet.radius)` |
-| READ | `CameraController.tsx` L107 | `getState().cameraTarget` in onWheel |
-| READ | `cameraPhases.ts` L332 | `getState().cameraTarget` in handleFollow |
-| READ | `cameraPhases.ts` L383 | `getState().cameraTarget` in handleWASD |
+| WRITE | `PlanetContextBar.tsx` L62 | `store.setCameraTarget(pos.clone(), planet.radius)` |
+| READ | `CameraController.tsx` L123 | `getState().cameraTarget` in onWheel |
+| READ | `cameraPhases.ts` L339 | `getState().cameraTarget` in handleFollow |
+| READ | `cameraPhases.ts` L396 | `getState().cameraTarget` in handleWASD |
 | READ | `SensorProjector.tsx` L17 | `getState().cameraTarget` in useFrame |
 
 **Side effects**: When non-null and camera is idle, `handleFollow()` in cameraPhases.ts activates orbital follow mode. `SensorProjector` starts projecting screen coordinates to `sensorScreenPos`. Wheel events switch to zoom-around-target mode instead of fly-forward.
@@ -70,15 +69,14 @@ Every field in `src/stores/useAppStore.ts`, who writes it, who reads it, and sid
 
 | Direction | File | Function / Line | Mechanism |
 |-----------|------|-----------------|-----------|
-| WRITE | `useAppStore.ts` | `setFlyTarget()` L128 | `set({ flyTarget: target })` |
-| WRITE | `useAppStore.ts` | `swapToStarSystem()` L305 | sets approach fly target |
-| WRITE | `useAppStore.ts` | `teleportToTarget()` L194 | clears to `null` |
+| WRITE | `useAppStore.ts` | `setFlyTarget()` L151 | `set({ flyTarget: target })` |
+| WRITE | `useAppStore.ts` | `swapToStarSystem()` L321 | sets approach fly target |
 | WRITE | `flyTo.ts` | `flyToTarget()` L10 | `getState().setFlyTarget(target)` |
-| WRITE | `cameraPhases.ts` | `handleFlying()` L293, L314, L325 | `setFlyTarget(null)` on arrival |
-| WRITE | `CameraController.tsx` | ESC handler L157 | `store.setFlyTarget(null)` |
+| WRITE | `cameraPhases.ts` | `handleFlying()` L310, L328, L330 | `setFlyTarget(null)` on arrival |
+| WRITE | `CameraController.tsx` | ESC handler L187 | `store.setFlyTarget(null)` |
 | READ | `cameraPhases.ts` L87 | `getState().flyTarget` in handleFlightInit |
-| READ | `cameraPhases.ts` L183 | `getState().flyTarget` in handleAligning |
-| READ | `cameraPhases.ts` L207 | `getState().flyTarget` in handlePausing |
+| READ | `cameraPhases.ts` L182 | `getState().flyTarget` in handleAligning |
+| READ | `cameraPhases.ts` L206 | `getState().flyTarget` in handlePausing |
 | READ | `cameraPhases.ts` L226 | `getState().flyTarget` in handleFlying |
 
 **Side effects**: Setting a non-null flyTarget triggers the flight state machine: aligning -> pausing -> flying -> idle. Mid-flight, `swapToStarSystem`/`swapToConstellation`/`swapToSpacecraft` is called. On arrival, flyTarget is cleared.
@@ -89,18 +87,18 @@ Every field in `src/stores/useAppStore.ts`, who writes it, who reads it, and sid
 
 | Direction | File | Function / Line | Mechanism |
 |-----------|------|-----------------|-----------|
-| WRITE | `useAppStore.ts` | `swapToConstellation()` L218 | `{ type: 'constellation-detail', abbr }` |
-| WRITE | `useAppStore.ts` | `swapToStarSystem()` L304 | `{ type: 'star-detail', systemId, galaxyPosition }` |
-| WRITE | `useAppStore.ts` | `swapToSpacecraft()` L326 | `{ type: 'spacecraft-detail', spacecraftId }` |
-| WRITE | `useAppStore.ts` | `swapToGalaxy()` L337 | `{ type: 'galaxy' }` |
-| READ | `SolarSystem.tsx` L153 | hook selector `s.activeScene` — drives SceneContent rendering |
-| READ | `SolarSystem.tsx` L62-71 | `getState().activeScene` in GalaxyContent useFrame |
-| READ | `SolarSystem.tsx` L103, L117, L134 | hook selectors `s.activeScene.type` — gate components |
-| READ | `CameraController.tsx` L67, L103, L202 | `getState().activeScene.type` — skip spacecraft-detail |
-| READ | `StarInteraction.tsx` L434 | `getState().activeScene` in useFrame |
+| WRITE | `useAppStore.ts` | `swapToConstellation()` L226 | `{ type: 'constellation-detail', abbr }` |
+| WRITE | `useAppStore.ts` | `swapToStarSystem()` L320 | `{ type: 'star-detail', systemId, galaxyPosition }` |
+| WRITE | `useAppStore.ts` | `swapToSpacecraft()` L343 | `{ type: 'spacecraft-detail', spacecraftId }` |
+| WRITE | `useAppStore.ts` | `swapToGalaxy()` L357 | `{ type: 'galaxy' }` |
+| READ | `SolarSystem.tsx` L155 | hook selector `s.activeScene` — drives SceneContent rendering |
+| READ | `SolarSystem.tsx` L64-71 | `getState().activeScene` in GalaxyContent useFrame |
+| READ | `SolarSystem.tsx` L104, L118, L135 | hook selectors `s.activeScene.type` — gate components |
+| READ | `CameraController.tsx` L77, L117, L237 | `getState().activeScene.type` — skip spacecraft-detail |
+| READ | `StarInteraction.tsx` L465 | `getState().activeScene` in useFrame |
 | READ | `cameraPhases.ts` L76 | `getState().activeScene` in localDistance |
-| READ | `cameraPhases.ts` L97, L137, L265, L287, L307 | `getState().activeScene` in flight phases |
-| READ | `App.tsx` L29 | hook selector `s.activeScene` |
+| READ | `cameraPhases.ts` L97, L137, L281, L304, L321 | `getState().activeScene` in flight phases |
+| READ | `App.tsx` L35 | hook selector `s.activeScene` |
 | READ | `NavigationSelector.tsx` L77 | `getState().activeScene.type` |
 | READ | `useZoomLevel.ts` L24 | `getState().activeScene` in getSnapshot |
 
@@ -112,13 +110,12 @@ Every field in `src/stores/useAppStore.ts`, who writes it, who reads it, and sid
 
 | Direction | File | Function / Line | Mechanism |
 |-----------|------|-----------------|-----------|
-| WRITE | `useAppStore.ts` | `setViewingStar()` L140 | `set({ viewingStar: systemId })` |
-| WRITE | `useAppStore.ts` | `swapToGalaxy()` L340 | clears to `null` |
-| WRITE | `useAppStore.ts` | `swapToStarSystem()` L291-299 | may set via slotUpdates |
-| WRITE | `cameraPhases.ts` | `handleFlightInit()` L138 | `store.setViewingStar(flyTarget.systemId, gp)` |
-| READ | `SolarSystem.tsx` L154 | hook selector — renders StarDetail slot A |
-| READ | `SolarSystem.tsx` L230 | hook selector — triggers SceneCompiler |
-| READ | `MainHUD.tsx` L25 | hook selector for breadcrumb |
+| WRITE | `useAppStore.ts` | `setViewingStar()` L163 | `set({ viewingStar: systemId })` |
+| WRITE | `useAppStore.ts` | `swapToGalaxy()` L364 | clears to `null` |
+| WRITE | `useAppStore.ts` | `swapToStarSystem()` L300-316 | may set via slotUpdates |
+| WRITE | `cameraPhases.ts` | `handleFlightInit()` L137 | `store.setViewingStar(flyTarget.systemId, gp)` |
+| READ | `SolarSystem.tsx` L156 | hook selector — renders StarDetail slot A |
+| READ | `SolarSystem.tsx` L238 | hook selector — triggers SceneCompiler |
 
 **Side effects**: Causes StarDetail slot A to mount/unmount. SceneCompiler triggers shader compilation on change.
 
@@ -128,10 +125,10 @@ Every field in `src/stores/useAppStore.ts`, who writes it, who reads it, and sid
 
 | Direction | File | Function / Line | Mechanism |
 |-----------|------|-----------------|-----------|
-| WRITE | `useAppStore.ts` | `setViewingStar()` L143 | set alongside viewingStar |
-| WRITE | `useAppStore.ts` | `swapToGalaxy()` L341 | clears to `null` |
-| WRITE | `useAppStore.ts` | `swapToStarSystem()` L291-299 | via slotUpdates |
-| READ | `SolarSystem.tsx` L155 | hook selector — used as group position for StarDetail |
+| WRITE | `useAppStore.ts` | `setViewingStar()` L166 | set alongside viewingStar |
+| WRITE | `useAppStore.ts` | `swapToGalaxy()` L365 | clears to `null` |
+| WRITE | `useAppStore.ts` | `swapToStarSystem()` L300-316 | via slotUpdates |
+| READ | `SolarSystem.tsx` L157 | hook selector — used as group position for StarDetail |
 
 ---
 
@@ -139,12 +136,12 @@ Every field in `src/stores/useAppStore.ts`, who writes it, who reads it, and sid
 
 | Direction | File | Function / Line | Mechanism |
 |-----------|------|-----------------|-----------|
-| WRITE | `useAppStore.ts` | `setPendingStarSystem()` L147 | set |
-| WRITE | `useAppStore.ts` | `swapToGalaxy()` L344 | clears to `null` |
-| WRITE | `useAppStore.ts` | `swapToStarSystem()` L293 | via slotUpdates |
+| WRITE | `useAppStore.ts` | `setPendingStarSystem()` L170 | set |
+| WRITE | `useAppStore.ts` | `swapToGalaxy()` L369 | clears to `null` |
+| WRITE | `useAppStore.ts` | `swapToStarSystem()` L309 | via slotUpdates |
 | WRITE | `cameraPhases.ts` | `handleFlightInit()` L144 | `store.setPendingStarSystem(...)` |
-| READ | `SolarSystem.tsx` L156-157 | hook selector — renders StarDetail slot B |
-| READ | `SolarSystem.tsx` L231 | hook selector — triggers SceneCompiler |
+| READ | `SolarSystem.tsx` L158-159 | hook selector — renders StarDetail slot B |
+| READ | `SolarSystem.tsx` L239 | hook selector — triggers SceneCompiler |
 
 **Side effects**: Mounts StarDetail slot B for star-to-star hops (double buffering).
 
@@ -154,13 +151,12 @@ Every field in `src/stores/useAppStore.ts`, who writes it, who reads it, and sid
 
 | Direction | File | Function / Line | Mechanism |
 |-----------|------|-----------------|-----------|
-| WRITE | `useAppStore.ts` | `setFocusedConstellation()` L132 | set |
-| WRITE | `useAppStore.ts` | `setViewingConstellation()` L137 | clears to `null` |
-| WRITE | `useAppStore.ts` | `swapToConstellation()` L220 | clears to `null` |
-| WRITE | `useAppStore.ts` | `swapToStarSystem()` L313 | clears to `null` |
-| WRITE | `CameraController.tsx` | ESC handler L164 | `store.setFocusedConstellation(null)` |
-| READ | `App.tsx` L26 | hook selector — UI visibility |
-| READ | `MainHUD.tsx` L23 | hook selector — breadcrumb |
+| WRITE | `useAppStore.ts` | `setFocusedConstellation()` L155 | set |
+| WRITE | `useAppStore.ts` | `setViewingConstellation()` L159 | clears to `null` |
+| WRITE | `useAppStore.ts` | `swapToConstellation()` L228 | clears to `null` |
+| WRITE | `useAppStore.ts` | `swapToStarSystem()` L330 | clears to `null` |
+| WRITE | `CameraController.tsx` | ESC handler L199 | `store.setFocusedConstellation(null)` |
+| READ | `App.tsx` L33 | hook selector — UI visibility |
 
 ---
 
@@ -168,14 +164,13 @@ Every field in `src/stores/useAppStore.ts`, who writes it, who reads it, and sid
 
 | Direction | File | Function / Line | Mechanism |
 |-----------|------|-----------------|-----------|
-| WRITE | `useAppStore.ts` | `setViewingConstellation()` L137 | set |
-| WRITE | `useAppStore.ts` | `swapToConstellation()` L219 | set |
-| WRITE | `useAppStore.ts` | `swapToGalaxy()` L342 | clears to `null` |
-| WRITE | `cameraPhases.ts` | `handleFlightInit()` L153 | `store.setViewingConstellation(...)` |
-| READ | `SolarSystem.tsx` L116 | hook selector — gate ConstellationViewGate |
-| READ | `SolarSystem.tsx` L232 | hook selector — SceneCompiler |
-| READ | `App.tsx` L27, L136 | hook selector — UI buttons |
-| READ | `MainHUD.tsx` L24 | hook selector — breadcrumb |
+| WRITE | `useAppStore.ts` | `setViewingConstellation()` L159 | set |
+| WRITE | `useAppStore.ts` | `swapToConstellation()` L227 | set |
+| WRITE | `useAppStore.ts` | `swapToGalaxy()` L366 | clears to `null` |
+| WRITE | `cameraPhases.ts` | `handleFlightInit()` L154 | `store.setViewingConstellation(...)` |
+| READ | `SolarSystem.tsx` L118 | hook selector — gate ConstellationViewGate |
+| READ | `SolarSystem.tsx` L240 | hook selector — SceneCompiler |
+| READ | `App.tsx` L34, L157 | hook selector — UI buttons |
 
 ---
 
@@ -183,10 +178,9 @@ Every field in `src/stores/useAppStore.ts`, who writes it, who reads it, and sid
 
 | Direction | File | Function / Line | Mechanism |
 |-----------|------|-----------------|-----------|
-| WRITE | `useAppStore.ts` | `swapToSpacecraft()` L327 | set |
-| WRITE | `useAppStore.ts` | `swapToGalaxy()` L343 | clears to `null` |
-| READ | `SolarSystem.tsx` L102 | hook selector — gate SpacecraftViewGate |
-| READ | `MainHUD.tsx` L27 | hook selector — breadcrumb |
+| WRITE | `useAppStore.ts` | `swapToSpacecraft()` L344 | set |
+| WRITE | `useAppStore.ts` | `swapToGalaxy()` L367 | clears to `null` |
+| READ | `SolarSystem.tsx` L104 | hook selector — gate SpacecraftViewGate |
 
 ---
 
@@ -194,13 +188,13 @@ Every field in `src/stores/useAppStore.ts`, who writes it, who reads it, and sid
 
 | Direction | File | Function / Line | Mechanism |
 |-----------|------|-----------------|-----------|
-| WRITE | `useAppStore.ts` | `setSceneFading()` L158 | set |
-| WRITE | `useAppStore.ts` | `swapToConstellation()` L223 | clears to `false` |
-| WRITE | `useAppStore.ts` | `swapToStarSystem()` L314 | clears to `false` |
-| WRITE | `useAppStore.ts` | `swapToSpacecraft()` L330 | clears to `false` |
-| WRITE | `useAppStore.ts` | `swapToGalaxy()` L346 | clears to `false` |
-| WRITE | `App.tsx` L109 | `setSceneFading(false)` after 600ms timeout |
-| READ | `App.tsx` L28, L127 | hook selector — CSS class `scene-warp` |
+| WRITE | `useAppStore.ts` | `setSceneFading()` L189 | set |
+| WRITE | `useAppStore.ts` | `swapToConstellation()` L234 | clears to `false` |
+| WRITE | `useAppStore.ts` | `swapToStarSystem()` L333 | clears to `false` |
+| WRITE | `useAppStore.ts` | `swapToSpacecraft()` L350 | clears to `false` |
+| WRITE | `useAppStore.ts` | `swapToGalaxy()` L371 | clears to `false` |
+| WRITE | `App.tsx` L133 | `setSceneFading(false)` after 600ms timeout |
+| READ | `App.tsx` L34, L168 | hook selector — CSS class `scene-warp` |
 
 **Side effects**: Applies CSS warp transition (scale + blur + fade) on the canvas wrapper.
 
@@ -210,11 +204,11 @@ Every field in `src/stores/useAppStore.ts`, who writes it, who reads it, and sid
 
 | Direction | File | Function / Line | Mechanism |
 |-----------|------|-----------------|-----------|
-| WRITE | `useAppStore.ts` | `toggleConstellations()` L166 | toggles |
-| WRITE | `App.tsx` L169 | `toggleConstellations()` button click |
-| READ | `SolarSystem.tsx` L133 | hook selector — gate ConstellationLinesGate |
+| WRITE | `useAppStore.ts` | `toggleConstellations()` L197 | toggles |
+| WRITE | `App.tsx` L221 | `toggleConstellations()` button click |
+| READ | `SolarSystem.tsx` L135 | hook selector — gate ConstellationLinesGate |
 | READ | `SpaceBackdrop.tsx` L30 | hook selector — gate ConstellationLabels |
-| READ | `App.tsx` L25 | hook selector — button label |
+| READ | `App.tsx` L31 | hook selector — button label |
 
 ---
 
@@ -222,10 +216,10 @@ Every field in `src/stores/useAppStore.ts`, who writes it, who reads it, and sid
 
 | Direction | File | Function / Line | Mechanism |
 |-----------|------|-----------------|-----------|
-| WRITE | `useAppStore.ts` | `toggleOctree()` L162 | toggles |
-| WRITE | `App.tsx` L179 | `toggleOctree()` button click |
-| READ | `SolarSystem.tsx` L62 | hook selector — show OctreeVisualization |
-| READ | `App.tsx` L24 | hook selector — button label |
+| WRITE | `useAppStore.ts` | `toggleOctree()` L193 | toggles |
+| WRITE | `App.tsx` L231 | `toggleOctree()` button click |
+| READ | `SolarSystem.tsx` L64 | hook selector — show OctreeVisualization |
+| READ | `App.tsx` L31 | hook selector — button label |
 
 ---
 
@@ -233,11 +227,11 @@ Every field in `src/stores/useAppStore.ts`, who writes it, who reads it, and sid
 
 | Direction | File | Function / Line | Mechanism |
 |-----------|------|-----------------|-----------|
-| WRITE | `useAppStore.ts` | `setHighlightedObject()` L100 | set |
-| WRITE | `Planet.tsx` L518 | `store.setHighlightedObject({ type: 'planet', id: data.name })` on click |
-| WRITE | `PlanetContextBar.tsx` L28 | `store.setHighlightedObject(...)` on prev/next |
-| WRITE | `MainHUD.tsx` L326-328 | `handlePlanetHover()` on mouse enter/leave |
-| READ | `Planet.tsx` L480 | `getState().highlightedObject3D` in useFrame — drives selection ring visibility |
+| WRITE | `useAppStore.ts` | `setHighlightedObject()` L121 | set |
+| WRITE | `Planet.tsx` L549 | `store.setHighlightedObject({ type: 'planet', id: data.name })` on click |
+| WRITE | `PlanetContextBar.tsx` L60 | `store.setHighlightedObject(...)` on prev/next |
+| WRITE | `MainHUD.tsx` L67-68 | `handlePlanetHover()` on mouse enter/leave |
+| READ | `Planet.tsx` L505 | `getState().highlightedObject3D` in useFrame — drives selection ring visibility |
 
 **Side effects**: Controls the teal selection ring rendered around planets in 3D. The ring pulses on hover, goes solid on selection.
 
@@ -247,8 +241,8 @@ Every field in `src/stores/useAppStore.ts`, who writes it, who reads it, and sid
 
 | Direction | File | Function / Line | Mechanism |
 |-----------|------|-----------------|-----------|
-| WRITE | `SolarSystem.tsx` L257 | `setWebGLLost(true)` on webglcontextlost |
-| WRITE | `SolarSystem.tsx` L260 | `setWebGLLost(false)` on webglcontextrestored |
+| WRITE | `SolarSystem.tsx` L265 | `setWebGLLost(true)` on webglcontextlost |
+| WRITE | `SolarSystem.tsx` L268 | `setWebGLLost(false)` on webglcontextrestored |
 | READ | (used by WebGLErrorBoundary — not in listed files) |
 
 ---
@@ -257,7 +251,7 @@ Every field in `src/stores/useAppStore.ts`, who writes it, who reads it, and sid
 
 | Direction | File | Function / Line | Mechanism |
 |-----------|------|-----------------|-----------|
-| WRITE | `useAppStore.ts` | `setReturnToConstellation()` L154 | set |
+| WRITE | `useAppStore.ts` | `setReturnToConstellation()` L185 | set |
 | READ | (currently unused — reserved for future "back to constellation" navigation) |
 
 ---
@@ -271,19 +265,18 @@ Camera's virtual position in world space. Camera is always at (0,0,0); worldOffs
 | Direction | File | Function | Timing |
 |-----------|------|----------|--------|
 | WRITE | `floatingOrigin.ts` L15 | initial value `(0, 30, 80)` | module load |
-| WRITE | `useAppStore.ts` `teleportToTarget()` L180 | `worldOffset.copy(position)` | event (button click) |
-| WRITE | `useAppStore.ts` `swapToConstellation()` L208 | `worldOffset.set(0, 0, 80)` | event |
-| WRITE | `useAppStore.ts` `swapToStarSystem()` L246-252 | `worldOffset.set(...)` | event |
-| WRITE | `CameraController.tsx` `onWheel` L133 | `worldOffset.addScaledVector(...)` | wheel event |
-| WRITE | `cameraPhases.ts` `handleFlying()` L254 | `worldOffset.copy(_flightCurrent)` | useFrame |
-| WRITE | `cameraPhases.ts` `handleFollow()` L368-371 | `worldOffset.lerpVectors(...)` or `worldOffset.copy(...)` | useFrame |
-| WRITE | `cameraPhases.ts` `handleWASD()` L405-417 | `worldOffset.addScaledVector(...)` | useFrame |
+| WRITE | `useAppStore.ts` `swapToConstellation()` L216 | `worldOffset.set(0, 0, 80)` | event |
+| WRITE | `useAppStore.ts` `swapToStarSystem()` L262-269 | `worldOffset.set(...)` | event |
+| WRITE | `CameraController.tsx` `onWheel` L149 | `worldOffset.addScaledVector(...)` | wheel event |
+| WRITE | `cameraPhases.ts` `handleFlying()` L271 | `worldOffset.copy(_flightCurrent)` | useFrame |
+| WRITE | `cameraPhases.ts` `handleFollow()` L383-386 | `worldOffset.lerpVectors(...)` or `worldOffset.copy(...)` | useFrame |
+| WRITE | `cameraPhases.ts` `handleWASD()` L420-432 | `worldOffset.addScaledVector(...)` | useFrame |
 | WRITE | `floatingOrigin.ts` `restoreGalaxyCamera()` L39 | `worldOffset.copy(galaxySavedOffset)` | event |
 | READ | `WorldGroup.tsx` useFrame L16 | `groupRef.current.position.set(-worldOffset.x, ...)` | useFrame |
 | READ | `ConstellationLines.tsx` useFrame L97 | `_uniforms.u_worldOffset.value.copy(worldOffset)` | useFrame |
-| READ | `StarInteraction.tsx` useFrame L453 | `cx = worldOffset.x` for ray origin | useFrame |
-| READ | `CameraController.tsx` `onWheel` L121, L135 | distance checks | wheel event |
-| READ | `cameraPhases.ts` `localDistance()` L82 | distance calc | useFrame |
+| READ | `StarInteraction.tsx` useFrame L487 | `cx = worldOffset.x` for ray origin | useFrame |
+| READ | `CameraController.tsx` `onWheel` L135, L151 | distance checks | wheel event |
+| READ | `cameraPhases.ts` `localDistance()` L75 | distance calc | useFrame |
 | READ | `NavigationSelector.tsx` L70 | `worldOffset.distanceTo(target.position)` | render |
 | READ | `cameraDistance.ts` `updateCameraDistance()` L21 | `worldOffset.length()` | rAF loop |
 
@@ -296,17 +289,16 @@ Camera look direction as quaternion.
 | Direction | File | Function | Timing |
 |-----------|------|----------|--------|
 | WRITE | `floatingOrigin.ts` L22 | initial orientation toward origin | module load |
-| WRITE | `CameraController.tsx` `onPointerMove` L93 | `cameraQuat.multiply(_tmpQuat)` | pointermove event |
-| WRITE | `cameraPhases.ts` `handleAligning()` L193 | `cameraQuat.slerpQuaternions(...)` | useFrame |
-| WRITE | `cameraPhases.ts` `handleFlying()` L260 | `cameraQuat.slerpQuaternions(...)` | useFrame |
-| WRITE | `cameraPhases.ts` `handleFollow()` L369-372 | `cameraQuat.slerpQuaternions(...)` or `cameraQuat.copy(...)` | useFrame |
-| WRITE | `cameraPhases.ts` `handleRoll()` L434 | `cameraQuat.premultiply(...)` | useFrame |
-| WRITE | `useAppStore.ts` `teleportToTarget()` L190 | `cameraQuat.setFromRotationMatrix(...)` | event |
-| WRITE | `useAppStore.ts` `swapToConstellation()` L215 | `cameraQuat.setFromRotationMatrix(...)` | event |
-| WRITE | `useAppStore.ts` `swapToStarSystem()` L266 | `cameraQuat.setFromRotationMatrix(...)` | event |
+| WRITE | `CameraController.tsx` `onPointerMove` L253 | `cameraQuat.multiply(_tmpQuat)` | pointermove event |
+| WRITE | `cameraPhases.ts` `handleAligning()` L182 | `cameraQuat.slerpQuaternions(...)` | useFrame |
+| WRITE | `cameraPhases.ts` `handleFlying()` L284 | `cameraQuat.slerpQuaternions(...)` | useFrame |
+| WRITE | `cameraPhases.ts` `handleFollow()` L384-387 | `cameraQuat.slerpQuaternions(...)` or `cameraQuat.copy(...)` | useFrame |
+| WRITE | `cameraPhases.ts` `handleRoll()` L449 | `cameraQuat.premultiply(...)` | useFrame |
+| WRITE | `useAppStore.ts` `swapToConstellation()` L223 | `cameraQuat.setFromRotationMatrix(...)` | event |
+| WRITE | `useAppStore.ts` `swapToStarSystem()` L282 | `cameraQuat.setFromRotationMatrix(...)` | event |
 | WRITE | `floatingOrigin.ts` `restoreGalaxyCamera()` L40 | `cameraQuat.copy(galaxySavedQuat)` | event |
-| READ | `CameraController.tsx` useEffect L58 | `camera.quaternion.copy(cameraQuat)` | mount |
-| READ | `CameraController.tsx` useFrame L213 | `camera.quaternion.copy(cameraQuat)` | every frame |
+| READ | `CameraController.tsx` useEffect L68 | `camera.quaternion.copy(cameraQuat)` | mount |
+| READ | `CameraController.tsx` useFrame L277 | `camera.quaternion.copy(cameraQuat)` | every frame |
 | READ | `cameraPhases.ts` various | source for flight/follow quaternion calcs | useFrame |
 
 ---
@@ -317,14 +309,13 @@ Flight telemetry: intensity, progress, speed, etc.
 
 | Direction | File | Function | Timing |
 |-----------|------|----------|--------|
-| WRITE | `cameraPhases.ts` `handleFlying()` L239-248 | `flightState.intensity = ...` | useFrame |
-| WRITE | `cameraPhases.ts` `handleFlying()` L294, L316, L327 | `flightState.intensity = 0` on arrival | useFrame |
-| WRITE | `CameraController.tsx` ESC handler L156 | `flightState.intensity = 0` | keydown event |
+| WRITE | `cameraPhases.ts` `handleFlying()` L238-245 | `flightState.intensity = ...` | useFrame |
+| WRITE | `cameraPhases.ts` `handleFlying()` L310, L330 | `flightState.intensity = 0` on arrival | useFrame |
+| WRITE | `CameraController.tsx` ESC handler L184 | `flightState.intensity = 0` | keydown event |
 | WRITE | `cameraPhases.ts` `handleFlightInit()` L163 | `flightState.intensity = 1` for approach | useFrame |
-| READ | `StarInteraction.tsx` useFrame L421 | `flightState.intensity > 0` — disable hover during flight | useFrame |
-| READ | `useAppStore.ts` `teleportToTarget()` L177 | `flightState.active` — block during flight | event |
-| READ | `useAppStore.ts` `swapToConstellation()` L201 | `flightState.active` — block during flight | event |
-| READ | `useAppStore.ts` `swapToSpacecraft()` L319 | `flightState.active` — block during flight | event |
+| READ | `StarInteraction.tsx` useFrame L449 | `flightState.intensity > 0` — disable hover during flight | useFrame |
+| READ | `useAppStore.ts` `swapToConstellation()` L209 | `flightState.active` — block during flight | event |
+| READ | `useAppStore.ts` `swapToSpacecraft()` L338 | `flightState.active` — block during flight | event |
 | READ | (WarpParticles, WarpTelemetry — not in listed files) | drive warp effect | useFrame |
 
 ---
@@ -335,13 +326,13 @@ Module-level mutable hover/select state for stars. Avoids React re-renders on ev
 
 | Direction | File | Function | Timing |
 |-----------|------|----------|--------|
-| WRITE | `StarInteraction.tsx` useFrame L493-553 | `.hovered`, `.active`, `.star`, `.screenX/Y`, `.version` | useFrame (every 3rd frame) |
-| WRITE | `StarInteraction.tsx` `onPointerUp` L352-355 | `.selected`, `.selectedScreenX/Y`, `.selectVersion` | pointerup event |
-| WRITE | `StarInteraction.tsx` `onDblClick` via `flyToStar` L337-341 | `.selected = null`, `.active = false` | dblclick event |
-| WRITE | `StarInteraction.tsx` `onKeyDown` L387-390 | `.selected = null` on ESC | keydown event |
-| WRITE | `StarInteraction.tsx` cleanup L404-407 | `.active = false`, `.selected = null` | effect cleanup |
+| WRITE | `StarInteraction.tsx` useFrame L524-549 | `.hovered`, `.active`, `.star`, `.screenX/Y`, `.version` | useFrame (every 3rd frame) |
+| WRITE | `StarInteraction.tsx` `onPointerUp` L371-381 | `.selected`, `.selectedScreenX/Y`, `.selectVersion` | pointerup event |
+| WRITE | `StarInteraction.tsx` `onDblClick` via `flyToStar` L359-366 | `.selected = null`, `.active = false` | dblclick event |
+| WRITE | `StarInteraction.tsx` `onKeyDown` L411-414 | `.selected = null` on ESC | keydown event |
+| WRITE | `StarInteraction.tsx` cleanup L429-435 | `.active = false`, `.selected = null` | effect cleanup |
 | READ | `StarTooltip.tsx` rAF loop L20-32 | `.hovered`, `.selected`, `.version`, `.hoveredScreenX/Y` | rAF loop |
-| READ | `StarInteraction.tsx` useFrame L518 | `.selected` — position pin sprite | useFrame |
+| READ | `StarInteraction.tsx` useFrame L552 | `.selected` — position pin sprite | useFrame |
 
 ---
 
@@ -352,7 +343,7 @@ Screen coordinates of selected planet, bridging Canvas (3D) to DOM overlay.
 | Direction | File | Function | Timing |
 |-----------|------|----------|--------|
 | WRITE | `SensorProjector.tsx` useFrame L19-33 | `.x`, `.y`, `.valid` | useFrame |
-| READ | `SensorReadout.tsx` useEffect interval L118 | `sensorScreenPos.x/y/valid` | setInterval 33ms |
+| READ | `SensorReadout.tsx` rAF loop | `sensorScreenPos.x/y/valid` | rAF |
 
 ---
 
@@ -362,9 +353,9 @@ Map of current world positions of planets, updated every frame by Planet.tsx.
 
 | Direction | File | Function | Timing |
 |-----------|------|----------|--------|
-| WRITE | `Planet.tsx` useFrame L411-413 | `planetPositions.set(data.name, pos)` | useFrame |
-| READ | `PlanetContextBar.tsx` `goToPlanet()` L29 | `planetPositions.get(planet.name)` | click event |
-| READ | `MainHUD.tsx` `buildPlanetNavTarget()` L431 | `planetPositions.get(planet.name)` | click event |
+| WRITE | `Planet.tsx` useFrame L424 | `planetPositions.set(data.name, pos)` | useFrame |
+| READ | `PlanetContextBar.tsx` `goToPlanet()` L61 | `planetPositions.get(planet.name)` | click event |
+| READ | `MainHUD.tsx` `buildPlanetNavTarget()` L390 | `planetPositions.get(planet.name)` | click event |
 
 ---
 
@@ -374,11 +365,11 @@ Drag distance accumulator — prevents click handlers from firing after camera d
 
 | Direction | File | Function | Timing |
 |-----------|------|----------|--------|
-| WRITE | `CameraController.tsx` `onPointerDown` L70 | `dragState.distance = 0` | pointerdown |
-| WRITE | `CameraController.tsx` `onPointerMove` L82 | `dragState.distance += ...` | pointermove |
-| READ | `Planet.tsx` `handleClick()` L514 | `dragState.distance > DRAG_THRESHOLD` | click |
-| READ | `Planet.tsx` `ClickableMoon` L109 | `dragState.distance > DRAG_THRESHOLD` | click |
-| READ | `StarInteraction.tsx` `onPointerUp` L348 | `dragState.distance > DRAG_THRESHOLD` | pointerup |
+| WRITE | `CameraController.tsx` `onPointerDown` L83 | `dragState.distance = 0` | pointerdown |
+| WRITE | `CameraController.tsx` `onPointerMove` L96 | `dragState.distance += ...` | pointermove |
+| READ | `Planet.tsx` `handleClick()` L543 | `dragState.distance > DRAG_THRESHOLD` | click |
+| READ | `Planet.tsx` `ClickableMoon` L110 | `dragState.distance > DRAG_THRESHOLD` | click |
+| READ | `StarInteraction.tsx` `onPointerUp` L373 | `dragState.distance > DRAG_THRESHOLD` | pointerup |
 
 ---
 
@@ -388,8 +379,8 @@ Direction camera was flying when a scene swap occurred. Used to position camera 
 
 | Direction | File | Function | Timing |
 |-----------|------|----------|--------|
-| WRITE | `cameraPhases.ts` `handleFlying()` L270 | `lastFlightDirection.copy(...)` before swapToStarSystem | useFrame |
-| READ | `useAppStore.ts` `swapToStarSystem()` L239-252 | camera positioning on arrival | event |
+| WRITE | `cameraPhases.ts` `handleFlying()` L284 | `lastFlightDirection.copy(...)` before swapToStarSystem | useFrame |
+| READ | `useAppStore.ts` `swapToStarSystem()` L262-269 | camera positioning on arrival | event |
 
 ---
 
@@ -399,7 +390,7 @@ Fixed orientation at flight start — keeps warp tunnel aligned.
 
 | Direction | File | Function | Timing |
 |-----------|------|----------|--------|
-| WRITE | `cameraPhases.ts` `handleFlightInit()` L164, L174 | `flightQuat.copy(cameraQuat)` | useFrame |
+| WRITE | `cameraPhases.ts` `handleFlightInit()` L163, L174 | `flightQuat.copy(cameraQuat)` | useFrame |
 | READ | (WarpParticles — not in listed files) | warp particle alignment | useFrame |
 
 ---
@@ -410,7 +401,7 @@ Gate that holds the flight pause phase until shaders are compiled.
 
 | Direction | File | Function | Timing |
 |-----------|------|----------|--------|
-| WRITE | `SolarSystem.tsx` `SceneCompiler` L236 | `loadingGate.ready = false` then `true` after compile | useEffect + rAF |
+| WRITE | `SolarSystem.tsx` `SceneCompiler` L244 | `loadingGate.ready = false` then `true` after compile | useEffect + rAF |
 | WRITE | `cameraPhases.ts` `handleFlightInit()` L128 | `loadingGate.ready = !needsCompile` | useFrame |
 | WRITE | `cameraPhases.ts` `handlePausing()` L220 | `loadingGate.ready = true` (stuck timeout) | useFrame |
 | READ | `cameraPhases.ts` `handlePausing()` L210 | `loadingGate.ready` — release from pause | useFrame |
@@ -434,11 +425,9 @@ Camera distance from origin, used by useZoomLevel.
 
 | File | Phase | Handler | Notes |
 |------|-------|---------|-------|
-| `CameraController.tsx` L186 | **capture** (`true`) | ESC: cancel flight/follow, stopImmediatePropagation; WASD: ref tracking | Registered on `window` with capture=true. ESC calls `stopImmediatePropagation()` when handled, preventing bubble listeners from seeing it. |
-| `App.tsx` L98 | **bubble** (default) | `/`/`F`: command palette; `1-8`: planet select; `0`/`H`: fly to sun; `Backspace`: galaxy | Registered on `window` without capture. Skips if input/textarea focused or command palette open. |
-| `StarInteraction.tsx` L397 | **bubble** (default) | ESC: deselect star (`starHoverState.selected = null`) | Registered on `window` without capture. |
-| `MainHUD.tsx` L132 | **bubble** on panel element | ArrowLeft/Right: cycle categories | Registered on the panel div element, not window. |
-| `CommandPalette.tsx` L254 | React synthetic | ArrowUp/Down, Enter, Escape: navigation within palette | React `onKeyDown` on input element. |
+| `CameraController.tsx` L221 | **capture** (`true`) | ESC: cancel flight/follow, stopImmediatePropagation; WASD: ref tracking | Registered on `window` with capture=true. ESC calls `stopImmediatePropagation()` when handled, preventing bubble listeners from seeing it. |
+| `App.tsx` L125 | **bubble** (default) | `1-8`: planet select; `0`/`H`: fly to sun; `Backspace`: galaxy | Registered on `window` without capture. Skips if input/textarea focused. |
+| `StarInteraction.tsx` L422 | **bubble** (default) | ESC: deselect star (`starHoverState.selected = null`) | Registered on `window` without capture. |
 
 **CONFLICT ANALYSIS**: CameraController's ESC is capture phase and calls `stopImmediatePropagation()` when it handles ESC. This means:
 - If camera is flying/following/focused, CameraController eats the ESC and StarInteraction + App.tsx never see it.
@@ -448,49 +437,46 @@ Camera distance from origin, used by useZoomLevel.
 
 | File | Target | Phase |
 |------|--------|-------|
-| `CameraController.tsx` L181 | `canvas` element | bubble |
-| `SensorReadout.tsx` L158 | `window` | bubble — auto-dismiss on empty click |
+| `CameraController.tsx` L216 | `canvas` element | bubble |
+| `SensorReadout.tsx` L155 | `window` | bubble — auto-dismiss on empty click |
 
 ### pointermove listeners
 
 | File | Target | Phase |
 |------|--------|-------|
-| `CameraController.tsx` L183 | `window` | bubble — camera rotation |
-| `StarInteraction.tsx` L394 | `canvas` element | bubble — mouse tracking for star hover |
+| `CameraController.tsx` L218 | `window` | bubble — camera rotation |
+| `StarInteraction.tsx` L419 | `canvas` element | bubble — mouse tracking for star hover |
 
 ### pointerup listeners
 
 | File | Target | Phase |
 |------|--------|-------|
-| `CameraController.tsx` L184 | `window` | bubble — end drag |
-| `StarInteraction.tsx` L395 | `canvas` element | bubble — star select/deselect |
+| `CameraController.tsx` L219 | `window` | bubble — end drag |
+| `StarInteraction.tsx` L420 | `canvas` element | bubble — star select/deselect |
 
 ### dblclick listeners
 
 | File | Target | Phase |
 |------|--------|-------|
-| `StarInteraction.tsx` L396 | `canvas` element | bubble — fly to star |
+| `StarInteraction.tsx` L421 | `canvas` element | bubble — fly to star |
 
 ### wheel listeners
 
 | File | Target | Phase |
 |------|--------|-------|
-| `CameraController.tsx` L185 | `canvas` element | bubble, passive=false — camera zoom/fly |
-| `SensorReadout.tsx` L140 | `window` | bubble, passive=true — auto-dismiss sensor card |
-
-**CONFLICT**: Both wheel listeners fire. CameraController `preventDefault()` stops default scroll. SensorReadout just calls `dismiss()` on any wheel after 500ms grace period.
+| `CameraController.tsx` L220 | `canvas` element | bubble, passive=false — camera zoom/fly |
 
 ### contextmenu listeners
 
 | File | Target | Phase |
 |------|--------|-------|
-| `CameraController.tsx` L182 | `canvas` element | bubble — prevent context menu |
+| `CameraController.tsx` L217 | `canvas` element | bubble — prevent context menu |
 
 ### webglcontextlost / webglcontextrestored
 
 | File | Target | Phase |
 |------|--------|-------|
-| `SolarSystem.tsx` L255-263 | `canvas` element | bubble |
+| `SolarSystem.tsx` L263-270 | `canvas` element | bubble |
 
 ---
 
@@ -562,7 +548,7 @@ Canvas
 ```
 1. User clicks planet mesh
 2. R3F onClick fires on <mesh> in Planet.tsx
-3. Planet.handleClick() [L512]:
+3. Planet.handleClick() [L541]:
    a. Check dragState.distance > DRAG_THRESHOLD → if true, return (was drag, not click)
    b. e.stopPropagation() — prevent click from reaching other meshes
    c. store.selectPlanet(data) → sets selectedPlanet
@@ -591,7 +577,7 @@ Canvas
 
 ```
 1. User presses Escape
-2. CameraController keydown handler fires FIRST (capture phase, L186):
+2. CameraController keydown handler fires FIRST (capture phase, L221):
    a. refs.keysDown.current.add('Escape')
    b. Check camera state:
 
@@ -632,11 +618,11 @@ Canvas
 
 ```
 1. User clicks ↗ badge next to planet in MainHUD > SolarSystemContent
-2. SolarSystemContent.handlePlanetNav(planet) [L332]:
+2. SolarSystemContent.handlePlanetNav(planet):
    → setNavTarget(planet.name) — shows NavigationSelector inline
 
 3. NavigationSelector renders with target = buildPlanetNavTarget(planet)
-   → buildPlanetNavTarget() [L430]:
+   → buildPlanetNavTarget() [L390]:
      a. Gets real orbital position from planetPositions.get(planet.name)
      b. Computes camera position slightly above and behind planet
      c. Returns { position, lookAt, label, planetName }
@@ -644,7 +630,7 @@ Canvas
 4a. User has stored preference → useEffect auto-calls handleNavigate(pref) [L122]
 4b. User clicks FLIGHT or TELEPORT button → handleNavigate(mode)
 
-5. NavigationSelector.handleNavigate(mode) [L74]:
+5. NavigationSelector.handleNavigate(mode):
    a. store = useAppStore.getState()
    b. If not in galaxy scene → store.swapToGalaxy()
 
@@ -657,15 +643,6 @@ Canvas
        → Sets cameraState = 'aligning'
        → Flight state machine begins
 
-   MODE = 'teleport':
-     c. store.teleportToTarget(position, lookAt) [useAppStore.ts L176]:
-       → worldOffset.copy(position) — instant camera jump
-       → cameraQuat = orientation toward lookAt
-       → set({ flyTarget: null })
-     d. If target has planetName:
-       → store.selectPlanet(planet) — triggers follow (Path A step 4+)
-       → store.setCameraTarget(lookAt, planet.radius)
-
 6. onClose() → setNavTarget(null) — hides NavigationSelector
 ```
 
@@ -673,7 +650,7 @@ Canvas
 
 ```
 1. User double-clicks on canvas
-2. StarInteraction.onDblClick fires [L379]:
+2. StarInteraction.onDblClick fires [L404]:
    a. Check e.button === 0
    b. star = starHoverState.selected ?? hoveredRef.current
    c. If star exists → flyToStar(star) [L319]:
@@ -726,40 +703,19 @@ Canvas
 ### Path E: Command Palette search and select
 
 ```
-1. User presses "/" or "F" (App.tsx keydown handler L57):
-   → paletteResetRef.current?.() — resets query/focus
-   → setIsCommandPaletteOpen(true)
+CommandPalette has been removed. Object search is now via POIPanel tabs.
 
-2. CommandPalette renders with isOpen=true
-   → Builds all searchable items (planets, constellations, stars, missions)
-
-3. User types query:
-   → Debounced at 150ms → filters allItems by name match
-   → Results grouped by category, max 5 per category, max 20 total
-
-4. User presses Enter on focused result:
-   → selectResult(item) [L231]:
-     a. usePanelStore.getState().selectObject({ label, type, rgb })
-        → Opens DetailPanel with StellarCodex
-     b. onClose() → setIsCommandPaletteOpen(false)
-
-   OR User presses Shift+Enter:
-   → navigateToResult(item) — currently just closes palette (TODO: fly-to)
-
-5. DetailPanel renders:
-   → StellarCodex loads content:
-     a. Static JSON data (fast)
-     b. Wikipedia enrichment (async)
-     c. NASA API enrichment (async)
-     d. Updates CodexMeta (thumbnail, subtitle)
+1. User opens POIPanel → tabs: constellations, bright stars, systems, planets, spacecraft
+2. User searches/selects → usePanelStore.selectObject({ label, type, rgb })
+3. DetailPanel renders → StellarCodex loads content (static JSON + Wikipedia + NASA)
 ```
 
 ### Path F: Scene return to galaxy
 
 ```
-1. User clicks "← Слънчева система" button (App.tsx L151) OR presses Backspace (L93)
-   OR presses ESC when in non-galaxy scene (CameraController L167):
-   → store.swapToGalaxy() [useAppStore.ts L334]:
+1. User clicks "← Слънчева система" button (App.tsx L157) OR presses Backspace (L107)
+   OR presses ESC when in non-galaxy scene (CameraController L202):
+   → store.swapToGalaxy() [useAppStore.ts L354]:
      a. restoreGalaxyCamera():
         - worldOffset.copy(galaxySavedOffset)
         - cameraQuat.copy(galaxySavedQuat)
@@ -786,15 +742,15 @@ Canvas
 
 ## Appendix: FlyTarget Interface Extensions
 
-The `FlyTarget` type in `types.ts` does NOT include `spacecraftId`, but `cameraPhases.ts` accesses `flyTarget.spacecraftId` at lines 238, 305, 309. This field is added dynamically by callers but is missing from the type definition — a latent type safety gap.
+The `FlyTarget` type in `types.ts` does NOT include `spacecraftId`, but `cameraPhases.ts` accesses `flyTarget.spacecraftId`. This field is added dynamically by callers but is missing from the type definition — a latent type safety gap.
 
-Similarly, `CanvasScene` in `types.ts` does not include `{ type: 'spacecraft-detail', spacecraftId: string }`, but `useAppStore.ts` uses it (L326) by casting through `as CanvasScene` or via structural typing.
+Similarly, `CanvasScene` in `types.ts` does not include `{ type: 'spacecraft-detail', spacecraftId: string }`, but `useAppStore.ts` uses it (L343) by casting through `as CanvasScene` or via structural typing.
 
 ## Appendix: rAF Loops Outside Canvas
 
 | File | Loop | What it does |
 |------|------|-------------|
-| `App.tsx` L41 | `requestAnimationFrame(tick)` | Calls `updateCameraDistance()` — updates module-level camera distance for `useZoomLevel` |
+| `App.tsx` L66 | `requestAnimationFrame(tick)` | Calls `updateCameraDistance()` — updates module-level camera distance for `useZoomLevel` |
 | `StarTooltip.tsx` L36 | `requestAnimationFrame(update)` | Reads `starHoverState` and positions hover name DOM element |
 | `MainHUD.tsx` `OrganicBeam` L61 | `requestAnimationFrame(tick)` | Animates the decorative beam on the panel edge |
 | `StarInteraction.tsx` `ConnectorScanbeam` L230 | `requestAnimationFrame(tick)` | Animates pulse along connector path SVG |

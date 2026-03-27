@@ -37,6 +37,7 @@ function App() {
   const selectedExoplanet = useAppStore((s) => s.selectedExoplanet);
 
   const zoomLevel = useZoomLevel();
+  const atlasOpen = usePanelStore((s) => s.panels.atlas === 'open');
 
   // Landing page — always shows on load, dismissed when user clicks "enter"
   const sceneReady = useAppStore((s) => s.sceneReady);
@@ -114,11 +115,10 @@ function App() {
         return;
       }
 
-      // S — toggle Scale Slider (Спектрална лента)
-      if (e.key === 's' || e.key === 'S') {
-        if (document.activeElement?.tagName === 'INPUT') return;
+      // Tab — toggle MainHUD dropdown (navigator)
+      if (e.key === 'Tab') {
         e.preventDefault();
-        usePanelStore.getState().toggle('scale-nav');
+        usePanelStore.getState().toggle('atlas');
         return;
       }
     };
@@ -201,39 +201,42 @@ function App() {
         </div>
       )}
 
-      {/* ═══ GALAXY LEVEL: Constellation + Octree toggles ═══ */}
-      <div
-        className="fixed top-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3"
-      >
-        <button
-          onClick={() => useAppStore.getState().toggleConstellations()}
-          className={`px-3 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer border ${
-            showConstellations
-              ? 'bg-blue-500/20 border-blue-500/40 text-blue-400'
-              : 'bg-white/5 border-white/10 text-white/40'
-          }`}
-        >
-          Съзвездия {showConstellations ? 'ВКЛ' : 'ИЗКЛ'}
-        </button>
-        <button
-          onClick={() => useAppStore.getState().toggleOctree()}
-          className={`px-3 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer border ${
-            showOctree
-              ? 'bg-green-500/20 border-green-500/40 text-green-400'
-              : 'bg-white/5 border-white/10 text-white/40'
-          }`}
-        >
-          Octree {showOctree ? 'ВКЛ' : 'ИЗКЛ'}
-        </button>
-      </div>
-
-      {/* ═══ Solar Compass — top center (full in GALAXY, compact in SYSTEM, hidden in DETAIL) ═══ */}
+      {/* ═══ Solar Compass — top center (hidden in DETAIL or when dropdown open) ═══ */}
       <div
         className={`absolute top-2 left-1/2 -translate-x-1/2 z-10 pointer-events-none zoom-hud-element ${
-          isDetail ? 'zoom-hud-hidden' : 'zoom-hud-visible'
+          isDetail || atlasOpen ? 'zoom-hud-hidden' : 'zoom-hud-visible'
         }`}
       >
         <SolarCompass compact={isSystem} />
+      </div>
+
+      {/* ═══ Debug toggles — bottom left, subtle ═══ */}
+      <div
+        className={`fixed bottom-4 left-4 z-5 flex items-center gap-2 zoom-hud-element ${
+          isGalaxy ? 'zoom-hud-visible' : 'zoom-hud-hidden'
+        }`}
+        style={{ pointerEvents: 'auto' }}
+      >
+        <button
+          onClick={() => useAppStore.getState().toggleConstellations()}
+          className={`px-2 py-0.5 rounded text-[9px] font-medium transition-colors cursor-pointer border ${
+            showConstellations
+              ? 'bg-blue-500/15 border-blue-500/30 text-blue-400/70'
+              : 'bg-white/3 border-white/6 text-white/25'
+          }`}
+        >
+          Съзвездия
+        </button>
+        <button
+          onClick={() => useAppStore.getState().toggleOctree()}
+          className={`px-2 py-0.5 rounded text-[9px] font-medium transition-colors cursor-pointer border ${
+            showOctree
+              ? 'bg-green-500/15 border-green-500/30 text-green-400/70'
+              : 'bg-white/3 border-white/6 text-white/25'
+          }`}
+        >
+          Octree
+        </button>
       </div>
 
       {/* ═══ MAIN HUD — left panel ═══ */}

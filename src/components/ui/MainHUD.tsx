@@ -60,6 +60,8 @@ export function MainHUD() {
     const catDef = CATEGORIES.find((c) => c.id === (catId ?? 'solar-system'));
     const rgb = catDef?.rgb ?? [62, 218, 224] as [number, number, number];
     usePanelStore.getState().selectObject({ label, type, rgb });
+    // Close dropdown after selection (quick-menu pattern)
+    usePanelStore.getState().minimize('atlas');
   }, []);
 
   const handlePlanetHover = useCallback((planetName: string | null) => {
@@ -165,16 +167,19 @@ export function MainHUD() {
         top: 0,
         left: 0,
         right: 0,
-        height: '30vh',
-        minHeight: 240,
-        maxHeight: 400,
+        height: '32vh',
+        minHeight: 260,
+        maxHeight: 420,
         zIndex: 40,
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden',
         pointerEvents: 'auto',
         color: '#e0e0e0',
-        background: 'linear-gradient(to bottom, rgba(6,10,18,0.96), rgba(6,10,18,0.92) 85%, rgba(6,10,18,0))',
+        background: 'rgba(6,10,18,0.97)',
+        borderBottom: '1px solid rgba(62,218,224,0.12)',
+        boxShadow: '0 4px 32px rgba(0,0,0,0.6), 0 1px 0 rgba(62,218,224,0.08)',
+        backdropFilter: 'blur(20px)',
         fontFamily: "'Outfit', system-ui, sans-serif",
       }}
     >

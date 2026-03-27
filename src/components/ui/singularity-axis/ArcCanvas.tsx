@@ -35,7 +35,7 @@ export function ArcCanvas({
       const isActive = depth === activeIdx;
       const distFromActive = Math.abs(depth - activeIdx);
       const R = config.baseRadius * Math.pow(config.shrinkFactor, distFromActive);
-      const cx = -(R * 0.5);
+      const cx = -(R * 0.82);
       const c = col(depth);
 
       // Arc segment

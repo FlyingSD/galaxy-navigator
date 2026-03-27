@@ -92,9 +92,17 @@ export function ConstellationLines() {
     };
   }, [geometry, material]);
 
-  // Only job: copy worldOffset into the uniform (3 floats, no loop)
-  useFrame(() => {
+  // Copy worldOffset + smooth fade out beyond solar system
+  const fadeRef = useRef(0.45);
+  useFrame((_, delta) => {
     _uniforms.u_worldOffset.value.copy(worldOffset);
+    const dist = worldOffset.length();
+    // Target opacity: full inside solar system, fade beyond Neptune
+    const target = dist < 100 ? 0.45 : dist > 300 ? 0 : 0.45 * (1 - (dist - 100) / 200);
+    // Smooth lerp — frame-rate independent
+    const speed = 1 - Math.pow(0.001, delta);
+    fadeRef.current += (target - fadeRef.current) * speed;
+    _uniforms.u_opacity.value = fadeRef.current;
   });
 
   return (

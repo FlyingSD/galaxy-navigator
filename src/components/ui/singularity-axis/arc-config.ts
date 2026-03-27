@@ -1,13 +1,13 @@
 import type { ArcConfig, DepthColor } from './types';
 
 export const ARC_DEFAULTS: ArcConfig = {
-  baseRadius: 260,
+  baseRadius: 200,
   shrinkFactor: 0.65,
-  angularGap: 0.22,
-  maxAngle: Math.PI * 0.3,
-  friction: 0.88,
-  snapK: 0.12,
-  wheelSens: 0.002,
+  angularGap: 0.25,
+  maxAngle: Math.PI * 0.28,
+  friction: 0.85,
+  snapK: 0.15,
+  wheelSens: 0.0012,
 };
 
 // Neon palette matching project design tokens (glass.css)

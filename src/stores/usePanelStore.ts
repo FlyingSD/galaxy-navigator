@@ -55,7 +55,7 @@ interface PanelStore {
 }
 
 const INITIAL_PANELS: Record<PanelId, PanelState> = {
-  atlas: 'open', codex: 'hidden', poi: 'hidden', info: 'hidden',
+  atlas: 'minimized', codex: 'hidden', poi: 'hidden', info: 'hidden',
   telemetry: 'hidden', breadcrumb: 'hidden', scale: 'hidden', 'scale-nav': 'hidden',
 };
 

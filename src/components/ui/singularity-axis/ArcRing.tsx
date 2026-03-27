@@ -1,4 +1,4 @@
-import { useRef, useMemo, useCallback, useEffect } from 'react';
+import { useRef, useMemo, useEffect } from 'react';
 import type { AxisNode, ArcConfig, AxisCallbacks } from './types';
 import { ARC_DEFAULTS, col } from './arc-config';
 import { useScrollPhysics } from './useScrollPhysics';
@@ -37,7 +37,7 @@ export function ArcRing({
   const ringRef = useRef<HTMLDivElement>(null);
   const c = col(depth);
   const cy = viewH / 2;
-  const cx = -(radius * 0.5);
+  const cx = -(radius * 0.82);
 
   // Fire onScrollFocus when focusedIdx changes
   const prevFocused = useRef(focusedIdx);
@@ -48,22 +48,24 @@ export function ArcRing({
     if (item) callbacks.onScrollFocus?.(item, depth);
   }, [focusedIdx, isActive, items, depth, callbacks]);
 
-  const handleWheel = useCallback(
-    (e: WheelEvent) => {
-      if (!isActive) return;
-      e.preventDefault();
-      e.stopPropagation();
-      push(e.deltaY);
-    },
-    [isActive, push],
-  );
+  // Wheel capture on window — intercepts scroll in the axis zone before canvas gets it
+  const pushRef = useRef(push);
+  useEffect(() => { pushRef.current = push; }, [push]);
 
   useEffect(() => {
-    const el = ringRef.current;
-    if (!el || !isActive) return;
-    el.addEventListener('wheel', handleWheel, { passive: false });
-    return () => el.removeEventListener('wheel', handleWheel);
-  }, [handleWheel, isActive]);
+    if (!isActive) return;
+
+    const handler = (e: WheelEvent) => {
+      // Left ~250px = axis zone
+      if (e.clientX < 250) {
+        e.preventDefault();
+        e.stopPropagation();
+        pushRef.current(e.deltaY);
+      }
+    };
+    window.addEventListener('wheel', handler, { passive: false, capture: true });
+    return () => window.removeEventListener('wheel', handler, { capture: true });
+  }, [isActive]);
 
   const ringOpacity = isActive ? 1 : Math.max(0.15, 0.5 - distFromActive * 0.15);
 
@@ -84,9 +86,9 @@ export function ArcRing({
         height: viewH,
         opacity: ringOpacity,
         transition: 'opacity 0.4s',
-        cursor: isActive ? 'default' : 'pointer',
+        cursor: 'default',
         zIndex: isActive ? 10 : 5 - distFromActive,
-        pointerEvents: 'auto',
+        pointerEvents: 'none',
       }}
     >
       {/* Ring label */}
@@ -164,29 +166,28 @@ export function ArcRing({
               transform: `scale(${scale})`,
               transformOrigin: 'left center',
               opacity: itemOpacity,
-              transition: 'transform 0.08s, opacity 0.08s',
+              transition: 'transform 0.12s, opacity 0.12s',
+              pointerEvents: 'auto',
               display: 'flex',
               alignItems: 'center',
-              gap: 10,
-              padding: '0 14px',
-              borderRadius: 10,
+              gap: isFocused ? 12 : 8,
+              padding: '0 10px',
               cursor: 'pointer',
-              background:
-                isFocused && isActive ? 'rgba(10,14,26,0.88)' : 'transparent',
-              borderLeft:
-                isFocused && isActive
-                  ? `3px solid ${c.accent}`
-                  : '3px solid transparent',
+              background: 'none',
+              border: 'none',
               zIndex: isFocused ? 8 : 3,
               whiteSpace: 'nowrap',
               fontFamily: "'JetBrains Mono', 'Outfit', system-ui, sans-serif",
+              filter: isFocused && isActive ? `drop-shadow(0 0 12px ${c.accent}40)` : 'none',
             }}
           >
+            {/* Icon with glow when focused */}
             <span
               style={{
-                fontSize: isFocused ? 22 : 16,
+                fontSize: isFocused ? 20 : 14,
                 flexShrink: 0,
-                transition: 'font-size 0.15s',
+                transition: 'all 0.15s',
+                textShadow: isFocused && isActive ? `0 0 14px ${c.accent}` : 'none',
               }}
             >
               {item.icon ?? '·'}
@@ -195,7 +196,7 @@ export function ArcRing({
             {isActive && (
               <span
                 style={{
-                  fontSize: isFocused ? 16 : 13,
+                  fontSize: isFocused ? 17 : 13,
                   color: isFocused
                     ? '#ffffff'
                     : isSelected
@@ -204,15 +205,19 @@ export function ArcRing({
                   fontWeight: isFocused ? 700 : 400,
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
-                  maxWidth: 180,
+                  maxWidth: 200,
+                  textShadow: isFocused
+                    ? `0 0 20px ${c.accent}60, 0 0 4px rgba(255,255,255,0.3)`
+                    : 'none',
+                  transition: 'all 0.15s',
                 }}
               >
                 {item.label}
               </span>
             )}
 
-            {/* Satellite badges / +N drill trigger */}
-            {isActive && isFocused && hasKids && (
+            {/* Children count — always visible for items with kids */}
+            {isActive && hasKids && (
               <span
                 onClick={(e) => {
                   e.stopPropagation();
@@ -220,40 +225,25 @@ export function ArcRing({
                   callbacks.onDrillDown?.(item, depth);
                 }}
                 style={{
-                  minWidth: 44,
-                  minHeight: 36,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  padding: '4px 12px',
-                  borderRadius: 14,
-                  background: col(depth + 1).ring,
+                  fontSize: 10,
+                  fontWeight: 600,
+                  padding: '2px 7px',
+                  borderRadius: 10,
+                  background: isFocused ? col(depth + 1).ring : 'transparent',
                   color: col(depth + 1).accent,
-                  border: `1px solid ${col(depth + 1).accent}80`,
+                  border: isFocused ? `1px solid ${col(depth + 1).accent}60` : 'none',
                   cursor: 'pointer',
                   flexShrink: 0,
+                  opacity: isFocused ? 1 : 0.5,
+                  transition: 'opacity 0.15s',
+                  fontFamily: "'JetBrains Mono', monospace",
                 }}
               >
-                {(item.children?.length ?? 0) <= 5
-                  ? item.children!.map((_, ci) => (
-                      <span
-                        key={ci}
-                        style={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: '50%',
-                          background: col(depth + 1).accent,
-                          margin: '0 2px',
-                          display: 'inline-block',
-                        }}
-                      />
-                    ))
-                  : `+${item.children!.length}`}
+                {item.children!.length}
               </span>
             )}
 
+            {/* Drill arrow — focused item with children */}
             {isActive && isFocused && hasKids && (
               <span
                 onClick={(e) => {
@@ -262,12 +252,12 @@ export function ArcRing({
                   callbacks.onDrillDown?.(item, depth);
                 }}
                 style={{
-                  fontSize: 22,
+                  fontSize: 18,
                   color: c.accent,
                   cursor: 'pointer',
                   flexShrink: 0,
-                  minWidth: 44,
-                  minHeight: 44,
+                  minWidth: 32,
+                  minHeight: 32,
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',

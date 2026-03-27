@@ -119,6 +119,7 @@ SensorReadout dismiss-ва при click на canvas. **Всеки UI panel ТР�
 
 | Документ | Какво съдържа | Кога да го четеш |
 |----------|--------------|-----------------|
+| `docs/DEVELOPER_MAP.md` | Component tree, scene system, store connections, event flows, file index, quick lookup | **Винаги** — за бързо ориентиране: "къде е X?" |
 | `docs/CODE_CONNECTIONS.md` | Store fields, listeners, useFrame order, critical paths | **Винаги** — преди да пипнеш store или event handler |
 | `docs/ENGINE_FLOWS.md` | 21 user flows — expected vs actual behavior | Преди UI промени — проверявай дали flow-ът ще работи |
 | `docs/VISUAL_BUGS.md` | 20 known бъга с file:line | Преди да маркираш "complete" — не въвеждаш ли нов? |

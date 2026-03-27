@@ -2,6 +2,10 @@
    Glassmorphism Design System — Stellar Atlas HUD
    ================================================================ */
 
+/* --- Global: disable text selection everywhere except Codex scroll area --- */
+body { -webkit-user-select: none; user-select: none; }
+[data-ui-panel="codex"] .hud-scroll { -webkit-user-select: text; user-select: text; cursor: text; }
+
 /* --- Design Tokens --- */
 :root {
   --panel-bg: rgba(10, 12, 18, 0.72);

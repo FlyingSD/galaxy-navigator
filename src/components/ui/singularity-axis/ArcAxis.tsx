@@ -81,54 +81,48 @@ export function ArcAxis({
         );
       })}
 
-      {/* Breadcrumb */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 14,
-          left: 20,
-          zIndex: 20,
-          display: 'flex',
-          gap: 6,
-          alignItems: 'center',
-          pointerEvents: 'auto',
-        }}
-      >
-        {path.map((node, i) => {
-          const c = col(i);
-          return (
-            <span
-              key={node.id}
-              style={{ display: 'flex', alignItems: 'center', gap: 6 }}
-            >
-              {i > 0 && (
-                <span style={{ color: '#3a4455', fontSize: 14 }}>›</span>
-              )}
-              <span
-                onClick={() => activateRing(i)}
-                style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  letterSpacing: 1,
-                  color: i === activeIdx ? c.accent : '#8b949e',
-                  cursor: 'pointer',
-                  padding: '6px 10px',
-                  borderRadius: 6,
-                  background:
-                    i === activeIdx ? 'rgba(10,14,26,0.85)' : 'transparent',
-                  border:
-                    i === activeIdx
-                      ? `1px solid ${c.accent}40`
-                      : '1px solid transparent',
-                  fontFamily: "'JetBrains Mono', monospace",
-                }}
-              >
-                {node.label}
-              </span>
-            </span>
-          );
-        })}
-      </div>
+      {/* Back button + location label */}
+      {path.length > 1 && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 40,
+            left: 12,
+            zIndex: 20,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            pointerEvents: 'auto',
+          }}
+        >
+          <button
+            onClick={() => activateRing(activeIdx - 1)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 6,
+              padding: '6px 12px', borderRadius: 8,
+              background: 'rgba(10,14,26,0.85)',
+              border: `1px solid ${col(activeIdx - 1).accent}40`,
+              color: col(activeIdx - 1).accent,
+              fontSize: 11, fontWeight: 600,
+              cursor: 'pointer',
+              fontFamily: "'JetBrains Mono', monospace",
+              letterSpacing: 1,
+              transition: 'all 0.2s',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.borderColor = `${col(activeIdx - 1).accent}80`;
+              e.currentTarget.style.background = 'rgba(10,14,26,0.95)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.borderColor = `${col(activeIdx - 1).accent}40`;
+              e.currentTarget.style.background = 'rgba(10,14,26,0.85)';
+            }}
+          >
+            <span style={{ fontSize: 14 }}>←</span>
+            {path[activeIdx - 1].label}
+          </button>
+        </div>
+      )}
     </>
   );
 }
