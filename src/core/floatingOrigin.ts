@@ -12,13 +12,14 @@ import * as THREE from 'three';
  */
 
 // World offset — the camera's "virtual" position in world space
-export const worldOffset = new THREE.Vector3(0, 30, 80);
+// Intro fly-in start: high + diagonal, within SOLAR_SYSTEM_HIDE_DIST (350)
+export const worldOffset = new THREE.Vector3(100, 80, 200);
 
 // Camera look direction (quaternion for smooth rotation)
 export const cameraQuat = new THREE.Quaternion();
 
-// Initialize looking toward origin from starting position
-const _initDir = new THREE.Vector3(0, -30, -80).normalize();
+// Initialize looking toward origin from intro start position
+const _initDir = new THREE.Vector3(-100, -80, -200).normalize();
 cameraQuat.setFromUnitVectors(new THREE.Vector3(0, 0, -1), _initDir);
 
 // --- Galaxy save/restore for return trips ---

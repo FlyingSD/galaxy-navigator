@@ -59,7 +59,7 @@ export function LandingPage({ onEnter, sceneReady }: LandingPageProps) {
   // Delay "ready" state slightly for dramatic effect
   useEffect(() => {
     if (!sceneReady) return;
-    const t = setTimeout(() => setShowReady(true), 1800);
+    const t = setTimeout(() => setShowReady(true), 400);
     return () => clearTimeout(t);
   }, [sceneReady]);
 

@@ -50,10 +50,10 @@ export function systemGalaxyPosition(sys: UnifiedSystem): [number, number, numbe
 }
 
 /** Fly to constellation (mid-flight scene swap) */
-export function flyToConstellation(abbr: string): void {
+export function flyToConstellation(abbr: string, instant?: boolean): void {
   const store = useAppStore.getState();
   if (store.viewingConstellation === abbr) return;
-  if (store.activeScene.type !== 'galaxy') store.swapToGalaxy();
+  if (!instant && store.activeScene.type !== 'galaxy') store.swapToGalaxy();
 
   const centers = getConstellationCenters();
   const entry = centers.find((c) => c.abbr === abbr);
@@ -66,15 +66,16 @@ export function flyToConstellation(abbr: string): void {
     lookAt: _lookAt.clone(),
     label: entry.nameBg,
     constellationAbbr: abbr,
+    instant,
   });
 }
 
 /** Fly to bright star (by HR number + position) */
-export function flyToBrightStar(position: [number, number, number], hr: number): void {
+export function flyToBrightStar(position: [number, number, number], hr: number, instant?: boolean): void {
   const store = useAppStore.getState();
   const systemId = HR_TO_SYSTEM[hr];
 
-  if (store.activeScene.type === 'constellation-detail' || (store.activeScene.type === 'star-detail' && !systemId)) {
+  if (!instant && (store.activeScene.type === 'constellation-detail' || (store.activeScene.type === 'star-detail' && !systemId))) {
     store.swapToGalaxy();
   }
 
@@ -88,6 +89,7 @@ export function flyToBrightStar(position: [number, number, number], hr: number):
     label: '',
     systemId: systemId ?? undefined,
     galaxyPosition: position,
+    instant,
   });
 }
 

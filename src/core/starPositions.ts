@@ -29,12 +29,44 @@ const octree = new OctreeNode(0, 0, 0, HALF_SIZE, 0);
 // Worker fetches binary in parallel with other module loading.
 // Top-level await blocks THIS module until worker responds,
 // but the fetch itself runs on a separate thread.
+// Timeout + onerror ensure the app starts even if star data fails.
+const WORKER_TIMEOUT_MS = 15_000;
 const worker = new StarWorker();
 worker.postMessage('start');
 
 await new Promise<void>((resolve) => {
+  const timeout = setTimeout(() => {
+    console.error('[stars] worker timeout after %dms — starting with 0 stars', WORKER_TIMEOUT_MS);
+    worker.terminate();
+    resolve();
+  }, WORKER_TIMEOUT_MS);
+
+  worker.onerror = (ev) => {
+    clearTimeout(timeout);
+    console.error('[stars] worker error:', ev.message, '— starting with 0 stars');
+    worker.terminate();
+    resolve();
+  };
+
   worker.onmessage = (e: MessageEvent) => {
-    const { floats, starCount, strData } = e.data as {
+    clearTimeout(timeout);
+
+    const msg = e.data as {
+      error?: string;
+      floats: Float32Array;
+      starCount: number;
+      strData: { names: Record<string, string>; constell: Record<string, string> };
+    };
+
+    // Worker sends { error } on fetch/parse failure
+    if (msg.error) {
+      console.error('[stars]', msg.error, '— starting with 0 stars');
+      worker.terminate();
+      resolve();
+      return;
+    }
+
+    const { floats, starCount, strData } = msg as {
       floats: Float32Array;
       starCount: number;
       strData: { names: Record<string, string>; constell: Record<string, string> };

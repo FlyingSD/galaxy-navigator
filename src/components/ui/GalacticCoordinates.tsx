@@ -103,7 +103,7 @@ export function GalacticCoordinates() {
         gap: 16,
         alignItems: 'center',
         fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
-        fontSize: 10,
+        fontSize: 11,
         fontWeight: 500,
         letterSpacing: '0.04em',
         textTransform: 'uppercase',

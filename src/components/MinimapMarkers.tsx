@@ -186,7 +186,7 @@ function MarkerDot({ marker, isSelected, isHovered, drillLevel, onSelect, onDoub
               padding: '3px 8px',
               whiteSpace: 'nowrap',
               fontFamily: "'JetBrains Mono', monospace",
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: 600,
               color: marker.color,
               textShadow: `0 0 8px ${marker.color}50`,
@@ -268,7 +268,7 @@ function YouAreHere() {
         style={{ pointerEvents: 'none' }}
       >
         <span style={{
-          fontSize: 8,
+          fontSize: 11,
           fontWeight: 700,
           fontFamily: "'JetBrains Mono', monospace",
           color: '#ffffff',

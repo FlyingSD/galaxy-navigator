@@ -204,7 +204,7 @@ export function ConstellationsContent({ search, onDetail, rgb }: ContentProps) {
                 <span style={{ width: 6, height: 6, borderRadius: '50%', background: hoverColor, opacity: 0.5, flexShrink: 0 }} />
                 <span style={{ flex: 1, fontWeight: 500 }}>{star.nameBg}</span>
                 <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.40)', fontFamily: "'JetBrains Mono', monospace", flexShrink: 0 }}>mag {star.magnitude.toFixed(1)}</span>
-              <span className="glow-text" style={{ flexShrink: 0, fontSize: 9, fontWeight: 700, letterSpacing: '0.1em', fontFamily: "'JetBrains Mono', monospace", color: hoverColor, cursor: 'pointer', opacity: 0, transition: 'opacity 0.15s' } as React.CSSProperties}
+              <span className="glow-text" style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', fontFamily: "'JetBrains Mono', monospace", color: hoverColor, cursor: 'pointer', opacity: 0.4, transition: 'opacity 0.15s' } as React.CSSProperties}
                 onClick={(e) => { e.stopPropagation(); flyToBrightStar(star.position, star.hr); }}
               >ЛЕТИ</span>
               </button>
@@ -229,7 +229,7 @@ export function ConstellationsContent({ search, onDetail, rgb }: ContentProps) {
                 <span style={{ width: 6, height: 6, borderRadius: '50%', background: hoverColor, opacity: 0.5, flexShrink: 0 }} />
                 <span style={{ flex: 1, fontWeight: 500 }}>{system.nameBg}</span>
                 <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.40)', fontFamily: "'JetBrains Mono', monospace", flexShrink: 0 }}>{system.distanceLy.toFixed(1)} св.г.</span>
-              <span className="glow-text" style={{ flexShrink: 0, fontSize: 9, fontWeight: 700, letterSpacing: '0.1em', fontFamily: "'JetBrains Mono', monospace", color: hoverColor, cursor: 'pointer', opacity: 0, transition: 'opacity 0.15s' } as React.CSSProperties}
+              <span className="glow-text" style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', fontFamily: "'JetBrains Mono', monospace", color: hoverColor, cursor: 'pointer', opacity: 0.4, transition: 'opacity 0.15s' } as React.CSSProperties}
                 onClick={(e) => { e.stopPropagation(); flyToSystem({ id: system.id, name: system.name, nameBg: system.nameBg, distance: system.distance, ra: null, dec: null, planetCount: system.planets?.length ?? 0, hasHabitable: system.planets?.some((p) => p.habitable) ?? false } as UnifiedSystem); }}
               >ЛЕТИ</span>
               </button>
@@ -267,7 +267,7 @@ function ConstellationSection({ title, items, hoverColor, hoverBg, rgb, onClick 
               <span style={{ width: 6, height: 6, borderRadius: '50%', background: hoverColor, opacity: 0.6, flexShrink: 0 }} />
               <span style={{ flex: 1, fontWeight: 500 }}>{c.nameBg}</span>
               <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.40)', fontFamily: "'JetBrains Mono', monospace", flexShrink: 0 }}>{c.abbr}{stars ? ` · ${stars[0]}` : ''}</span>
-              <span className="glow-text" style={{ flexShrink: 0, fontSize: 9, fontWeight: 700, letterSpacing: '0.1em', fontFamily: "'JetBrains Mono', monospace", color: hoverColor, cursor: 'pointer', opacity: 0, transition: 'opacity 0.15s', '--ne-r': String(r), '--ne-g': String(g), '--ne-b': String(b) } as React.CSSProperties}
+              <span className="glow-text" style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', fontFamily: "'JetBrains Mono', monospace", color: hoverColor, cursor: 'pointer', opacity: 0.4, transition: 'opacity 0.15s', '--ne-r': String(r), '--ne-g': String(g), '--ne-b': String(b) } as React.CSSProperties}
                 onClick={(e) => { e.stopPropagation(); flyToConstellation(c.abbr); }}
               >ЛЕТИ</span>
             </button>
@@ -370,7 +370,7 @@ export function DeepSpaceContent({ search, onDetail, rgb }: ContentProps) {
                 <span style={{ width: 6, height: 6, borderRadius: '50%', background: hoverColor, opacity: 0.5, flexShrink: 0 }} />
                 <span style={{ flex: 1, fontWeight: 500 }}>{n.nameBg}</span>
                 <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.40)', fontFamily: "'JetBrains Mono', monospace", flexShrink: 0 }}>{n.catalog}</span>
-                <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.20)', fontFamily: "'JetBrains Mono', monospace", flexShrink: 0 }}>{NEBULA_TYPE_BG[n.type]}</span>
+                <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.25)', fontFamily: "'JetBrains Mono', monospace", flexShrink: 0 }}>{NEBULA_TYPE_BG[n.type]}</span>
               </button>
               <div style={{ height: 1, marginLeft: 36, marginRight: 20, background: 'linear-gradient(to right, rgba(255,255,255,0.04), transparent)' }} />
             </div>
@@ -613,7 +613,7 @@ function ExoplanetGateway({ search, onDetail, hoverColor, hoverBg, rgb }: {
               onMouseEnter={(e) => { if (!isOpen) { e.currentTarget.style.background = hoverBg; e.currentTarget.style.color = hoverColor; } }}
               onMouseLeave={(e) => { if (!isOpen) { e.currentTarget.style.background = 'none'; e.currentTarget.style.color = '#ddd'; } }}
             >
-              <span style={{ color: isOpen ? accentColor : '#555', fontSize: 10, width: 20, textAlign: 'center', fontFamily: 'monospace', flexShrink: 0 }}>{isOpen ? '[−]' : '[+]'}</span>
+              <span style={{ color: isOpen ? accentColor : '#555', fontSize: 11, width: 20, textAlign: 'center', fontFamily: 'monospace', flexShrink: 0 }}>{isOpen ? '[−]' : '[+]'}</span>
               <span style={{ flex: 1, fontWeight: isScience ? 500 : 400 }}>{group.label}</span>
               <span style={{ fontSize: 11, color: isOpen ? `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.7)` : '#666', fontWeight: 400, flexShrink: 0 }}>{group.count.toLocaleString()}</span>
             </button>
@@ -640,7 +640,7 @@ function ExoplanetGateway({ search, onDetail, hoverColor, hoverBg, rgb }: {
             {group.id === 'rich' && (
               <div style={{ padding: '4px 20px 2px' }}>
                 <AnimatedDashedLine color="white" opacity={0.06} speed={2} />
-                <div style={{ padding: '8px 0 4px', fontSize: 10, color: '#444', letterSpacing: '0.08em', textTransform: 'uppercase' }}>ПО МИСИЯ НА ОТКРИТИЕ</div>
+                <div style={{ padding: '8px 0 4px', fontSize: 11, color: '#444', letterSpacing: '0.08em', textTransform: 'uppercase' }}>ПО МИСИЯ НА ОТКРИТИЕ</div>
               </div>
             )}
           </div>
@@ -664,7 +664,7 @@ function ExoRow({ system, hoverColor, hoverBg, onClick }: { system: ExoSystem; h
         <span style={{ fontSize: 11, color: '#666', flexShrink: 0 }}>{system.distanceLy < 100 ? system.distanceLy.toFixed(1) : Math.round(system.distanceLy)} св.г.</span>
       )}
       {system.hasHabitable && (
-        <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 3, background: 'rgba(74,222,128,0.12)', color: '#4ade80', fontWeight: 600, flexShrink: 0 }}>HZ</span>
+        <span style={{ fontSize: 11, padding: '1px 5px', borderRadius: 3, background: 'rgba(74,222,128,0.12)', color: '#4ade80', fontWeight: 600, flexShrink: 0 }}>HZ</span>
       )}
     </button>
   );

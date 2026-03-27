@@ -7,7 +7,7 @@ import { useAppStore } from '../stores/useAppStore';
 import { usePanelStore } from '../stores/usePanelStore';
 import { useManagedTexture } from '../hooks/useTexture';
 import { useDispose } from '../hooks/useDispose';
-import { dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
+import { dragState, DRAG_THRESHOLD, worldOffset } from '../core/floatingOrigin';
 import { planetPositions } from '../core/planetPositions';
 import atmosphereVert from '../shaders/atmosphere.vert.glsl';
 import atmosphereFrag from '../shaders/atmosphere.frag.glsl';
@@ -111,7 +111,7 @@ function ClickableMoon({ moon }: { moon: MoonData }) {
       e.stopPropagation();
       if (!hitRef.current) return;
       const store = useAppStore.getState();
-      store.selectPlanet(null);
+      // Keep parent planet selected — SensorReadout + PlanetContextBar stay visible
       // getWorldPosition traverses parent chain → includes planet orbit position
       hitRef.current.getWorldPosition(_moonWorldPos);
       store.setCameraTarget(_moonWorldPos, moon.visualRadius);
@@ -225,6 +225,7 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
   const groupRef = useRef<THREE.Group>(null!);
   const meshRef = useRef<THREE.Mesh>(null!);
   const selRingRef = useRef<THREE.Mesh>(null!);
+  const labelRef = useRef<THREE.Group>(null!);
   const moonRefs = useRef<(THREE.Group | null)[]>([]);
 
   const hoveredRef = useRef(false);
@@ -404,7 +405,7 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
     return (2 * Math.PI) / visualPeriodSec;
   }, [data.rotationPeriodHours]);
 
-  useFrame(({ clock, camera, size }) => {
+  useFrame(({ clock, camera, size }, delta) => {
     const t = clock.getElapsedTime();
 
     // Kepler elliptical orbit
@@ -463,7 +464,7 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
 
     // Planet self-rotation + gas giant time uniform + emissive reset (BUG #7)
     if (meshRef.current) {
-      meshRef.current.rotation.y += rotSpeed * 0.016;
+      meshRef.current.rotation.y += rotSpeed * delta;
       // Update gas planet shader time
       if (isGasGiant) {
         const mat = meshRef.current.material as THREE.ShaderMaterial;
@@ -501,6 +502,12 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
       moonGroup.position.z = mz;
     }
 
+    // Label fade: hide when camera is far (150-300 units from origin)
+    if (labelRef.current) {
+      const dist = worldOffset.length();
+      labelRef.current.visible = dist < 300;
+    }
+
     // Selection ring: check highlightedObject3D, animate rotation + opacity
     const highlighted = useAppStore.getState().highlightedObject3D;
     const isHL = highlighted?.type === 'planet' && highlighted.id === data.name;
@@ -510,7 +517,7 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
       if (isHL) {
         selRingRef.current.visible = true;
         // Slow rotation around ring normal
-        selRingRef.current.rotation.z += RING_ROT_SPEED * 0.016;
+        selRingRef.current.rotation.z += RING_ROT_SPEED * delta;
 
         // Face camera with 15° tilt
         _ringQuat.copy(camera.quaternion);
@@ -623,8 +630,8 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
         </mesh>
       )}
 
-      {/* Always-visible planet name — fontSize scales with distance for readability */}
-      <Billboard follow position={[0, data.radius * 1.8 + 1.5, 0]}>
+      {/* Planet name — fades out 150-300 units from origin */}
+      <Billboard ref={labelRef} follow position={[0, data.radius * 1.8 + 1.5, 0]}>
         <Text
           fontSize={Math.max(data.radius * 2, 3)}
           color={isSelected ? '#88ccff' : '#ccdde8'}

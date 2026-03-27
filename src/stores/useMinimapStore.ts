@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 
+export type GlobeTrackingState = 'tracking' | 'free_look';
+
 interface MinimapState {
   visible: boolean;
   /** Navigation path: ['galaxy'] → ['galaxy','Ori'] → ['galaxy','Ori','sirius'] */
@@ -12,6 +14,8 @@ interface MinimapState {
   globeInteracting: boolean;
   /** Pointer is over globe area — blocks star hover */
   pointerOver: boolean;
+  /** Globe auto-tracking state: 'tracking' = auto-rotate to current plate, 'free_look' = user controls rotation */
+  trackingState: GlobeTrackingState;
 
   toggle: () => void;
   /** Drill into a child node — push to path, clear selection */
@@ -26,23 +30,30 @@ interface MinimapState {
   highlight: (id: string | null) => void;
   setGlobeInteracting: (v: boolean) => void;
   setPointerOver: (v: boolean) => void;
+  /** Set tracking state */
+  setTrackingState: (state: GlobeTrackingState) => void;
+  /** Recenter globe to tracked plate */
+  recenter: () => void;
   /** Close minimap entirely */
   collapse: () => void;
 }
 
 export const useMinimapStore = create<MinimapState>((set, get) => ({
   visible: false,
-  drillPath: ['galaxy', 'solar-system'],
+  drillPath: ['galaxy'],
   selectedId: null,
   highlightedId: null,
   globeInteracting: false,
   pointerOver: false,
+  trackingState: 'tracking',
 
   toggle: () => {
     set((s) => ({
       visible: !s.visible,
-      // Reset on close
-      ...(!s.visible ? {} : { drillPath: ['galaxy'], selectedId: null }),
+      // Opening: snap to tracked plate. Closing: reset.
+      ...(!s.visible
+        ? { trackingState: 'tracking' as const }
+        : { drillPath: ['galaxy'], selectedId: null, trackingState: 'tracking' as const }),
     }));
   },
 
@@ -63,7 +74,7 @@ export const useMinimapStore = create<MinimapState>((set, get) => ({
   },
 
   goHome: () => {
-    set({ drillPath: ['galaxy', 'solar-system'], selectedId: null });
+    set({ drillPath: ['galaxy'], selectedId: null, trackingState: 'tracking' });
   },
 
   select: (id) => {
@@ -82,8 +93,16 @@ export const useMinimapStore = create<MinimapState>((set, get) => ({
     set({ pointerOver: v });
   },
 
+  setTrackingState: (state) => {
+    set({ trackingState: state });
+  },
+
+  recenter: () => {
+    set({ trackingState: 'tracking' });
+  },
+
   collapse: () => {
-    set({ visible: false, drillPath: ['galaxy', 'solar-system'], selectedId: null, highlightedId: null });
+    set({ visible: false, drillPath: ['galaxy'], selectedId: null, highlightedId: null, trackingState: 'tracking' });
   },
 }));
 

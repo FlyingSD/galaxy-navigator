@@ -30,6 +30,8 @@ const TYPE_SYMBOLS: Record<string, string> = {
 const _targetPos = new THREE.Vector3();
 const _hoverColor = new THREE.Color();
 const _levelColor = new THREE.Color();
+const _labelDir = new THREE.Vector3();
+const _camDirV = new THREE.Vector3();
 
 // ── Visual hierarchy: cool→warm temperature shift per drill depth ────────
 
@@ -103,9 +105,12 @@ interface VoronoiShellProps {
   nodes: SpaceNode[];
   selectedId: string | null;
   highlightedId: string | null;
+  currentLocationId: string | null;
+  /** Ref written by VoronoiShell with the centroid of the currentLocation plate */
+  locationCentroidRef: React.RefObject<THREE.Vector3 | null>;
   drillDepth: number;
   onClick: (node: SpaceNode) => void;
-  onDoubleClick: (node: SpaceNode) => void;
+  onFly: (node: SpaceNode) => void;
 }
 
 // ── Voronoi tessellation algorithm ───────────────────────────────────────
@@ -214,13 +219,19 @@ function buildPlates(nodes: SpaceNode[], radius: number): PlateData[] {
 }
 
 
+/** Can this node be flown to in 3D space? */
+function isFlyable(node: SpaceNode): boolean {
+  return node.type === 'constellation' || node.type === 'system' || node.type === 'planet' || node.type === 'star';
+}
+
 // ── VoronoiShell component ───────────────────────────────────────────────
 
-export function VoronoiShell({ nodes, selectedId, highlightedId, drillDepth, onClick, onDoubleClick }: VoronoiShellProps) {
+export function VoronoiShell({ nodes, selectedId, highlightedId, currentLocationId, locationCentroidRef, drillDepth, onClick, onFly }: VoronoiShellProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const plateRefs = useRef<(THREE.Group | null)[]>([]);
   const edgeRefs = useRef<(THREE.LineSegments | null)[]>([]);
   const faceRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const labelRefs = useRef<(HTMLSpanElement | null)[]>([]);
 
   // Animation state per plate
   const animState = useRef<{ posT: number; opacityT: number }[]>([]);
@@ -231,12 +242,24 @@ export function VoronoiShell({ nodes, selectedId, highlightedId, drillDepth, onC
   // Build plates (recomputes when nodes change)
   const plates = useMemo(() => buildPlates(nodes, GLOBE_RADIUS), [nodes]);
 
+  // Write current location centroid to parent ref
+  useEffect(() => {
+    if (!currentLocationId) {
+      locationCentroidRef.current = null;
+      return;
+    }
+    const idx = nodes.findIndex((n) => n.id === currentLocationId);
+    const plate = plates.find((p) => p.nodeIndex === idx);
+    locationCentroidRef.current = plate?.centroid ?? null;
+  }, [plates, nodes, currentLocationId, locationCentroidRef]);
+
   // Initialize animation state
   useEffect(() => {
     animState.current = plates.map(() => ({ posT: 0, opacityT: 0 }));
     plateRefs.current = Array.from<THREE.Group | null>({ length: plates.length }).fill(null);
     edgeRefs.current = Array.from<THREE.LineSegments | null>({ length: plates.length }).fill(null);
     faceRefs.current = Array.from<THREE.Mesh | null>({ length: plates.length }).fill(null);
+    labelRefs.current = Array.from<HTMLSpanElement | null>({ length: plates.length }).fill(null);
   }, [plates]);
 
   // Dispose geometries when plates change
@@ -251,7 +274,7 @@ export function VoronoiShell({ nodes, selectedId, highlightedId, drillDepth, onC
 
   // ── Single useFrame for all plates ─────────────────────────────────────
 
-  useFrame((_, dt) => {
+  useFrame((state, dt) => {
     const pal = LEVEL_PALETTES[Math.min(drillDepth, LEVEL_PALETTES.length - 1)];
 
     for (let i = 0; i < plates.length; i++) {
@@ -280,11 +303,11 @@ export function VoronoiShell({ nodes, selectedId, highlightedId, drillDepth, onC
       _targetPos.copy(centroid).normalize().multiplyScalar(GLOBE_RADIUS * 0.04 * anim.posT);
       group.position.copy(_targetPos);
 
-      // "You Are Here" — solar-system plate always glows its identity color
+      // "You Are Here" — current location plate always glows its identity color
       const edgeMat = edgeSeg.material as THREE.LineBasicMaterial;
       const identity = plates[i].identityColor;
-      const isSolarSystem = nodes[i]?.id === 'solar-system';
-      const idTint = isSolarSystem ? 1.0 : 0.25; // solar = full identity, others = subtle tint
+      const isCurrentLocation = nodes[i]?.id === currentLocationId;
+      const idTint = isCurrentLocation ? 1.0 : 0.12; // current = full identity, others = 12% tint
 
       // Edge color: base = level color + identity tint, hover → full identity → white neon
       _levelColor.copy(pal.edgeColor).lerp(identity, idTint);
@@ -292,39 +315,77 @@ export function VoronoiShell({ nodes, selectedId, highlightedId, drillDepth, onC
       _hoverColor.setRGB(1, 1, 1);
       _levelColor.lerp(_hoverColor, anim.opacityT * 0.4);
       edgeMat.color.copy(_levelColor);
-      edgeMat.opacity = isSolarSystem
+      edgeMat.opacity = isCurrentLocation
         ? 0.95 + anim.opacityT * 0.05
         : pal.edgeOpacity + anim.opacityT * (1.0 - pal.edgeOpacity);
 
       // Face: solar-system gets a warm glow, others stay dark
       const faceMat = faceMesh.material as THREE.MeshBasicMaterial;
-      const baseFaceFlood = isSolarSystem ? 0.15 : 0; // solar = always slightly lit
+      const baseFaceFlood = isCurrentLocation ? 0.15 : 0.10; // all plates get 10% category tint
       faceMat.color.set(pal.faceColor).lerp(identity, baseFaceFlood + anim.opacityT * pal.hoverFaceFlood);
       faceMat.opacity = pal.faceOpacity + anim.opacityT * 0.07;
     }
+
+    // ── Back-face culling for labels ──────────────────────────────────────
+    // Get camera direction in globe-local space (globe group may be rotated)
+    const globeParent = plateRefs.current[0]?.parent;
+    if (globeParent) {
+      _camDirV.copy(state.camera.position);
+      // Transform camera pos into globe group's local space
+      globeParent.worldToLocal(_camDirV);
+      _camDirV.normalize();
+
+      for (let i = 0; i < plates.length; i++) {
+        const labelEl = labelRefs.current[i];
+        if (!labelEl) continue;
+        _labelDir.copy(plates[i].centroid).normalize();
+        const dot = _labelDir.dot(_camDirV);
+        // Show label only if plate faces camera (dot > -0.1)
+        labelEl.style.opacity = dot > -0.1 ? '1' : '0';
+      }
+    }
   });
 
-  // ── Pointer handlers ───────────────────────────────────────────────────
+  // ── Pointer handlers (with drag threshold) ─────────────────────────────
+
+  const pointerDownPos = useRef<{ x: number; y: number } | null>(null);
+  const hoverTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const DRAG_THRESHOLD = 4; // px — movement beyond this = drag, not click
 
   const handlePointerOver = useCallback((idx: number) => {
+    if (hoverTimeout.current) { clearTimeout(hoverTimeout.current); hoverTimeout.current = null; }
     setHoveredIdx(idx);
     document.body.style.cursor = 'pointer';
   }, []);
 
   const handlePointerOut = useCallback(() => {
-    setHoveredIdx(null);
-    document.body.style.cursor = 'default';
+    // Debounce: delay clearing hover so tooltip doesn't flicker
+    hoverTimeout.current = setTimeout(() => {
+      setHoveredIdx(null);
+      document.body.style.cursor = 'default';
+    }, 120);
+  }, []);
+
+  const handlePointerDown = useCallback((e: ThreeEvent<PointerEvent>) => {
+    pointerDownPos.current = { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY };
+  }, []);
+
+  const wasDrag = useCallback((e: ThreeEvent<MouseEvent>): boolean => {
+    if (!pointerDownPos.current) return false;
+    const dx = e.nativeEvent.clientX - pointerDownPos.current.x;
+    const dy = e.nativeEvent.clientY - pointerDownPos.current.y;
+    return dx * dx + dy * dy > DRAG_THRESHOLD * DRAG_THRESHOLD;
   }, []);
 
   const handleClick = useCallback((idx: number, e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
+    if (wasDrag(e)) return; // was a drag, not a click
     if (idx < nodes.length) onClick(nodes[idx]);
-  }, [nodes, onClick]);
+  }, [nodes, onClick, wasDrag]);
 
-  const handleDblClick = useCallback((idx: number, e: ThreeEvent<MouseEvent>) => {
-    e.stopPropagation();
-    if (idx < nodes.length) onDoubleClick(nodes[idx]);
-  }, [nodes, onDoubleClick]);
+  const handleFly = useCallback((node: SpaceNode) => {
+    onFly(node);
+  }, [onFly]);
 
   // ── Tooltip ────────────────────────────────────────────────────────────
 
@@ -347,10 +408,10 @@ export function VoronoiShell({ nodes, selectedId, highlightedId, drillDepth, onC
             <mesh
               ref={(el) => { faceRefs.current[idx] = el; }}
               geometry={plate.geometry}
+              onPointerDown={handlePointerDown}
               onPointerOver={(e) => { e.stopPropagation(); handlePointerOver(idx); }}
               onPointerOut={handlePointerOut}
               onClick={(e) => handleClick(idx, e)}
-              onDoubleClick={(e) => handleDblClick(idx, e)}
             >
               <meshBasicMaterial color={palette.faceColor} transparent opacity={palette.faceOpacity} depthWrite={false} side={THREE.FrontSide} />
             </mesh>
@@ -390,12 +451,77 @@ export function VoronoiShell({ nodes, selectedId, highlightedId, drillDepth, onC
             color: `rgba(${palette.tooltipRgb}, 0.9)`,
             textShadow: `0 0 8px rgba(${palette.tooltipRgb}, 0.5)`,
             letterSpacing: '0.05em',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
           }}>
-            {TYPE_SYMBOLS[hoveredNode.type] ?? '·'} {hoveredNode.nameBg}
-            {hoveredNode.children.length > 0 ? ` (${hoveredNode.children.length})` : ''}
+            <span>
+              {TYPE_SYMBOLS[hoveredNode.type] ?? '·'} {hoveredNode.nameBg}
+              {hoveredNode.children.length > 0 ? ` (${hoveredNode.children.length})` : ''}
+            </span>
+            {isFlyable(hoveredNode) && (
+              <button
+                onClick={(e) => { e.stopPropagation(); handleFly(hoveredNode); }}
+                style={{
+                  background: 'rgba(62, 218, 224, 0.15)',
+                  border: '1px solid rgba(62, 218, 224, 0.4)',
+                  borderRadius: 3,
+                  padding: '2px 8px',
+                  cursor: 'pointer',
+                  fontFamily: "'JetBrains Mono', monospace",
+                  fontSize: 9,
+                  fontWeight: 700,
+                  color: '#3edae0',
+                  letterSpacing: '0.1em',
+                  textTransform: 'uppercase',
+                  pointerEvents: 'auto',
+                }}
+              >▷ ПОЛЕТ</button>
+            )}
           </div>
         </Html>
       )}
+
+      {/* Persistent labels on all plates (back-face culled in useFrame) */}
+      {plates.map((plate) => {
+        const node = nodes[plate.nodeIndex];
+        if (!node) return null;
+        const idx = plate.nodeIndex;
+        const symbol = TYPE_SYMBOLS[node.type] ?? '·';
+        const hasChildren = node.children.length > 0;
+
+        return (
+          <Html
+            key={`label-${node.id}`}
+            position={[
+              plate.centroid.x * 1.06,
+              plate.centroid.y * 1.06,
+              plate.centroid.z * 1.06,
+            ]}
+            center
+            distanceFactor={14}
+            zIndexRange={[50, 0]}
+            style={{ pointerEvents: 'none' }}
+          >
+            <span
+              ref={(el) => { labelRefs.current[idx] = el; }}
+              style={{
+                fontFamily: "'JetBrains Mono', monospace",
+                fontSize: 9,
+                fontWeight: 500,
+                color: `rgba(${palette.tooltipRgb}, 0.6)`,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                whiteSpace: 'nowrap',
+                textShadow: `0 0 6px rgba(${palette.tooltipRgb}, 0.2)`,
+                transition: 'opacity 0.15s',
+              }}
+            >
+              {symbol} {node.nameBg}{hasChildren ? ` ${node.children.length} ▸` : ''}
+            </span>
+          </Html>
+        );
+      })}
     </>
   );
 }

@@ -157,6 +157,30 @@ export function handleFlightInit(refs: CameraRefs): void {
     }
   }
 
+  // Instant teleport: jump directly, skip animation
+  if (flyTarget.instant) {
+    worldOffset.copy(refs.flightEndPos.current);
+    cameraQuat.copy(refs.flightEndQuat.current);
+    flightState.intensity = 0;
+    flightState.active = false;
+    refs.cameraState.current = 'idle';
+    refs.swapDone.current = true;
+    loadingGate.ready = true;
+
+    // Complete scene swap if needed (star-detail or constellation-detail)
+    const store = useAppStore.getState();
+    if (flyTarget.systemId) {
+      const gp = flyTarget.galaxyPosition ?? [0, 0, 0] as [number, number, number];
+      store.swapToStarSystem(flyTarget.systemId, gp);
+    } else if (flyTarget.constellationAbbr) {
+      store.swapToConstellation(flyTarget.constellationAbbr);
+    }
+
+    store.setFlyTarget(null);
+    debugLog(`teleport → ${flyTarget.label}`);
+    return;
+  }
+
   // Start flight
   const label = flyTarget.label ?? flyTarget.systemId ?? 'target';
   if (flyTarget.isApproach) {
@@ -443,7 +467,7 @@ export function handleRoll(refs: CameraRefs, dt: number): void {
   const keys = refs.keysDown.current;
   if (!keys.has('KeyQ') && !keys.has('KeyE')) return;
 
-  const rollDir = keys.has('KeyQ') ? 1 : -1;
+  const rollDir = keys.has('KeyQ') ? -1 : 1;
   _forward.set(0, 0, -1).applyQuaternion(cameraQuat);
   _tmpQuat.setFromAxisAngle(_forward, rollDir * ROLL_SPEED * dt);
   cameraQuat.premultiply(_tmpQuat);

@@ -23,7 +23,7 @@ export function OrbitalSimSpeed({ initialSpeed = 30 }: OrbitalSimSpeedProps) {
         className="fly-to-badge"
         style={{
           padding: '6px 12px',
-          fontSize: 10,
+          fontSize: 11,
           whiteSpace: 'nowrap',
           flexShrink: 0,
         }}
@@ -38,7 +38,7 @@ export function OrbitalSimSpeed({ initialSpeed = 30 }: OrbitalSimSpeedProps) {
           style={{
             textAlign: 'center',
             marginBottom: 4,
-            fontSize: 10,
+            fontSize: 11,
             letterSpacing: '0.1em',
           }}
         >
@@ -46,7 +46,7 @@ export function OrbitalSimSpeed({ initialSpeed = 30 }: OrbitalSimSpeedProps) {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className="hud-label" style={{ fontSize: 8, whiteSpace: 'nowrap' }}>
+          <span className="hud-label" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>
             [ 1 sec = 1 Real Day ]
           </span>
 
@@ -60,7 +60,7 @@ export function OrbitalSimSpeed({ initialSpeed = 30 }: OrbitalSimSpeedProps) {
             style={{ flex: 1 }}
           />
 
-          <span className="hud-label" style={{ fontSize: 8, whiteSpace: 'nowrap' }}>
+          <span className="hud-label" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>
             [ 1 sec = 1 Month ]
           </span>
         </div>

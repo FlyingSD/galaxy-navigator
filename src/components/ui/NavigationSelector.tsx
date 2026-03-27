@@ -154,7 +154,7 @@ export function NavigationSelector({ target, rgb, onClose }: Props) {
 
   return (
     <div style={containerStyle}>
-      <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: `rgba(${r},${g},${b},0.7)`, marginBottom: 8 }}>
+      <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: `rgba(${r},${g},${b},0.7)`, marginBottom: 8 }}>
         {LABEL_NAV} {target.label}
       </div>
       <div style={{ display: 'flex', gap: 8 }}>
@@ -171,11 +171,11 @@ export function NavigationSelector({ target, rgb, onClose }: Props) {
           }}
         >
           <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-            <span style={{ fontSize: 10, opacity: 0.6 }}>{'>>>'}</span>
+            <span style={{ fontSize: 11, opacity: 0.6 }}>{'>>>'}</span>
             {LABEL_FLIGHT}
-            <span style={{ fontSize: 10, opacity: 0.6 }}>{'>>>'}</span>
+            <span style={{ fontSize: 11, opacity: 0.6 }}>{'>>>'}</span>
           </span>
-          <div style={{ fontSize: 9, fontWeight: 500, letterSpacing: '0.04em', marginTop: 3, opacity: 0.6 }}>
+          <div style={{ fontSize: 11, fontWeight: 500, letterSpacing: '0.04em', marginTop: 3, opacity: 0.6 }}>
             {formatFlightTime(flightTime)}
           </div>
           <div style={{ marginTop: 4 }}>
@@ -195,18 +195,18 @@ export function NavigationSelector({ target, rgb, onClose }: Props) {
           }}
         >
           <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-            <span style={{ fontSize: 10, opacity: 0.6 }}>{'>>'}</span>
+            <span style={{ fontSize: 11, opacity: 0.6 }}>{'>>'}</span>
             {LABEL_TELEPORT}
-            <span style={{ fontSize: 10, opacity: 0.6 }}>{'>>'}</span>
+            <span style={{ fontSize: 11, opacity: 0.6 }}>{'>>'}</span>
           </span>
-          <div style={{ fontSize: 9, fontWeight: 500, letterSpacing: '0.04em', marginTop: 3, opacity: 0.5 }}>
+          <div style={{ fontSize: 11, fontWeight: 500, letterSpacing: '0.04em', marginTop: 3, opacity: 0.5 }}>
             {LABEL_INSTANT}
           </div>
         </button>
       </div>
       <button
         onClick={onClose}
-        style={{ display: 'block', margin: '6px auto 0', background: 'none', border: 'none', color: 'rgba(255,255,255,0.3)', fontSize: 9, cursor: 'pointer', letterSpacing: '0.06em', textTransform: 'uppercase', transition: 'color 0.15s' }}
+        style={{ display: 'block', margin: '6px auto 0', background: 'none', border: 'none', color: 'rgba(255,255,255,0.3)', fontSize: 11, cursor: 'pointer', letterSpacing: '0.06em', textTransform: 'uppercase', transition: 'color 0.15s' }}
         onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.6)'; }}
         onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.3)'; }}
       >

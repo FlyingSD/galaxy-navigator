@@ -81,48 +81,77 @@ export function ArcAxis({
         );
       })}
 
-      {/* Back button + location label */}
-      {path.length > 1 && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 40,
-            left: 12,
-            zIndex: 20,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            pointerEvents: 'auto',
-          }}
-        >
-          <button
-            onClick={() => activateRing(activeIdx - 1)}
+      {/* Back arc — SVG arc matching innermost ring's curvature */}
+      {path.length > 1 && (() => {
+        // Back arc fills the entire space inside the innermost ring
+        const backR = config.baseRadius * Math.pow(config.shrinkFactor, activeIdx);
+        const backCx = -(backR * 0.45);
+        const cy = viewH / 2;
+        // Angle where arc crosses x=0
+        const edgeAngle = Math.acos(Math.min(1, -backCx / backR));
+        // Arc intersection points with left screen edge
+        const topY = cy - backR * Math.sin(edgeAngle);
+        const botY = cy + backR * Math.sin(edgeAngle);
+        // Rightmost point at θ=0
+        const rightX = backCx + backR;
+        const parentDepth = activeIdx - 1;
+        const c = col(parentDepth);
+        // SVG path: left edge top → arc → left edge bottom → close
+        const d = [
+          `M 0 ${topY}`,
+          `A ${backR} ${backR} 0 0 1 ${rightX} ${cy}`,
+          `A ${backR} ${backR} 0 0 1 0 ${botY}`,
+          'Z',
+        ].join(' ');
+        return (
+          <svg
             style={{
-              display: 'flex', alignItems: 'center', gap: 6,
-              padding: '6px 12px', borderRadius: 8,
-              background: 'rgba(10,14,26,0.85)',
-              border: `1px solid ${col(activeIdx - 1).accent}40`,
-              color: col(activeIdx - 1).accent,
-              fontSize: 11, fontWeight: 600,
-              cursor: 'pointer',
-              fontFamily: "'JetBrains Mono', monospace",
-              letterSpacing: 1,
-              transition: 'all 0.2s',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.borderColor = `${col(activeIdx - 1).accent}80`;
-              e.currentTarget.style.background = 'rgba(10,14,26,0.95)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.borderColor = `${col(activeIdx - 1).accent}40`;
-              e.currentTarget.style.background = 'rgba(10,14,26,0.85)';
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              width: rightX + 4,
+              height: viewH,
+              zIndex: 3,
+              overflow: 'visible',
+              pointerEvents: 'none',
             }}
           >
-            <span style={{ fontSize: 14 }}>←</span>
-            {path[activeIdx - 1].label}
-          </button>
-        </div>
-      )}
+            <path
+              d={d}
+              fill={`${c.accent}0c`}
+              stroke={`${c.accent}35`}
+              strokeWidth={1.5}
+              style={{ cursor: 'pointer', pointerEvents: 'auto', transition: 'fill 0.3s, stroke 0.3s' }}
+              onClick={() => activateRing(parentDepth)}
+              onMouseEnter={(e) => {
+                e.currentTarget.setAttribute('fill', `${c.accent}1a`);
+                e.currentTarget.setAttribute('stroke', `${c.accent}55`);
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.setAttribute('fill', `${c.accent}0c`);
+                e.currentTarget.setAttribute('stroke', `${c.accent}35`);
+              }}
+            >
+              <title>{path[parentDepth].label}</title>
+            </path>
+            {/* Chevron arrow — centered in the arc shape */}
+            <text
+              x={rightX * 0.38}
+              y={cy}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill={c.accent}
+              opacity={0.7}
+              fontSize={48}
+              fontWeight={200}
+              fontFamily="system-ui, sans-serif"
+              style={{ pointerEvents: 'none' }}
+            >
+              ‹
+            </text>
+          </svg>
+        );
+      })()}
     </>
   );
 }

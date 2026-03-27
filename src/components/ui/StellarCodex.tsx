@@ -409,7 +409,7 @@ function MythologyTab({ mythology, culturalMythology }: { mythology: string | nu
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   <span style={{ fontSize: 12, fontWeight: 600, color: 'rgba(232,168,64,0.8)' }}>{c.nameBg ?? c.name}</span>
                   {c.constellationName && (
-                    <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', fontStyle: 'italic' }}>— &bdquo;{c.constellationName}&ldquo;</span>
+                    <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', fontStyle: 'italic' }}>— &bdquo;{c.constellationName}&ldquo;</span>
                   )}
                 </div>
                 <div className="hud-body" style={{ paddingRight: 20 }}>{c.descriptionBg}</div>

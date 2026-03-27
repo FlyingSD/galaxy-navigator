@@ -61,7 +61,7 @@ export function Breadcrumb() {
         const isLast = i === segments.length - 1;
         return (
           <span key={i} style={{ display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
-            {i > 0 && <span style={{ color: 'rgba(255,255,255,0.12)', fontSize: 8, margin: '0 6px', userSelect: 'none' }}>›</span>}
+            {i > 0 && <span style={{ color: 'rgba(255,255,255,0.20)', fontSize: 11, margin: '0 6px', userSelect: 'none' }}>›</span>}
             {seg.action ? (
               <span
                 onClick={seg.action}

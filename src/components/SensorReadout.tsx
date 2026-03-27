@@ -207,7 +207,7 @@ export function SensorReadout() {
 
       {/* Subtitle */}
       <div style={{ textAlign: 'center', marginBottom: 12 }}>
-        <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)', fontFamily: "'JetBrains Mono', monospace", letterSpacing: '0.06em', textTransform: 'uppercase' }}>{subtitle}</span>
+        <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', fontFamily: "'JetBrains Mono', monospace", letterSpacing: '0.06em', textTransform: 'uppercase' }}>{subtitle}</span>
       </div>
 
       {/* Stats — readout rows */}

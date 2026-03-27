@@ -166,7 +166,7 @@ export function EduQuiz({ onGenerateQuestion }: EduQuizProps) {
             width: '100%',
             justifyContent: 'center',
             padding: '7px 12px',
-            fontSize: 10,
+            fontSize: 11,
             marginTop: 8,
             background: 'rgba(255,190,60,0.08)',
             borderColor: 'rgba(255,190,60,0.2)',
@@ -190,7 +190,7 @@ export function EduQuiz({ onGenerateQuestion }: EduQuizProps) {
           EDUCATIONAL CHALLENGE
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className="hud-label" style={{ fontSize: 9 }}>
+          <span className="hud-label" style={{ fontSize: 11 }}>
             {question.sourceType.toUpperCase()}
           </span>
           <button
@@ -287,7 +287,7 @@ export function EduQuiz({ onGenerateQuestion }: EduQuizProps) {
             <button
               className="fly-to-badge"
               onClick={handleNext}
-              style={{ flex: 1, justifyContent: 'center', padding: '6px 10px', fontSize: 10 }}
+              style={{ flex: 1, justifyContent: 'center', padding: '6px 10px', fontSize: 11 }}
             >
               СЛЕДВАЩ ВЪПРОС
             </button>
@@ -298,7 +298,7 @@ export function EduQuiz({ onGenerateQuestion }: EduQuizProps) {
                 flex: 1,
                 justifyContent: 'center',
                 padding: '6px 10px',
-                fontSize: 10,
+                fontSize: 11,
                 background: 'rgba(255,255,255,0.04)',
                 borderColor: 'rgba(255,255,255,0.1)',
                 color: 'rgba(255,255,255,0.4)',

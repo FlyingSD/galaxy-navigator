@@ -265,7 +265,7 @@ function MinimapPanelInner({ title, zoneType, r, g, b, flyable, readOnly }: Inne
       {/* Header */}
       <div style={{ padding: '14px 18px 10px', flexShrink: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: `rgba(${r},${g},${b},0.6)`, fontFamily: "'JetBrains Mono', monospace" }}>{typeLabel}</span>
+          <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: `rgba(${r},${g},${b},0.6)`, fontFamily: "'JetBrains Mono', monospace" }}>{typeLabel}</span>
           <button onClick={handleClose} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.3)', fontSize: 14, cursor: 'pointer', padding: '2px 4px', transition: 'color 0.15s' }} onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.7)'; }} onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.3)'; }} title="Затвори">✕</button>
         </div>
         <div style={{ fontSize: 14, fontWeight: 700, color: `rgb(${r},${g},${b})`, marginTop: 4, textShadow: `0 0 12px rgba(${r},${g},${b},0.3)` }}>{title}</div>
@@ -276,7 +276,7 @@ function MinimapPanelInner({ title, zoneType, r, g, b, flyable, readOnly }: Inne
         {/* ОБЕКТИ section */}
         {flyable.length > 0 && (
           <>
-            <div style={{ fontSize: 8, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.25)', margin: '8px 0 6px', fontFamily: "'JetBrains Mono', monospace" }}>ОБЕКТИ</div>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.25)', margin: '8px 0 6px', fontFamily: "'JetBrains Mono', monospace" }}>ОБЕКТИ</div>
             {flyable.map((item) => (
               <ItemRow key={item.label} item={item} r={r} g={g} b={b} onClick={() => handleItemClick(item)} />
             ))}
@@ -286,7 +286,7 @@ function MinimapPanelInner({ title, zoneType, r, g, b, flyable, readOnly }: Inne
         {/* НАУЧИ ОЩЕ section */}
         {readOnly.length > 0 && (
           <>
-            <div style={{ fontSize: 8, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.18)', margin: '12px 0 6px', fontFamily: "'JetBrains Mono', monospace" }}>НАУЧИ ОЩЕ</div>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.25)', margin: '12px 0 6px', fontFamily: "'JetBrains Mono', monospace" }}>НАУЧИ ОЩЕ</div>
             {readOnly.map((item) => (
               <ItemRow key={item.label} item={item} r={r} g={g} b={b} onClick={() => handleItemClick(item)} hollow />
             ))}

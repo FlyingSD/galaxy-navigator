@@ -161,7 +161,8 @@ export function SunLensFlare() {
     const screenY = ndcY * 0.5 + 0.5;
 
     const onScreen = screenX > -0.3 && screenX < 1.3 && screenY > -0.3 && screenY < 1.3;
-    const distFade = Math.min(1.0, 40 / sunDist);
+    // Fade out closer: cap at 0.7, fade starts at 20 units (was 40, full 1.0)
+    const distFade = Math.min(0.7, 20 / sunDist);
 
     matRef.current.uniforms.visibility.value = onScreen ? distFade : 0;
     matRef.current.uniforms.sunScreenPos.value.set(screenX, screenY);

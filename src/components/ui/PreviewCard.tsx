@@ -182,7 +182,7 @@ export function PreviewCard() {
             </span>
             {ordinal && (
               <div style={{ marginTop: 2 }}>
-                <span className="hud-subtitle" style={{ fontSize: 10 }}>
+                <span className="hud-subtitle" style={{ fontSize: 11 }}>
                   {previewTarget.info.type} · {ordinal}
                 </span>
               </div>

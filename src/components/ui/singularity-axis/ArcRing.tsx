@@ -37,7 +37,7 @@ export function ArcRing({
   const ringRef = useRef<HTMLDivElement>(null);
   const c = col(depth);
   const cy = viewH / 2;
-  const cx = -(radius * 0.82);
+  const cx = -(radius * 0.45);
 
   // Fire onScrollFocus when focusedIdx changes
   const prevFocused = useRef(focusedIdx);
@@ -56,8 +56,16 @@ export function ArcRing({
     if (!isActive) return;
 
     const handler = (e: WheelEvent) => {
-      // Left ~250px = axis zone
-      if (e.clientX < 250) {
+      // Scroll zone follows arc curvature + label margin
+      const dy = e.clientY - viewH / 2;
+      const arcSpan = radius * Math.sin(config.maxAngle);
+      if (Math.abs(dy) > arcSpan) return; // outside arc vertical range
+
+      const angle = Math.asin(Math.min(1, Math.abs(dy) / radius));
+      const arcX = cx + radius * Math.cos(angle); // arc x at cursor's y
+      const LABEL_MARGIN = 180; // covers item labels extending right of the arc
+
+      if (e.clientX < arcX + LABEL_MARGIN) {
         e.preventDefault();
         e.stopPropagation();
         pushRef.current(e.deltaY);
@@ -67,7 +75,7 @@ export function ArcRing({
     return () => window.removeEventListener('wheel', handler, { capture: true });
   }, [isActive]);
 
-  const ringOpacity = isActive ? 1 : Math.max(0.15, 0.5 - distFromActive * 0.15);
+  const ringOpacity = isActive ? 1 : Math.max(0.30, 0.55 - distFromActive * 0.12);
 
   return (
     <div
@@ -97,12 +105,13 @@ export function ArcRing({
           position: 'absolute',
           left: Math.max(8, cx + radius * Math.cos(-config.maxAngle) - 10),
           top: cy + radius * Math.sin(-config.maxAngle) - 26,
-          fontSize: isActive ? 11 : 9,
+          fontSize: 12,
           color: c.accent,
           fontWeight: 700,
           letterSpacing: 2,
           textTransform: 'uppercase',
-          opacity: isActive ? 0.9 : 0.5,
+          opacity: isActive ? 0.9 : 0.7,
+          textShadow: `0 0 8px ${c.accent}40`,
           whiteSpace: 'nowrap',
           pointerEvents: 'none',
           fontFamily: "'JetBrains Mono', monospace",
@@ -111,8 +120,59 @@ export function ArcRing({
         {node.label}
       </div>
 
-      {/* Items on arc */}
-      {items.map((item, i) => {
+      {/* Back indicator is rendered by ArcAxis between rings */}
+
+      {/* Ethereal scroll glow — soft light at arc edges hinting "more content" */}
+      {isActive && items.length > 3 && (() => {
+        const canScrollUp = pos > 0.5;
+        const canScrollDown = pos < items.length - 1.5;
+        const edgeTopX = cx + radius * Math.cos(-config.maxAngle);
+        const edgeTopY = cy + radius * Math.sin(-config.maxAngle);
+        const edgeBotX = cx + radius * Math.cos(config.maxAngle);
+        const edgeBotY = cy + radius * Math.sin(config.maxAngle);
+        // Parent ring color for blending (falls back to own color at root)
+        const parentC = depth > 0 ? col(depth - 1) : c;
+        const blendColor = `color-mix(in srgb, ${c.accent} 60%, ${parentC.accent})`;
+        return (
+          <>
+            {canScrollUp && (
+              <div
+                style={{
+                  position: 'absolute',
+                  left: edgeTopX - 60,
+                  top: edgeTopY - 50,
+                  width: 140,
+                  height: 120,
+                  borderRadius: '50%',
+                  background: `radial-gradient(ellipse at 60% 70%, ${blendColor}14, ${c.accent}06 40%, transparent 70%)`,
+                  filter: 'blur(12px)',
+                  pointerEvents: 'none',
+                  animation: 'axis-glow-breathe 4s ease-in-out infinite',
+                }}
+              />
+            )}
+            {canScrollDown && (
+              <div
+                style={{
+                  position: 'absolute',
+                  left: edgeBotX - 60,
+                  top: edgeBotY - 70,
+                  width: 140,
+                  height: 120,
+                  borderRadius: '50%',
+                  background: `radial-gradient(ellipse at 60% 30%, ${blendColor}14, ${c.accent}06 40%, transparent 70%)`,
+                  filter: 'blur(12px)',
+                  pointerEvents: 'none',
+                  animation: 'axis-glow-breathe 4s ease-in-out infinite 2s',
+                }}
+              />
+            )}
+          </>
+        );
+      })()}
+
+      {/* Items on arc — only rendered on active ring */}
+      {isActive && items.map((item, i) => {
         const dist = i - pos;
         const angle = dist * config.angularGap;
 
@@ -225,7 +285,7 @@ export function ArcRing({
                   callbacks.onDrillDown?.(item, depth);
                 }}
                 style={{
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: 600,
                   padding: '2px 7px',
                   borderRadius: 10,

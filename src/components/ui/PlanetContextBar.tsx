@@ -95,9 +95,9 @@ export function PlanetContextBar() {
       }}
     >
       {prevLabel && (
-        <button onClick={() => goTo(currentIndex - 1)} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.35)', cursor: 'pointer', padding: '4px 14px', fontSize: 11, fontWeight: 500, fontFamily: "'Outfit', system-ui, sans-serif", transition: 'color 200ms', whiteSpace: 'nowrap' }}
+        <button onClick={() => goTo(currentIndex - 1)} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.55)', cursor: 'pointer', padding: '4px 14px', fontSize: 11, fontWeight: 500, fontFamily: "'Outfit', system-ui, sans-serif", transition: 'color 200ms', whiteSpace: 'nowrap' }}
           onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.8)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.35)'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.55)'; }}
         >
           ← {prevLabel}
         </button>
@@ -113,9 +113,9 @@ export function PlanetContextBar() {
       {nextLabel && <span style={{ color: 'rgba(255,255,255,0.12)', fontSize: 10, padding: '0 6px' }}>·</span>}
 
       {nextLabel && (
-        <button onClick={() => goTo(currentIndex + 1)} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.35)', cursor: 'pointer', padding: '4px 14px', fontSize: 11, fontWeight: 500, fontFamily: "'Outfit', system-ui, sans-serif", transition: 'color 200ms', whiteSpace: 'nowrap' }}
+        <button onClick={() => goTo(currentIndex + 1)} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.55)', cursor: 'pointer', padding: '4px 14px', fontSize: 11, fontWeight: 500, fontFamily: "'Outfit', system-ui, sans-serif", transition: 'color 200ms', whiteSpace: 'nowrap' }}
           onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.8)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.35)'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.55)'; }}
         >
           {nextLabel} →
         </button>

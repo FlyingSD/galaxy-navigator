@@ -64,7 +64,7 @@ export function StellarProfile({ name = 'SCHEDAR', specs = DEMO_SPECS }: Stellar
             key={tab}
             className={`hud-tab ${activeTab === tab ? 'hud-tab-active' : ''}`}
             onClick={() => handleTab(tab)}
-            style={{ flex: 1, padding: '8px 12px', fontSize: 10 }}
+            style={{ flex: 1, padding: '8px 12px', fontSize: 11 }}
           >
             {TAB_LABELS[tab]}
           </button>

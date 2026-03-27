@@ -218,7 +218,7 @@ export function ScaleIndicator() {
       <div
         ref={contextLabelRef}
         style={{
-          fontSize: 9,
+          fontSize: 11,
           fontWeight: 600,
           letterSpacing: '0.1em',
           color: 'rgba(255,255,255,0.3)',

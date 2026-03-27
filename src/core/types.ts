@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 
-export type CameraState = 'idle' | 'aligning' | 'pausing' | 'flying' | 'orbiting' | 'viewing';
+export type CameraState = 'intro' | 'idle' | 'aligning' | 'pausing' | 'flying' | 'orbiting' | 'viewing';
 
 export interface FlyTarget {
   position: THREE.Vector3;
@@ -10,6 +10,7 @@ export interface FlyTarget {
   systemId?: string; // triggers mid-flight canvas swap to star system
   galaxyPosition?: [number, number, number]; // star's position in galaxy coords (for star-detail placement)
   isApproach?: boolean; // arrival phase: particles decelerate (many→few), skip alignment
+  instant?: boolean; // teleport: skip flight animation, jump directly to destination
 }
 
 export type CanvasScene =

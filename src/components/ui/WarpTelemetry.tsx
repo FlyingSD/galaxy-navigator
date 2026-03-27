@@ -156,7 +156,7 @@ export function WarpTelemetry() {
       <div
         ref={destRef}
         style={{
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: 600,
           letterSpacing: '0.14em',
           textTransform: 'uppercase',
@@ -186,7 +186,7 @@ export function WarpTelemetry() {
           </span>
           <span style={{ fontSize: 11, fontWeight: 500, color: '#3edae0', fontFamily: "'JetBrains Mono', monospace" }}>×</span>
         </div>
-        <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.30)', fontFamily: "'JetBrains Mono', monospace", letterSpacing: '0.08em' }}>СКОРОСТ НА СВЕТЛИНАТА</span>
+        <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.30)', fontFamily: "'JetBrains Mono', monospace", letterSpacing: '0.08em' }}>СКОРОСТ НА СВЕТЛИНАТА</span>
       </div>
 
       {/* Progress bar — thin line with gradient fill */}
@@ -208,16 +208,16 @@ export function WarpTelemetry() {
 
       {/* Distance remaining · ОБЩО total */}
       <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-        <span ref={distRef} style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)', fontFamily: "'JetBrains Mono', monospace" }}>—</span>
-        <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.15)' }}>·</span>
-        <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.25)', fontFamily: "'JetBrains Mono', monospace", letterSpacing: '0.04em' }}>ОБЩО</span>
-        <span ref={etaRef} style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', fontFamily: "'JetBrains Mono', monospace" }}>—</span>
+        <span ref={distRef} style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', fontFamily: "'JetBrains Mono', monospace" }}>—</span>
+        <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.15)' }}>·</span>
+        <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.25)', fontFamily: "'JetBrains Mono', monospace", letterSpacing: '0.04em' }}>ОБЩО</span>
+        <span ref={etaRef} style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', fontFamily: "'JetBrains Mono', monospace" }}>—</span>
       </div>
 
       {/* ESC cancel */}
       <div style={{ marginTop: 4 }}>
         <span style={{
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: 600,
           letterSpacing: '0.08em',
           color: '#e06055',

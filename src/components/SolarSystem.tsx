@@ -1,4 +1,4 @@
-import { useRef, Suspense, useEffect, lazy } from 'react';
+import { useRef, Suspense, useEffect, lazy, useSyncExternalStore } from 'react';
 import { SceneErrorBoundary } from './SceneErrorBoundary';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import type * as THREE from 'three';
@@ -34,6 +34,7 @@ const SpacecraftDetail = lazy(() =>
 import { useAppStore } from '../stores/useAppStore';
 import { textureManager } from '../lib/TextureManager';
 import { worldOffset, loadingGate } from '../core/floatingOrigin';
+import { getQuality, subscribeQuality } from '../core/gpuTier';
 
 const GL_CONFIG = {
   powerPreference: 'high-performance' as const,
@@ -244,9 +245,14 @@ function SceneCompiler() {
     loadingGate.ready = false;
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        void gl.compileAsync(scene, camera).then(() => {
-          loadingGate.ready = true;
-        });
+        void gl.compileAsync(scene, camera)
+          .then(() => {
+            loadingGate.ready = true;
+          })
+          .catch((err: unknown) => {
+            console.error('[shaders] compileAsync failed:', err);
+            loadingGate.ready = true;
+          });
       });
     });
   }, [viewingStar, pendingStarSystem, viewingConstellation, gl, scene, camera]);
@@ -290,14 +296,16 @@ function SceneReadySignal() {
 
 /** Single Canvas — one WebGL context, seamless transitions */
 export function SolarSystem() {
+  const quality = useSyncExternalStore(subscribeQuality, getQuality);
+
   return (
     <Canvas
       camera={{ position: [0, 0, 0], fov: 60, near: 0.01, far: 500000 }}
       style={{ width: '100%', height: '100%' }}
-      dpr={[0.5, 1]}
+      dpr={quality.dprRange}
       gl={GL_CONFIG}
     >
-      <PerformanceMonitor onDecline={() => void 0}>
+      <PerformanceMonitor>
         <AdaptiveDpr pixelated />
       </PerformanceMonitor>
       <WebGLContextHandler />
@@ -312,7 +320,12 @@ export function SolarSystem() {
       <PreviewSphere />
       <HoloMinimap />
       <EffectComposer>
-        <Bloom intensity={1.5} luminanceThreshold={0.6} luminanceSmoothing={0.3} mipmapBlur />
+        <Bloom
+          intensity={quality.bloomIntensity}
+          luminanceThreshold={quality.bloomThreshold}
+          luminanceSmoothing={0.3}
+          mipmapBlur
+        />
       </EffectComposer>
     </Canvas>
   );

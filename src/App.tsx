@@ -19,6 +19,7 @@ import { DetailPanel } from './components/ui/DetailPanel';
 import { GalacticCoordinates } from './components/ui/GalacticCoordinates';
 import { PlanetContextBar } from './components/ui/PlanetContextBar';
 import { LandingPage } from './components/ui/LandingPage';
+import { HelpOverlay } from './components/ui/HelpOverlay';
 import { WarpTelemetry } from './components/ui/WarpTelemetry';
 import { EscIndicator } from './components/ui/EscIndicator';
 import { Breadcrumb } from './components/ui/Breadcrumb';
@@ -30,6 +31,7 @@ import './App.css';
 function App() {
   const showOctree = useAppStore((s) => s.showOctree);
   const showConstellations = useAppStore((s) => s.showConstellations);
+  const webglLost = useAppStore((s) => s.webglLost);
   const viewingConstellation = useAppStore((s) => s.viewingConstellation);
   const sceneFading = useAppStore((s) => s.sceneFading);
   const activeScene = useAppStore((s) => s.activeScene);
@@ -42,16 +44,31 @@ function App() {
   // Landing page — always shows on load, dismissed when user clicks "enter"
   const sceneReady = useAppStore((s) => s.sceneReady);
   const [showLanding, setShowLanding] = useState(true);
-  const handleEnterApp = useCallback(() => setShowLanding(false), []);
 
-  // "?" key opens help (re-shows landing)
+  // Help overlay — auto-shows once on first visit, then only via "?" button/key
+  const HELP_SEEN_KEY = 'stellar-atlas:help-seen';
+  const [showHelp, setShowHelp] = useState(false);
+  const closeHelp = useCallback(() => {
+    setShowHelp(false);
+    localStorage.setItem(HELP_SEEN_KEY, '1');
+  }, [HELP_SEEN_KEY]);
+
+  const handleEnterApp = useCallback(() => {
+    setShowLanding(false);
+    useAppStore.getState().setAppEntered();
+    // First visit — auto-show help after landing dismissal
+    if (!localStorage.getItem(HELP_SEEN_KEY)) {
+      // Small delay so the 3D scene is visible behind the overlay
+      setTimeout(() => setShowHelp(true), 600);
+    }
+  }, [HELP_SEEN_KEY]);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
         e.preventDefault();
-        setShowLanding(true);
+        setShowHelp((v) => !v);
       }
     };
     window.addEventListener('keydown', handler);
@@ -87,7 +104,7 @@ function App() {
       }
 
       // 0 or H — fly to Sun (home)
-      if (e.key === '0' || e.key === 'h' || e.key === 'H') {
+      if (e.key === '0' || e.code === 'KeyH') {
         e.preventDefault();
         const store = useAppStore.getState();
         if (store.activeScene.type !== 'galaxy') {
@@ -108,8 +125,8 @@ function App() {
         return;
       }
 
-      // M — toggle holographic minimap
-      if (e.key === 'm' || e.key === 'M') {
+      // M — toggle holographic minimap (e.code = layout-independent)
+      if (e.code === 'KeyM') {
         e.preventDefault();
         useMinimapStore.getState().toggle();
         return;
@@ -258,7 +275,7 @@ function App() {
           isSystem && !selectedPlanet ? 'zoom-hud-visible' : 'zoom-hud-hidden'
         }`}
         style={{
-          fontSize: 9,
+          fontSize: 11,
           fontWeight: 500,
           letterSpacing: '0.04em',
           textTransform: 'uppercase' as const,
@@ -284,14 +301,47 @@ function App() {
         <WarpTelemetry />
       </div>
 
+      {/* WebGL context lost overlay */}
+      {webglLost && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 9999,
+          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16,
+          background: 'rgba(3,5,8,0.92)', backdropFilter: 'blur(8px)',
+        }}>
+          <div style={{ fontSize: 18, fontWeight: 600, color: '#e06055', fontFamily: "'Outfit', system-ui, sans-serif" }}>
+            Графичният контекст е загубен
+          </div>
+          <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)', maxWidth: 320, textAlign: 'center', lineHeight: 1.5, fontFamily: "'Outfit', system-ui, sans-serif" }}>
+            GPU-то не може да продължи рендерирането. Това може да се случи при недостиг на видео памет или при превключване на табове.
+          </div>
+          <button
+            onClick={() => window.location.reload()}
+            style={{
+              marginTop: 8, padding: '10px 28px', fontSize: 13, fontWeight: 600,
+              background: 'rgba(224,96,85,0.15)', border: '1px solid rgba(224,96,85,0.4)',
+              borderRadius: 6, color: '#e06055', cursor: 'pointer',
+              fontFamily: "'JetBrains Mono', monospace", letterSpacing: '0.06em',
+              transition: 'all 0.2s',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(224,96,85,0.25)'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(224,96,85,0.15)'; }}
+          >
+            ПРЕЗАРЕДИ
+          </button>
+        </div>
+      )}
+
       {/* Landing page overlay — always shows on load, Canvas renders behind it */}
       {showLanding && <LandingPage onEnter={handleEnterApp} sceneReady={sceneReady} />}
+
+      {/* Help overlay — keyboard shortcuts & controls reference */}
+      <HelpOverlay open={showHelp} onClose={closeHelp} />
 
       {/* Help button — always visible when landing is dismissed */}
       {!showLanding && (
         <button
           className="briefing-help-btn"
-          onClick={() => setShowLanding(true)}
+          onClick={() => setShowHelp(true)}
           title="Помощ (?)"
         >
           ?

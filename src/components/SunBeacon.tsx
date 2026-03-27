@@ -143,7 +143,7 @@ export function SunBeacon() {
         material={spriteMat}
         visible={false}
         renderOrder={10}
-        onClick={handleClick}
+        onDoubleClick={handleClick}
         onPointerOver={handlePointerOver}
         onPointerOut={handlePointerOut}
       />

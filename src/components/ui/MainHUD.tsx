@@ -316,7 +316,7 @@ function DropdownColumn({ title, rgb, count, children }: {
         <div style={{
           padding: '6px 16px', flexShrink: 0,
           borderTop: '1px solid rgba(255,255,255,0.04)',
-          fontSize: 10, color: 'rgba(255,255,255,0.25)',
+          fontSize: 11, color: 'rgba(255,255,255,0.25)',
           fontFamily: "'JetBrains Mono', monospace",
         }}>
           {count} обекта
@@ -363,16 +363,16 @@ function DropdownItem({ label, detail, dotColor, onClick, onMouseEnter, onMouseL
         <span style={{ width: 5, height: 5, borderRadius: '50%', background: dotColor, opacity: 0.6, flexShrink: 0 }} />
         <span style={{ flex: 1, fontWeight: 400 }}>{label}</span>
         {detail && (
-          <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)', fontFamily: "'JetBrains Mono', monospace", flexShrink: 0 }}>{detail}</span>
+          <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)', fontFamily: "'JetBrains Mono', monospace", flexShrink: 0 }}>{detail}</span>
         )}
         {flyLabel && onFly && (
           <span
             className="glow-text"
             style={{
-              flexShrink: 0, fontSize: 9, fontWeight: 700,
+              flexShrink: 0, fontSize: 11, fontWeight: 700,
               letterSpacing: '0.1em', fontFamily: "'JetBrains Mono', monospace",
               color: hoverColor, cursor: 'pointer',
-              opacity: 0, transition: 'opacity 0.15s',
+              opacity: 0.4, transition: 'opacity 0.15s',
             } as CSSProperties}
             onClick={(e) => { e.stopPropagation(); onFly(); }}
             onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; }}

@@ -62,7 +62,7 @@ export function EscIndicator() {
       <kbd
         style={{
           padding: '3px 7px',
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: 600,
           fontFamily: "'JetBrains Mono', monospace",
           color: state.urgent ? '#e06055' : 'rgba(255,255,255,0.5)',

@@ -80,6 +80,10 @@ interface AppState {
   sceneReady: boolean;
   setSceneReady: (ready: boolean) => void;
 
+  // Intro — true after user dismisses LandingPage
+  appEntered: boolean;
+  setAppEntered: () => void;
+
   // Scene swap
   swapToStarSystem: (systemId: string, galaxyPosition: [number, number, number]) => void;
   swapToConstellation: (abbr: string) => void;
@@ -113,6 +117,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   activeScene: { type: 'galaxy' } as CanvasScene,
   sceneReady: false,
   setSceneReady: (ready) => set({ sceneReady: ready }),
+
+  appEntered: false,
+  setAppEntered: () => set({ appEntered: true }),
 
   pendingStarSystem: null,
   pendingStarGalaxyPos: null,
@@ -352,6 +359,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   swapToGalaxy: () => {
+    if (flightState.active) return;
     restoreGalaxyCamera();
     set({
       activeScene: { type: 'galaxy' },

@@ -1,10 +1,10 @@
 import type { ArcConfig, DepthColor } from './types';
 
 export const ARC_DEFAULTS: ArcConfig = {
-  baseRadius: 200,
-  shrinkFactor: 0.65,
+  baseRadius: 260,
+  shrinkFactor: 0.70,
   angularGap: 0.25,
-  maxAngle: Math.PI * 0.28,
+  maxAngle: Math.PI * 0.38,
   friction: 0.85,
   snapK: 0.15,
   wheelSens: 0.0012,

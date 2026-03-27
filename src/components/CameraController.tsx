@@ -4,10 +4,9 @@ import * as THREE from 'three';
 import { useAppStore } from '../stores/useAppStore';
 import { useMinimapStore, isPointerOverGlobe } from '../stores/useMinimapStore';
 import { worldOffset, cameraQuat, dragState, flightState } from '../core/floatingOrigin';
-import { localDistance } from '../core/cameraPhases';
 import type { CameraState } from '../core/types';
-import type { CameraRefs } from '../core/cameraPhases';
 import {
+  localDistance,
   handleFlightInit,
   handleAligning,
   handlePausing,
@@ -15,12 +14,32 @@ import {
   handleFollow,
   handleWASD,
   handleRoll,
+  type CameraRefs,
 } from '../core/cameraPhases';
 
 // Scratch vectors for input handlers only
 const _euler = new THREE.Euler();
 const _forward = new THREE.Vector3();
 const _tmpQuat = new THREE.Quaternion();
+
+// ── Intro fly-in + orbit constants ──
+/** Fly-in duration in seconds */
+const INTRO_FLY_DURATION = 3.5;
+/** Radians per second for orbit after fly-in (~3 min full orbit) */
+const INTRO_ORBIT_SPEED = 0.035;
+/** Camera height during orbit phase */
+const INTRO_Y = 8;
+
+// Cubic Bezier control points: diagonal dive + sweep
+const _introP0 = new THREE.Vector3(100, 80, 200);  // start: high, diagonal (~240 units)
+const _introP1 = new THREE.Vector3(40, 35, 100);   // dive phase
+const _introP2 = new THREE.Vector3(-20, 12, 65);   // sweep left
+const _introP3 = new THREE.Vector3(0, 8, 50);      // settle at final angle
+
+// Scratch vectors for intro (zero allocations in useFrame)
+const _introPos = new THREE.Vector3();
+const _introLookDir = new THREE.Vector3();
+let _introTime = 0;
 
 // Mouse rotation sensitivity
 const ROTATE_SPEED = 0.003;
@@ -39,7 +58,7 @@ export function CameraController() {
 
   // ── Shared refs (passed to all phase handlers) ──
   const refs: CameraRefs = {
-    cameraState: useRef<CameraState>('idle'),
+    cameraState: useRef<CameraState>('intro'),
     isPointerDown: useRef(false),
     keysDown: useRef(new Set<string>()),
     flightProgress: useRef(0),
@@ -73,7 +92,15 @@ export function CameraController() {
     const canvas = document.querySelector('canvas');
     if (!canvas) return;
 
+    /** Stop intro orbit on first user interaction */
+    const stopIntro = () => {
+      if (refs.cameraState.current === 'intro') {
+        refs.cameraState.current = 'idle';
+      }
+    };
+
     const onPointerDown = (e: PointerEvent) => {
+      stopIntro();
       if (useAppStore.getState().activeScene.type === 'spacecraft-detail') return;
       if (useAppStore.getState().previewLock) return;
       if (useMinimapStore.getState().globeInteracting) return;
@@ -114,6 +141,7 @@ export function CameraController() {
     };
 
     const onWheel = (e: WheelEvent) => {
+      stopIntro();
       if (useAppStore.getState().activeScene.type === 'spacecraft-detail') return;
       if (useAppStore.getState().previewLock) { e.preventDefault(); return; }
       if (isPointerOverGlobe(e.clientX, e.clientY)) return;
@@ -155,6 +183,7 @@ export function CameraController() {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      stopIntro();
       refs.keysDown.current.add(e.code);
 
       if (e.code === 'Space') e.preventDefault();
@@ -235,6 +264,50 @@ export function CameraController() {
   // ── Single useFrame — calls phase handlers in order ──
   useFrame((_state, dt) => {
     if (useAppStore.getState().activeScene.type === 'spacecraft-detail') return;
+
+    // ── Intro: phase 1 = Bezier fly-in, phase 2 = slow orbit ──
+    if (refs.cameraState.current === 'intro') {
+      // Don't start fly-in until LandingPage is dismissed
+      if (!useAppStore.getState().appEntered) {
+        camera.position.set(0, 0, 0);
+        camera.quaternion.copy(cameraQuat);
+        return;
+      }
+      _introTime += dt;
+
+      if (_introTime < INTRO_FLY_DURATION) {
+        // Phase 1: fly-in along cubic Bezier with ease-out
+        const raw = _introTime / INTRO_FLY_DURATION;
+        const t = 1 - (1 - raw) * (1 - raw); // quadratic ease-out
+        const u = 1 - t;
+        const uu = u * u;
+        const uuu = uu * u;
+        const tt = t * t;
+        const ttt = tt * t;
+        _introPos.set(
+          uuu * _introP0.x + 3 * uu * t * _introP1.x + 3 * u * tt * _introP2.x + ttt * _introP3.x,
+          uuu * _introP0.y + 3 * uu * t * _introP1.y + 3 * u * tt * _introP2.y + ttt * _introP3.y,
+          uuu * _introP0.z + 3 * uu * t * _introP1.z + 3 * u * tt * _introP2.z + ttt * _introP3.z,
+        );
+        worldOffset.copy(_introPos);
+      } else {
+        // Phase 2: slow orbit around Y axis
+        const angle = INTRO_ORBIT_SPEED * dt;
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        const ox = worldOffset.x * cos + worldOffset.z * sin;
+        const oz = -worldOffset.x * sin + worldOffset.z * cos;
+        worldOffset.set(ox, INTRO_Y, oz);
+      }
+
+      // Always look toward origin
+      _introLookDir.set(-worldOffset.x, -worldOffset.y, -worldOffset.z).normalize();
+      cameraQuat.setFromUnitVectors(_forward.set(0, 0, -1), _introLookDir);
+
+      camera.position.set(0, 0, 0);
+      camera.quaternion.copy(cameraQuat);
+      return;
+    }
 
     // ── Apply rotation inertia (free-flight only, not during follow/flight) ──
     if (

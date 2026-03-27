@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import * as THREE from 'three';
 import { usePanelStore } from '../../stores/usePanelStore';
 import { useAppStore } from '../../stores/useAppStore';
@@ -8,13 +8,75 @@ import { flyToConstellation, flyToBrightStar } from '../../core/navigationHandle
 import { PLANETS } from '../../data/planets';
 import { planetPositions } from '../../core/planetPositions';
 import { BRIGHT_STARS } from '../../data/brightStars';
-import { STAR_SYSTEMS } from '../../data/starSystems';
+import { HR_TO_SYSTEM, STAR_SYSTEMS } from '../../data/starSystems';
+import { getGalaxyTree, type SpaceNode } from '../../core/spaceTree';
+
+// ── Chip colors by node type ───────────────────────────────────────────────
+
+const CHIP_COLORS: Record<string, string> = {
+  star: '#e8a840', system: '#3edae0', planet: '#4ade80',
+  nebula: '#e06055', dso: '#e06055', constellation: '#e8a840',
+  info: '#3edae0', galaxy: '#aa66ff',
+};
+
+const CHIP_ICONS: Record<string, string> = {
+  star: '★', system: '☉', planet: '●', nebula: '◉',
+  dso: '◎', constellation: '✦', info: 'ℹ',
+};
+
+const CHIP_TYPE_MAP: Record<string, 'planet' | 'star' | 'constellation' | 'dso'> = {
+  star: 'star', system: 'star', planet: 'planet',
+  nebula: 'dso', dso: 'dso', constellation: 'constellation',
+};
+
+/** Find a SpaceNode by nameBg anywhere in the tree (BFS) */
+function findNodeByLabel(label: string): SpaceNode | null {
+  const tree = getGalaxyTree();
+  const queue: SpaceNode[] = [tree];
+  while (queue.length > 0) {
+    const node = queue.shift()!;
+    if (node.nameBg === label || node.name === label) return node;
+    for (const child of node.children) queue.push(child);
+  }
+  return null;
+}
 
 export function DetailPanel() {
   const selectedObject = usePanelStore((s) => s.selectedObject);
   const codexState = usePanelStore((s) => s.panels.codex);
   const [meta, setMeta] = useState<CodexMeta>({ thumbnail: null, subtitle: null });
   const handleMeta = useCallback((m: CodexMeta) => setMeta(m), []);
+
+  // History stack for chip navigation (back button)
+  const historyRef = useRef<typeof selectedObject[]>([]);
+  const prevLabelRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!selectedObject) {
+      historyRef.current = [];
+      prevLabelRef.current = null;
+      return;
+    }
+    // Push previous object to history when label changes (chip navigation)
+    if (prevLabelRef.current && prevLabelRef.current !== selectedObject.label) {
+      const prev = historyRef.current;
+      // Find the previous selectedObject in panel store history
+      const prevObj = { ...selectedObject, label: prevLabelRef.current };
+      // Only push if not already the same as top of stack
+      if (prev.length === 0 || prev[prev.length - 1]?.label !== prevLabelRef.current) {
+        historyRef.current = [...prev, prevObj].slice(-10); // max 10 deep
+      }
+    }
+    prevLabelRef.current = selectedObject.label;
+  }, [selectedObject]);
+
+  const handleBack = useCallback(() => {
+    const stack = historyRef.current;
+    if (stack.length === 0) return;
+    const prev = stack[stack.length - 1];
+    historyRef.current = stack.slice(0, -1);
+    prevLabelRef.current = prev?.label ?? null; // prevent re-pushing
+    if (prev) usePanelStore.getState().selectObject(prev);
+  }, []);
 
   // Track whether the slide-in animation has already played (BUG #15).
   const hasAnimatedRef = useRef(false);
@@ -25,15 +87,40 @@ export function DetailPanel() {
   }, [selectedObject, codexState]);
 
   // Navigation handler — must be before early returns (Rules of Hooks)
-  const handleNavigate = useCallback((_mode: 'fly' | 'teleport') => {
+  const handleNavigate = useCallback((mode: 'fly' | 'teleport') => {
     const obj = usePanelStore.getState().selectedObject;
     if (!obj) return;
     const { label: objLabel, type: objType } = obj;
-
+    const instant = mode === 'teleport';
     const store = useAppStore.getState();
-    if (store.activeScene.type !== 'galaxy') store.swapToGalaxy();
+    const scene = store.activeScene.type;
+
+    // Smart swap logic (mirrors POIPanel):
+    // - Star-to-star with systemId: direct hop (no swapToGalaxy)
+    // - Instant/teleport: never swapToGalaxy (handleFlightInit does scene swap)
+    // - Planet/sun from detail: swapToGalaxy first
+    // - Constellation from star-detail: swapToGalaxy first
+
+    if (objType === 'star') {
+      const star = BRIGHT_STARS.find((s) => s.nameBg === objLabel || s.name === objLabel);
+      if (star) {
+        // Star-to-star: direct hop. Other detail views: swap first.
+        if (!instant && (scene === 'constellation-detail' || (scene === 'star-detail' && !HR_TO_SYSTEM[star.hr]))) {
+          store.swapToGalaxy();
+        }
+        flyToBrightStar(star.position, star.hr, instant);
+        return;
+      }
+    }
+
+    if (objType === 'constellation') {
+      if (!instant && scene !== 'galaxy') store.swapToGalaxy();
+      flyToConstellation(objLabel, instant);
+      return;
+    }
 
     if (objType === 'planet') {
+      if (!instant && scene !== 'galaxy') store.swapToGalaxy();
       const planet = PLANETS.find((p) => p.nameBg === objLabel || p.name === objLabel);
       if (planet) {
         store.selectPlanet(planet);
@@ -42,23 +129,14 @@ export function DetailPanel() {
           ? new THREE.Vector3(realPos.x, planet.radius * 2.5, realPos.z + planet.radius * 4)
           : new THREE.Vector3(0, planet.radius * 2, planet.distance + planet.radius * 3);
         const lookAt = realPos?.clone() ?? new THREE.Vector3(0, 0, planet.distance);
-        flyToTarget({ position: pos, lookAt, label: planet.nameBg ?? planet.name });
+        flyToTarget({ position: pos, lookAt, label: planet.nameBg ?? planet.name, instant });
         return;
       }
     }
 
-    if (objType === 'constellation') {
-      flyToConstellation(objLabel);
-      return;
-    }
-
-    if (objType === 'star') {
-      const star = BRIGHT_STARS.find((s) => s.nameBg === objLabel || s.name === objLabel);
-      if (star) { flyToBrightStar(star.position, star.hr); return; }
-    }
-
     if (objType === 'sun' || objLabel === 'Слънце') {
-      flyToTarget({ position: new THREE.Vector3(0, 5, 20), label: 'Слънце' });
+      if (!instant && scene !== 'galaxy') store.swapToGalaxy();
+      flyToTarget({ position: new THREE.Vector3(0, 5, 20), label: 'Слънце', instant });
     }
   }, []);
 
@@ -102,7 +180,7 @@ export function DetailPanel() {
           boxShadow: `0 0 8px rgba(${r},${g},${b},0.4)`,
         }} />
         <div>
-          <div style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.1em', color: 'rgba(255,255,255,0.4)', fontFamily: "'JetBrains Mono', monospace" }}>КОДЕКС</div>
+          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', color: 'rgba(255,255,255,0.4)', fontFamily: "'JetBrains Mono', monospace" }}>КОДЕКС</div>
           <div style={{ fontSize: 13, fontWeight: 700, color: accentColor, fontFamily: "'Outfit', system-ui, sans-serif", whiteSpace: 'nowrap' }}>{label}</div>
         </div>
       </div>
@@ -159,6 +237,9 @@ export function DetailPanel() {
         </div>
       </div>
 
+      {/* Related items chips — shows children of current node */}
+      <RelatedChips label={label} rgb={rgb} onBack={historyRef.current.length > 0 ? handleBack : undefined} backLabel={historyRef.current[historyRef.current.length - 1]?.label} />
+
       {/* Navigation buttons — fly / teleport */}
       <div style={{ display: 'flex', gap: 8, padding: '0 20px 14px', flexShrink: 0 }}>
         <button
@@ -207,6 +288,122 @@ export function DetailPanel() {
         >
           <StellarCodex title={label} onMeta={handleMeta} />
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Related Chips — shows children of current node as clickable pills ──────
+
+function RelatedChips({ label, rgb, onBack, backLabel }: { label: string; rgb: [number, number, number]; onBack?: () => void; backLabel?: string }) {
+  const node = useMemo(() => findNodeByLabel(label), [label]);
+
+  // All hooks before any early return
+  const chips = useMemo(() => {
+    if (!node || node.children.length === 0) return [];
+    return [...node.children]
+      .sort((a, b) => b.children.length - a.children.length)
+      .slice(0, 8);
+  }, [node]);
+
+  const handleChipClick = useCallback((child: SpaceNode) => {
+    const color = CHIP_COLORS[child.type] ?? `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+    const cr = parseInt(color.slice(1, 3), 16) || rgb[0];
+    const cg = parseInt(color.slice(3, 5), 16) || rgb[1];
+    const cb = parseInt(color.slice(5, 7), 16) || rgb[2];
+    usePanelStore.getState().selectObject({
+      label: child.nameBg,
+      type: CHIP_TYPE_MAP[child.type] ?? 'dso',
+      rgb: [cr, cg, cb],
+    });
+  }, [rgb]);
+
+  // Show chips OR back button (or both)
+  const hasChips = chips.length > 0;
+  if (!hasChips && !onBack) return null;
+
+  return (
+    <div style={{ padding: '0 20px 12px', flexShrink: 0 }}>
+      {hasChips && (
+        <div style={{
+          fontSize: 11, fontWeight: 600, letterSpacing: '0.1em',
+          color: 'rgba(255,255,255,0.3)', marginBottom: 6,
+          fontFamily: "'JetBrains Mono', monospace",
+          textTransform: 'uppercase',
+        }}>
+          В {node?.type === 'constellation' ? 'СЪЗВЕЗДИЕТО' : node?.type === 'system' ? 'СИСТЕМАТА' : 'ОБЕКТА'}
+        </div>
+      )}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+        {/* Back chip — first in row */}
+        {onBack && (
+          <button
+            onClick={onBack}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 4,
+              padding: '3px 10px', borderRadius: 12,
+              background: `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.08)`,
+              border: `1px solid rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.3)`,
+              color: `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`,
+              fontSize: 11, fontWeight: 600, cursor: 'pointer',
+              fontFamily: "'JetBrains Mono', monospace",
+              transition: 'all 0.15s',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.15)`;
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.08)`;
+            }}
+          >
+            ← {backLabel ?? 'Назад'}
+          </button>
+        )}
+        {chips.map((child) => {
+          const chipColor = CHIP_COLORS[child.type] ?? '#888';
+          const icon = CHIP_ICONS[child.type] ?? '·';
+          const hasKids = child.children.length > 0;
+          return (
+            <button
+              key={child.id}
+              onClick={() => handleChipClick(child)}
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: 4,
+                padding: '3px 8px', borderRadius: 12,
+                background: 'rgba(255,255,255,0.03)',
+                border: `1px solid ${chipColor}30`,
+                color: chipColor,
+                fontSize: 11, fontWeight: 500, cursor: 'pointer',
+                fontFamily: "'Outfit', system-ui, sans-serif",
+                transition: 'all 0.15s',
+                whiteSpace: 'nowrap',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = `${chipColor}15`;
+                e.currentTarget.style.borderColor = `${chipColor}60`;
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = 'rgba(255,255,255,0.03)';
+                e.currentTarget.style.borderColor = `${chipColor}30`;
+              }}
+            >
+              <span style={{ fontSize: 11 }}>{icon}</span>
+              {child.nameBg}
+              {hasKids && (
+                <span style={{
+                  fontSize: 11, opacity: 0.6,
+                  fontFamily: "'JetBrains Mono', monospace",
+                }}>{child.children.length}</span>
+              )}
+            </button>
+          );
+        })}
+        {node && node.children.length > 8 && (
+          <span style={{
+            fontSize: 11, color: 'rgba(255,255,255,0.25)', alignSelf: 'center',
+            fontFamily: "'JetBrains Mono', monospace",
+          }}>+{node.children.length - 8}</span>
+        )}
       </div>
     </div>
   );

@@ -189,7 +189,7 @@ export function MissionsContent({ search, onDetail, rgb }: MissionsContentProps)
                         <span style={{ flex: 1, fontWeight: 500 }}>{mission.nameBg}</span>
                         <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.40)', fontFamily: "'JetBrains Mono', monospace", flexShrink: 0 }}>{mission.year} · {mission.target}</span>
                         {mission.hasModel && (
-                          <span className="glow-text" style={{ flexShrink: 0, fontSize: 9, fontWeight: 700, letterSpacing: '0.1em', fontFamily: "'JetBrains Mono', monospace", color: hoverColor, cursor: 'pointer', opacity: 0, transition: 'opacity 0.15s' }}
+                          <span className="glow-text" style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', fontFamily: "'JetBrains Mono', monospace", color: hoverColor, cursor: 'pointer', opacity: 0.4, transition: 'opacity 0.15s' }}
                             onClick={(e) => { e.stopPropagation(); useAppStore.getState().swapToSpacecraft?.(mission.id); }}
                           >ВИЖ 3D</span>
                         )}
