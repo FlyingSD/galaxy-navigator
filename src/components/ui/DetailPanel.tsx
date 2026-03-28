@@ -9,6 +9,8 @@ import { PLANETS } from '../../data/planets';
 import { planetPositions } from '../../core/planetPositions';
 import { BRIGHT_STARS } from '../../data/brightStars';
 import { HR_TO_SYSTEM } from '../../data/starSystems';
+import { CONSTELLATION_NAMES_BG } from '../../data/constellationNames';
+import { SPACECRAFT } from '../../components/Satellites';
 import { getGalaxyTree, type SpaceNode } from '../../core/spaceTree';
 
 // ── Chip colors by node type ───────────────────────────────────────────────
@@ -28,6 +30,19 @@ const CHIP_TYPE_MAP: Record<string, 'planet' | 'star' | 'constellation' | 'dso'>
   star: 'star', system: 'star', planet: 'planet',
   nebula: 'dso', dso: 'dso', constellation: 'constellation',
 };
+
+/** Check if an object can be flown to in 3D */
+function isFlyable(type: string, label: string): boolean {
+  if (type === 'sun' || label === 'Слънце') return true;
+  if (type === 'planet' && PLANETS.some((p) => p.nameBg === label || p.name === label)) return true;
+  if (type === 'star' && BRIGHT_STARS.some((s) => s.nameBg === label || s.name === label)) return true;
+  if (type === 'constellation') {
+    return Object.values(CONSTELLATION_NAMES_BG).includes(label) || Object.keys(CONSTELLATION_NAMES_BG).includes(label);
+  }
+  // Missions with 3D spacecraft model
+  if (type === 'mission' && SPACECRAFT.some((s) => s.nameBg === label)) return true;
+  return false;
+}
 
 /** Find a SpaceNode by nameBg anywhere in the tree (BFS) */
 function findNodeByLabel(label: string): SpaceNode | null {
@@ -137,6 +152,14 @@ export function DetailPanel() {
     if (objType === 'sun' || objLabel === 'Слънце') {
       if (!instant && scene !== 'galaxy') store.swapToGalaxy();
       flyToTarget({ position: new THREE.Vector3(0, 5, 20), label: 'Слънце', instant });
+      return;
+    }
+
+    if (objType === 'mission') {
+      const sc = SPACECRAFT.find((s) => s.nameBg === objLabel);
+      if (sc) {
+        store.swapToSpacecraft(sc.nameBg);
+      }
     }
   }, []);
 
@@ -240,8 +263,8 @@ export function DetailPanel() {
       {/* Related items chips — shows children of current node */}
       <RelatedChips label={label} rgb={rgb} onBack={historyRef.current.length > 0 ? handleBack : undefined} backLabel={historyRef.current[historyRef.current.length - 1]?.label} />
 
-      {/* Navigation buttons — fly / teleport */}
-      <div style={{ display: 'flex', gap: 8, padding: '0 20px 14px', flexShrink: 0 }}>
+      {/* Navigation buttons — fly / teleport (only for flyable objects) */}
+      {isFlyable(selectedObject.type, label) && <div style={{ display: 'flex', gap: 8, padding: '0 20px 14px', flexShrink: 0 }}>
         <button
           onClick={() => handleNavigate('fly')}
           style={{
@@ -274,7 +297,7 @@ export function DetailPanel() {
           onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.5)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.1)'; }}
           title="Телепортирай се директно"
         >⟐ ТЕЛЕПОРТ</button>
-      </div>
+      </div>}
 
       {/* Content area with bottom fade */}
       <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>

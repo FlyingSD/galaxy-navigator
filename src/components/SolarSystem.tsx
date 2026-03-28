@@ -1,4 +1,4 @@
-import { useRef, Suspense, useEffect, lazy, useSyncExternalStore, memo } from 'react';
+import { useRef, Suspense, useEffect, useState, useCallback, lazy, useSyncExternalStore, memo } from 'react';
 import { SceneErrorBoundary } from './SceneErrorBoundary';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import type * as THREE from 'three';
@@ -12,6 +12,7 @@ import { WorldGroup } from './WorldGroup';
 import { SpaceBackdrop } from './SpaceBackdrop';
 import { OctreeVisualization } from './OctreeVisualization';
 import { ConstellationLines } from './ConstellationLines';
+import { ConstellationLabels } from './ConstellationLabels';
 import { WarpParticles } from './WarpParticles';
 import { SunBeacon } from './SunBeacon';
 import { SunLensFlare } from './SunLensFlare';
@@ -22,6 +23,7 @@ import { SpacecraftSprites } from './SpacecraftSprites';
 import { SensorProjector } from './SensorProjector';
 import { PreviewSphere } from './PreviewSphere';
 import { HoloMinimap } from './HoloMinimap';
+import { SimTimeTick } from './SimTimeTick';
 
 // Lazy-loaded detail views — only downloaded when user navigates to them
 const StarDetail = lazy(() => import('./StarDetail').then((m) => ({ default: m.StarDetail })));
@@ -32,6 +34,7 @@ const SpacecraftDetail = lazy(() =>
   import('./SpacecraftDetail').then((m) => ({ default: m.SpacecraftDetail })),
 );
 import { useAppStore } from '../stores/useAppStore';
+import { saveSessionNow } from '../core/saveState';
 import { textureManager } from '../lib/TextureManager';
 import { worldOffset, loadingGate } from '../core/floatingOrigin';
 import { getQuality, subscribeQuality } from '../core/gpuTier';
@@ -146,7 +149,7 @@ function ConstellationViewGate() {
   );
 }
 
-/** Constellation lines — isolated selector to avoid re-rendering the full scene tree */
+/** Constellation lines + labels — isolated selector, outside WorldGroup */
 function ConstellationLinesGate() {
   const showConstellations = useAppStore((s) => s.showConstellations);
   const sceneType = useAppStore((s) => s.activeScene.type);
@@ -156,7 +159,12 @@ function ConstellationLinesGate() {
     sceneType === 'spacecraft-detail'
   )
     return null;
-  return <ConstellationLines />;
+  return (
+    <>
+      <ConstellationLines />
+      <ConstellationLabels />
+    </>
+  );
 }
 
 /**
@@ -286,6 +294,7 @@ function WebGLContextHandler() {
     const canvas = gl.domElement;
     const onLost = (e: Event) => {
       e.preventDefault();
+      saveSessionNow();
       useAppStore.getState().setWebGLLost(true);
     };
     const onRestored = () => {
@@ -301,14 +310,39 @@ function WebGLContextHandler() {
   return null;
 }
 
-/** Signals sceneReady after first rendered frame */
-function SceneReadySignal() {
-  const fired = useRef(false);
-  useFrame(() => {
-    if (fired.current) return;
-    fired.current = true;
-    useAppStore.getState().setSceneReady(true);
-  });
+/**
+ * Warm up ALL shaders via compileAsync() while frameloop="never".
+ * No frames render → no GPU stall → LandingPage stays smooth.
+ * When done → switch frameloop to "always" → first frame has pre-compiled shaders.
+ */
+function ShaderWarmup({ onReady }: { onReady: () => void }) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+
+  useEffect(() => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      onReady();
+      useAppStore.getState().setSceneReady(true);
+    };
+
+    // Fallback: force-ready after 8s if compileAsync hangs
+    const fallback = setTimeout(finish, 8000);
+
+    void gl.compileAsync(scene, camera)
+      .then(() => { clearTimeout(fallback); finish(); })
+      .catch((err: unknown) => {
+        console.error('[shaders] compileAsync failed:', err);
+        clearTimeout(fallback);
+        finish();
+      });
+
+    return () => clearTimeout(fallback);
+  }, [gl, scene, camera, onReady]);
+
   return null;
 }
 
@@ -317,23 +351,31 @@ function SceneReadySignal() {
 export function SolarSystem() {
   const quality = useSyncExternalStore(subscribeQuality, getQuality);
 
+  // Start with frameloop="never" — Canvas mounts, scene populates,
+  // but ZERO frames render (no GPU stall). ShaderWarmup compiles all
+  // shaders in background, then flips to "always" for stutter-free rendering.
+  const [frameloop, setFrameloop] = useState<'never' | 'always'>('never');
+  const handleWarmupDone = useCallback(() => setFrameloop('always'), []);
+
   return (
     <Canvas
       camera={{ position: [0, 0, 0], fov: 60, near: 0.01, far: 500000 }}
       style={{ width: '100%', height: '100%' }}
       dpr={quality.dprRange}
       gl={GL_CONFIG}
+      frameloop={frameloop}
     >
       <PerformanceMonitor>
         <AdaptiveDpr pixelated />
       </PerformanceMonitor>
       <WebGLContextHandler />
-      <SceneReadySignal />
+      <ShaderWarmup onReady={handleWarmupDone} />
       <CameraController />
       <SceneCompiler />
       <Suspense fallback={null}>
         <SceneContent />
       </Suspense>
+      <SimTimeTick />
       <SunLensFlare />
       <SensorProjector />
       <PreviewSphere />

@@ -15,6 +15,8 @@ import { STAR_SYSTEMS, HR_TO_SYSTEM } from '../data/starSystems';
 import { BRIGHT_STARS, BRIGHT_NAMES_BG } from '../data/brightStars';
 import { NEBULAE, nebulaPosition } from '../data/nebulae';
 import { PLANETS } from '../data/planets';
+import { SPACECRAFT } from '../components/Satellites';
+import { COSMIC_KEY_TO_BG, COSMIC_CATEGORIES } from '../data/cosmicNamesBg';
 import { stars as HYG_STARS } from './starPositions';
 
 // ── Types ────────────────────────────────────────────────────────────────
@@ -134,15 +136,63 @@ function buildGalaxyTree(): SpaceNode {
   const solarNode = buildSolarSystemNode();
   constellationNodes.unshift(solarNode);
 
+  // Build cosmic encyclopedia categories (educational data-only content)
+  const cosmosNode = buildCosmosNode();
+
   return {
     id: 'galaxy',
     name: 'Milky Way',
     nameBg: 'Млечен път',
     type: 'galaxy',
-    children: constellationNodes,
+    children: [solarNode, ...constellationNodes.filter((c) => c.id !== 'solar-system'), cosmosNode],
     position: [0, 0, 1],
     stats: { съзвездия: '88' },
     description: 'Млечният път — нашата галактика',
+  };
+}
+
+/** Build the "Космос" encyclopedia node from cosmic-objects/cosmic-extras categories */
+function buildCosmosNode(): SpaceNode {
+  const categoryNodes: SpaceNode[] = COSMIC_CATEGORIES.map((cat, ci) => {
+    const angle = (ci / COSMIC_CATEGORIES.length) * Math.PI * 2;
+    const pos = toUnitSphere(Math.cos(angle), 0.2, Math.sin(angle));
+
+    const children: SpaceNode[] = cat.keys.map((key, ki) => {
+      const a = (ki / cat.keys.length) * Math.PI * 2;
+      const p = toUnitSphere(Math.cos(a), 0, Math.sin(a));
+      return {
+        id: `cosmic-${key}`,
+        name: key,
+        nameBg: COSMIC_KEY_TO_BG[key] ?? key,
+        type: 'info' as NodeType,
+        children: [],
+        position: p,
+        stats: {},
+        description: COSMIC_KEY_TO_BG[key] ?? key,
+      };
+    });
+
+    return {
+      id: `cosmic-cat-${cat.id}`,
+      name: cat.id,
+      nameBg: cat.labelBg,
+      type: 'info' as NodeType,
+      children,
+      position: pos,
+      stats: { обекти: String(children.length) },
+      description: cat.labelBg,
+    };
+  });
+
+  return {
+    id: 'cosmos',
+    name: 'Cosmos',
+    nameBg: 'Космос',
+    type: 'galaxy',
+    children: categoryNodes,
+    position: [0, -1, 0],
+    stats: { категории: String(categoryNodes.length) },
+    description: 'Енциклопедия на космоса — обекти, феномени, концепции',
   };
 }
 
@@ -320,20 +370,96 @@ function buildSystemChildren(sys: typeof STAR_SYSTEMS[string]): SpaceNode[] {
   return children;
 }
 
+/** Build children for a planet: moons + spacecraft orbiting it */
+function buildPlanetChildren(planetName: string, moons: typeof PLANETS[number]['moons']): SpaceNode[] {
+  const children: SpaceNode[] = [];
+
+  // Moons from planets.ts
+  for (let i = 0; i < moons.length; i++) {
+    const moon = moons[i];
+    const angle = (i / Math.max(moons.length, 1)) * Math.PI * 2;
+    const pos = toUnitSphere(Math.cos(angle), 0.3, Math.sin(angle));
+    children.push({
+      id: `moon-${moon.name}`,
+      name: moon.name,
+      nameBg: moon.nameBg ?? moon.name,
+      type: 'planet', // moons display as planet type (celestial body)
+      children: [],
+      position: pos,
+      stats: { радиус: `${moon.radiusKm} km`, орбита: `${moon.orbitRadiusKm} km` },
+      description: `${moon.nameBg ?? moon.name} — спътник на ${planetName}`,
+    });
+  }
+
+  // Spacecraft orbiting this planet
+  const craft = SPACECRAFT.filter((s) => s.parentBody === planetName);
+  for (let i = 0; i < craft.length; i++) {
+    const sc = craft[i];
+    const angle = ((moons.length + i) / Math.max(moons.length + craft.length, 1)) * Math.PI * 2;
+    const pos = toUnitSphere(Math.cos(angle), -0.3, Math.sin(angle));
+    // Extract model filename as cosmic-objects key (e.g., '/models/soho.glb' → 'soho')
+    const modelKey = sc.model.split('/').pop()?.replace('.glb', '') ?? sc.nameBg;
+    children.push({
+      id: `spacecraft-${modelKey}`,
+      name: sc.nameBg,
+      nameBg: COSMIC_KEY_TO_BG[modelKey] ?? sc.nameBg,
+      type: 'info',
+      children: [],
+      position: pos,
+      stats: {},
+      description: sc.info,
+    });
+  }
+
+  return children;
+}
+
 /** Solar system as a special node at the galaxy level */
 function buildSolarSystemNode(): SpaceNode {
+  // Sun node with spacecraft orbiting it
+  const sunCraft = SPACECRAFT.filter((s) => s.parentBody === 'Sun');
+  const sunChildren: SpaceNode[] = sunCraft.map((sc, i) => {
+    const angle = (i / Math.max(sunCraft.length, 1)) * Math.PI * 2;
+    const pos = toUnitSphere(Math.cos(angle), 0, Math.sin(angle));
+    const modelKey = sc.model.split('/').pop()?.replace('.glb', '') ?? sc.nameBg;
+    return {
+      id: `spacecraft-${modelKey}`,
+      name: sc.nameBg,
+      nameBg: COSMIC_KEY_TO_BG[modelKey] ?? sc.nameBg,
+      type: 'info' as NodeType,
+      children: [],
+      position: pos,
+      stats: {},
+      description: sc.info,
+    };
+  });
+
+  const sunNode: SpaceNode = {
+    id: 'sun',
+    name: 'Sun',
+    nameBg: 'Слънце',
+    type: 'star',
+    children: sunChildren,
+    position: [0, 1, 0],
+    stats: { тип: 'G2V', температура: '5778 K' },
+    description: 'Слънцето — нашата звезда',
+  };
+
+  // Planet nodes with moons + spacecraft as children
   const planetNodes: SpaceNode[] = PLANETS.map((p, i) => {
     const angle = (i / PLANETS.length) * Math.PI * 2;
     const pos: [number, number, number] = [Math.cos(angle), 0, Math.sin(angle)];
     const len = Math.sqrt(pos[0] ** 2 + pos[1] ** 2 + pos[2] ** 2);
     pos[0] /= len; pos[1] /= len; pos[2] /= len;
 
+    const children = buildPlanetChildren(p.name, p.moons);
+
     return {
       id: `planet-${p.name}`,
       name: p.name,
       nameBg: p.nameBg ?? p.name,
       type: 'planet' as NodeType,
-      children: [],
+      children,
       position: pos,
       stats: {
         диаметър: p.info.diameter,
@@ -348,8 +474,8 @@ function buildSolarSystemNode(): SpaceNode {
     name: 'Solar System',
     nameBg: 'Слънчева система',
     type: 'system',
-    children: planetNodes,
-    position: [0, 0, 1], // default position on galaxy sphere
+    children: [sunNode, ...planetNodes],
+    position: [0, 0, 1],
     stats: { планети: '8', спътници: '200+' },
     description: 'Слънчевата система — нашият дом в Млечния път',
   };

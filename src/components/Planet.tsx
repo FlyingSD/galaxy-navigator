@@ -9,6 +9,7 @@ import { useManagedTexture } from '../hooks/useTexture';
 import { useDispose } from '../hooks/useDispose';
 import { dragState, DRAG_THRESHOLD, worldOffset } from '../core/floatingOrigin';
 import { planetPositions } from '../core/planetPositions';
+import { getSimTime } from '../core/simTime';
 import atmosphereVert from '../shaders/atmosphere.vert.glsl';
 import atmosphereFrag from '../shaders/atmosphere.frag.glsl';
 import gasGiantVert from '../shaders/gasGiant.vert.glsl';
@@ -115,8 +116,9 @@ function ClickableMoon({ moon }: { moon: MoonData }) {
       // getWorldPosition traverses parent chain → includes planet orbit position
       hitRef.current.getWorldPosition(_moonWorldPos);
       store.setCameraTarget(_moonWorldPos, moon.visualRadius);
+      usePanelStore.getState().selectObject({ label: moon.nameBg ?? moon.name, type: 'moon', rgb: [62, 218, 224] });
     },
-    [moon.visualRadius],
+    [moon.visualRadius, moon.nameBg, moon.name],
   );
 
   // Keep updating camera target as moon orbits — only when a moon is being followed
@@ -405,8 +407,8 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
     return (2 * Math.PI) / visualPeriodSec;
   }, [data.rotationPeriodHours]);
 
-  useFrame(({ clock, camera, size }, delta) => {
-    const t = clock.getElapsedTime();
+  useFrame(({ camera, size }, delta) => {
+    const t = getSimTime();
 
     // Kepler elliptical orbit
     if (groupRef.current) {
@@ -632,15 +634,15 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
         </mesh>
       )}
 
-      {/* Planet name — fades out 150-300 units from origin */}
-      <Billboard ref={labelRef} follow position={[0, data.radius * 1.8 + 1.5, 0]}>
+      {/* Planet name — subtle label, fades out far from origin */}
+      <Billboard ref={labelRef} follow position={[0, data.radius * 1.4 + 0.6, 0]}>
         <Text
-          fontSize={Math.max(data.radius * 2, 3)}
+          fontSize={Math.max(data.radius * 0.6, 0.8)}
           color={isSelected ? '#88ccff' : '#ccdde8'}
           anchorX="center"
           anchorY="bottom"
-          fillOpacity={isSelected ? 1.0 : 0.8}
-          outlineWidth={0.05}
+          fillOpacity={isSelected ? 0.9 : 0.6}
+          outlineWidth={0.03}
           outlineColor="#000000"
         >
           {data.nameBg}

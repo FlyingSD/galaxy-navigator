@@ -69,12 +69,12 @@ export function SunBeacon() {
         spriteRef.current.scale.set(s, s, 1);
       }
     }
-    // ☀ icon — screen-constant, always readable
+    // ☀ icon — screen-constant, always readable, uniform scale
     if (iconRef.current) {
       iconRef.current.visible = shouldShow;
       if (shouldShow) {
         const iconScale = dist * 0.004;
-        iconRef.current.scale.set(iconScale, iconScale, 1);
+        iconRef.current.scale.setScalar(iconScale);
       }
     }
   });

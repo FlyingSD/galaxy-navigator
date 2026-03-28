@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { GalaxyMenuCanvas } from './GalaxyMenuCanvas';
+import { hasSavedSession } from '../../core/saveState';
 
 /* ── Twinkling stars data ── */
 const STARS = [
@@ -23,16 +24,32 @@ const STARS = [
 
 const TWINKLE_DURATIONS = [4.2, 5.8, 6.1, 7.3, 5.0, 4.7];
 
+interface LandingAudioAPI {
+  fadeOut?: () => void;
+  gainNode?: { gain: { value: number } };
+}
+
+function getLandingAudio(): LandingAudioAPI | null {
+  return (window as unknown as Record<string, unknown>).__landingAudio as LandingAudioAPI | null;
+}
+
 interface LandingPageProps {
   onEnter: () => void;
+  onContinue: () => void;
+  onShowHelp: () => void;
   sceneReady: boolean;
 }
 
-export function LandingPage({ onEnter, sceneReady }: LandingPageProps) {
+export function LandingPage({ onEnter, onContinue, onShowHelp, sceneReady }: LandingPageProps) {
   const [exiting, setExiting] = useState(false);
   const [showReady, setShowReady] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [showAbout, setShowAbout] = useState(false);
   const starsRef = useRef<HTMLDivElement>(null);
   const mouseRef = useRef({ x: 0, y: 0, cx: 0, cy: 0 });
+  const exitModeRef = useRef<'new' | 'continue'>('new');
+
+  const hasSave = hasSavedSession();
 
   useEffect(() => {
     if (!sceneReady) return;
@@ -40,23 +57,51 @@ export function LandingPage({ onEnter, sceneReady }: LandingPageProps) {
     return () => clearTimeout(t);
   }, [sceneReady]);
 
-  const handleEnter = useCallback(() => {
+  const fadeOutAndExit = useCallback((mode: 'new' | 'continue') => {
     if (!showReady || exiting) return;
+    exitModeRef.current = mode;
     setExiting(true);
+    const audio = getLandingAudio();
+    if (audio?.fadeOut) audio.fadeOut();
   }, [showReady, exiting]);
+
+  const handleEnter = useCallback(() => fadeOutAndExit('new'), [fadeOutAndExit]);
+  const handleContinue = useCallback(() => fadeOutAndExit('continue'), [fadeOutAndExit]);
+
+  const handleExitComplete = useCallback(() => {
+    if (exitModeRef.current === 'continue') {
+      onContinue();
+    } else {
+      onEnter();
+    }
+  }, [onEnter, onContinue]);
+
+  // Mute toggle
+  const toggleMute = useCallback(() => {
+    const audio = getLandingAudio();
+    if (!audio?.gainNode) return;
+    setMuted(prev => {
+      const next = !prev;
+      audio.gainNode!.gain.value = next ? 0 : 0.4;
+      return next;
+    });
+  }, []);
 
   // Keyboard: Enter/Space
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (showAbout) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         e.stopPropagation();
-        handleEnter();
+        // Enter continues if save exists, otherwise starts new
+        if (hasSave) handleContinue();
+        else handleEnter();
       }
     };
     window.addEventListener('keydown', handler, { capture: true });
     return () => window.removeEventListener('keydown', handler, { capture: true });
-  }, [handleEnter]);
+  }, [handleEnter, handleContinue, hasSave, showAbout]);
 
   // Mouse parallax for stars
   useEffect(() => {
@@ -91,11 +136,11 @@ export function LandingPage({ onEnter, sceneReady }: LandingPageProps) {
   }, []);
 
   return (
-    <AnimatePresence onExitComplete={onEnter}>
+    <AnimatePresence onExitComplete={handleExitComplete}>
       {!exiting && (
         <motion.div
           className="landing-fullscreen"
-          initial={{ opacity: 0 }}
+          initial={{ opacity: 1 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.8, ease: [0.4, 0, 0.2, 1] }}
@@ -139,7 +184,7 @@ export function LandingPage({ onEnter, sceneReady }: LandingPageProps) {
               className="landing-title"
               initial={{ opacity: 0, y: 30, filter: 'blur(10px)' }}
               animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-              transition={{ delay: 0.5, duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ delay: 1.8, duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
               style={{ lineHeight: 1.1, marginBottom: 4 }}
             >
               <span className="landing-title-line">ГАЛАКТИЧЕСКИ</span>
@@ -150,7 +195,7 @@ export function LandingPage({ onEnter, sceneReady }: LandingPageProps) {
               className="landing-subtitle"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ delay: 1.0, duration: 0.8 }}
+              transition={{ delay: 2.5, duration: 0.8 }}
               style={{ marginBottom: 36 }}
             >
               Интерактивен атлас на Вселената
@@ -160,20 +205,194 @@ export function LandingPage({ onEnter, sceneReady }: LandingPageProps) {
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 1.4, duration: 0.7 }}
+              transition={{ delay: 3.0, duration: 0.7 }}
               style={{ display: 'flex', flexDirection: 'column', gap: 0, pointerEvents: 'auto' }}
             >
+              {/* Continue — top position, primary when save exists */}
+              {hasSave && (
+                <button
+                  className="landing-menu-item landing-menu-primary"
+                  onClick={handleContinue}
+                  disabled={!showReady}
+                >
+                  {showReady ? 'Продължи' : 'Зареждане…'}
+                </button>
+              )}
+
               <button
-                className="landing-menu-item landing-menu-primary"
+                className={`landing-menu-item ${hasSave ? '' : 'landing-menu-primary'}`}
                 onClick={handleEnter}
                 disabled={!showReady}
               >
-                {showReady ? 'Започни изследването' : 'Зареждане…'}
+                {showReady ? 'Ново изследване' : 'Зареждане…'}
               </button>
-              <button className="landing-menu-item" disabled>Продължи</button>
-              <button className="landing-menu-item" disabled>Управление</button>
+
+              <button
+                className="landing-menu-item"
+                onClick={onShowHelp}
+              >
+                Управление
+              </button>
+
+              <button
+                className="landing-menu-item"
+                onClick={() => setShowAbout(true)}
+              >
+                За проекта
+              </button>
             </motion.div>
           </div>
+
+          {/* Mute toggle — bottom right */}
+          <motion.button
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 3.5, duration: 0.5 }}
+            onClick={toggleMute}
+            style={{
+              position: 'absolute', bottom: 40, right: 40, zIndex: 20,
+              background: 'none', border: '1px solid rgba(255,255,255,0.12)',
+              borderRadius: 8, padding: '8px 12px',
+              color: 'rgba(255,255,255,0.5)', cursor: 'pointer',
+              fontFamily: "'Outfit', system-ui, sans-serif",
+              fontSize: 18, lineHeight: 1,
+              backdropFilter: 'blur(8px)',
+              transition: 'color 0.2s, border-color 0.2s',
+            }}
+            title={muted ? 'Включи звука' : 'Изключи звука'}
+          >
+            {muted ? '🔇' : '🔊'}
+          </motion.button>
+
+          {/* About modal */}
+          <AnimatePresence>
+            {showAbout && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.25 }}
+                onClick={() => setShowAbout(false)}
+                style={{
+                  position: 'absolute', inset: 0, zIndex: 100,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  background: 'rgba(0,0,0,0.7)',
+                  backdropFilter: 'blur(8px)',
+                }}
+              >
+                <motion.div
+                  initial={{ opacity: 0, y: 20, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 10, scale: 0.98 }}
+                  transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                  onClick={e => e.stopPropagation()}
+                  style={{
+                    background: 'rgba(12,10,18,0.92)',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    borderRadius: 16, padding: '36px 40px',
+                    maxWidth: 560, width: '90%',
+                    maxHeight: '80vh', overflowY: 'auto',
+                    color: 'rgba(255,255,255,0.7)',
+                    fontFamily: "'Outfit', system-ui, sans-serif",
+                    backdropFilter: 'blur(20px)',
+                  }}
+                >
+                  <h2 style={{
+                    fontSize: 20, fontWeight: 700, color: '#f0f2f8',
+                    marginBottom: 20, letterSpacing: '0.04em',
+                  }}>
+                    ГАЛАКТИЧЕСКИ НАВИГАТОР
+                  </h2>
+
+                  {/* Mission */}
+                  <p style={{ fontSize: 14, lineHeight: 1.75, marginBottom: 14 }}>
+                    Безплатен интерактивен 3D атлас на Вселената. Летиш свободно
+                    между 120 000 реални звезди, 88 съзвездия, планети с истински
+                    орбити и процедурно генерирани екзопланети.
+                  </p>
+
+                  {/* Education */}
+                  <h3 style={{
+                    fontSize: 13, fontWeight: 600, color: '#3edae0',
+                    letterSpacing: '0.08em', marginBottom: 8, marginTop: 20,
+                  }}>
+                    ЗАЩО ГО ПРАВИМ
+                  </h3>
+                  <p style={{ fontSize: 13, lineHeight: 1.75, marginBottom: 14 }}>
+                    В българските училища астрономията се учи от учебник и плоски
+                    картинки. Децата заучават имена, но не усещат мащаба. Навигаторът
+                    дава на учителя инструмент, с който да покаже на живо какво
+                    означава „светлинна година", защо Сатурн има пръстени и колко
+                    малка е Земята в сравнение дори с най-близките звезди. Когато
+                    ученикът сам лети до Юпитер и вижда колко е голям, урокът остава.
+                  </p>
+
+                  {/* Procedural planets */}
+                  <h3 style={{
+                    fontSize: 13, fontWeight: 600, color: '#a78bfa',
+                    letterSpacing: '0.08em', marginBottom: 8, marginTop: 20,
+                  }}>
+                    ПРОЦЕДУРНИ ПЛАНЕТИ
+                  </h3>
+                  <p style={{ fontSize: 13, lineHeight: 1.75, marginBottom: 14 }}>
+                    Екзопланетите не са статични модели. Всяка се генерира в реално
+                    време по данни от NASA Exoplanet Archive: маса, радиус,
+                    температура и тип на звездата определят дали ще видиш скалиста
+                    пустиня, газов гигант с бури или ледена топка. 4 553 системи,
+                    всяка различна.
+                  </p>
+
+                  {/* Made with AI */}
+                  <h3 style={{
+                    fontSize: 13, fontWeight: 600, color: '#e8a840',
+                    letterSpacing: '0.08em', marginBottom: 8, marginTop: 20,
+                  }}>
+                    НАПРАВЕН С AI
+                  </h3>
+                  <p style={{ fontSize: 13, lineHeight: 1.75, marginBottom: 14 }}>
+                    Целият проект е създаден с помощта на изкуствен интелект. Claude
+                    написа кода. Gemini помогна с визуалните концепции и генерирането
+                    на изображения. Suno създаде музиката. Човекът зад проекта е
+                    от{' '}<span style={{ color: '#e8a840' }}>Учебен център Светлинки</span>,
+                    София, и основната му работа беше да задава правилните въпроси
+                    и да не спи.
+                  </p>
+
+                  {/* Data + license */}
+                  <div style={{
+                    fontSize: 11, lineHeight: 1.6, color: 'rgba(255,255,255,0.3)',
+                    marginTop: 20, paddingTop: 16,
+                    borderTop: '1px solid rgba(255,255,255,0.06)',
+                  }}>
+                    <p style={{ marginBottom: 4 }}>
+                      Данни: NASA, JPL Horizons, HYG Star Catalog, ESA Gaia DR3, NASA Exoplanet Archive
+                    </p>
+                    <p style={{ marginBottom: 4 }}>
+                      Шейдъри: Cosmos Journeyer (AGPL-3.0)
+                    </p>
+                    <p style={{ marginBottom: 4 }}>
+                      Код: Claude (Anthropic) · Визуали: Gemini (Google) · Музика: Suno
+                    </p>
+                    <p>Лиценз: AGPL-3.0 · Отворен код</p>
+                  </div>
+
+                  <button
+                    onClick={() => setShowAbout(false)}
+                    style={{
+                      marginTop: 24,
+                      background: 'none', border: '1px solid rgba(255,255,255,0.12)',
+                      borderRadius: 8, padding: '8px 24px',
+                      color: 'rgba(255,255,255,0.6)', cursor: 'pointer',
+                      fontFamily: "'Outfit', system-ui, sans-serif",
+                      fontSize: 13, letterSpacing: '0.06em',
+                    }}
+                  >
+                    ЗАТВОРИ
+                  </button>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </motion.div>
       )}
     </AnimatePresence>

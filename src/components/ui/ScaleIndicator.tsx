@@ -50,6 +50,8 @@ export function ScaleIndicator() {
       // Query every 300ms (octree query is fast but no need for 60fps)
       if (now - lastQuery > 300) {
         lastQuery = now;
+        // Octree is built asynchronously — skip until ready
+        if (!octree) return;
         // queryRadius returns OctreeNodes — extract star objects from leaf nodes
         const nodes = octree.queryRadius(cx, cy, cz, QUERY_RADIUS);
         const candidates: StarPosition[] = [];

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 
 import { auToVisual } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
+import { usePanelStore } from '../stores/usePanelStore';
 import { dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
 
 // ── Fictional elliptical orbit (real orientation, fictional eccentricity) ──
@@ -96,6 +97,7 @@ export function Oumuamua() {
     store.selectPlanet(null);
     _clickPos.copy(groupRef.current.position);
     store.setCameraTarget(_clickPos, OUMUAMUA_CAM_RADIUS);
+    usePanelStore.getState().selectObject({ label: 'Оумуамуа', type: 'dso', rgb: [224, 96, 85] });
   }, []);
 
   useFrame((_, delta) => {

@@ -130,7 +130,10 @@ for (const star of stars) {
 export interface ConstellationCenter {
   abbr: string;
   nameBg: string;
+  /** Projected to sky sphere (for lines alignment) */
   center: [number, number, number];
+  /** Average of real 3D star positions (for labels among stars) */
+  realCenter: [number, number, number];
 }
 
 /** Compute constellation centers — only important ones */
@@ -178,6 +181,7 @@ export function computeConstellationCenters(): ConstellationCenter[] {
         abbr,
         nameBg,
         center: [ax * s, ay * s, az * s],
+        realCenter: [ax, ay, az],
       });
     }
   }

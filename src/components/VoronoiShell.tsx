@@ -70,8 +70,6 @@ interface VoronoiShellProps {
   currentLocationId: string | null;
   /** Ref written by VoronoiShell with the centroid of the currentLocation plate */
   locationCentroidRef: React.RefObject<THREE.Vector3 | null>;
-  /** Fog of war: set of visited node ids */
-  visitedNodes: Set<string>;
   drillDepth: number;
   onClick: (node: SpaceNode) => void;
 }
@@ -219,7 +217,7 @@ function buildPlates(nodes: SpaceNode[], radius: number): BuildResult {
 
 // ── VoronoiShell component ───────────────────────────────────────────────
 
-export function VoronoiShell({ nodes, selectedId, highlightedId, currentLocationId, locationCentroidRef, visitedNodes, drillDepth: _drillDepth, onClick }: VoronoiShellProps) {
+export function VoronoiShell({ nodes, selectedId, highlightedId, currentLocationId, locationCentroidRef, drillDepth: _drillDepth, onClick }: VoronoiShellProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const plateRefs = useRef<(THREE.Group | null)[]>([]);
   const edgeRefs = useRef<(THREE.LineSegments | null)[]>([]);
@@ -323,7 +321,6 @@ export function VoronoiShell({ nodes, selectedId, highlightedId, currentLocation
       const identity = plates[i].identityColor;
       const nodeId = nodes[i]?.id;
       const isCurrentLocation = nodeId === currentLocationId;
-      const isVisited = nodeId ? visitedNodes.has(nodeId) : false;
       const hops = hopDistances.get(i) ?? 999;
 
       // Spotlight luminance multiplier based on graph distance
@@ -332,14 +329,8 @@ export function VoronoiShell({ nodes, selectedId, highlightedId, currentLocation
         : hops === 2 ? 0.4
         : 0.2;
 
-      if (!isVisited && !isCurrentLocation) {
-        // ── UNVISITED: wireframe only — dead silence ──────────────────
-        edgeMat.color.set(0x334455);
-        edgeMat.opacity = 0.12 + anim.opacityT * 0.3;
-        faceMat.color.set(0x010203);
-        faceMat.opacity = 0.6;
-      } else {
-        // ── VISITED or CURRENT: full spotlight treatment ──────────────
+      {
+        // ── Full spotlight treatment (encyclopedia — everything visible) ──
 
         // Time-based animations
         const t = state.clock.elapsedTime;
@@ -401,23 +392,14 @@ export function VoronoiShell({ nodes, selectedId, highlightedId, currentLocation
           continue;
         }
 
-        // Fog of war + spotlight label visibility
-        const nodeId = nodes[i]?.id;
-        const isVisited = nodeId ? visitedNodes.has(nodeId) : false;
-        const isCurrent = nodeId === currentLocationId;
-
-        if (!isVisited && !isCurrent) {
-          // Unvisited: hide label entirely (fog of war)
-          labelEl.style.opacity = '0';
+        // Spotlight-based label visibility
+        const hops = hopDistances.get(i) ?? 999;
+        if (manyPlates && hops > 2) {
+          labelEl.style.opacity = '0.15';
+        } else if (manyPlates && hops > 1) {
+          labelEl.style.opacity = '0.4';
         } else {
-          const hops = hopDistances.get(i) ?? 999;
-          if (manyPlates && hops > 2) {
-            labelEl.style.opacity = '0.15';
-          } else if (manyPlates && hops > 1) {
-            labelEl.style.opacity = '0.4';
-          } else {
-            labelEl.style.opacity = '1';
-          }
+          labelEl.style.opacity = '1';
         }
       }
     }

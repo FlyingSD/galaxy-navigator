@@ -1,9 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import * as THREE from 'three';
-import { SolarSystem } from './components/SolarSystem';
 import { SensorReadout } from './components/SensorReadout';
 import { PreviewCard } from './components/ui/PreviewCard';
-import { POIPanel } from './components/POIPanel';
 import { StarTooltip } from './components/StarTooltip';
 import { DebugOverlay } from './components/DebugOverlay';
 import { WebGLErrorBoundary } from './components/WebGLErrorBoundary';
@@ -12,21 +10,33 @@ import { useMinimapStore } from './stores/useMinimapStore';
 import { usePanelStore } from './stores/usePanelStore';
 import { PLANETS } from './data/planets';
 import { flyToTarget } from './core/flyTo';
+import { loadSession, restoreCameraFromSave, saveSessionNow } from './core/saveState';
 import { SolarCompass } from './components/ui/SolarCompass';
-import { MainHUD } from './components/ui/MainHUD';
-import { SingularityAxis } from './components/ui/SingularityAxis';
-import { DetailPanel } from './components/ui/DetailPanel';
 import { GalacticCoordinates } from './components/ui/GalacticCoordinates';
 import { PlanetContextBar } from './components/ui/PlanetContextBar';
 import { LandingPage } from './components/ui/LandingPage';
 import { HelpOverlay } from './components/ui/HelpOverlay';
 import { WarpTelemetry } from './components/ui/WarpTelemetry';
 import { EscIndicator } from './components/ui/EscIndicator';
-import { Breadcrumb } from './components/ui/Breadcrumb';
+import { OrbitalSimSpeed } from './components/ui/OrbitalSimSpeed';
 import { useZoomLevel } from './hooks/useZoomLevel';
 import { updateCameraDistance } from './core/cameraDistance';
 import './components/ui/glass.css';
 import './App.css';
+
+// Eagerly PRELOAD the SolarSystem chunk (module eval, starPositions Wave 1)
+// but DON'T mount the Canvas until user clicks "Започни".
+// This keeps LandingPage 100% smooth — no WebGL shader compilation blocking GPU.
+const solarSystemImport = import('./components/SolarSystem');
+const SolarSystem = lazy(() => solarSystemImport.then(m => ({ default: m.SolarSystem })));
+
+// Other lazy modules — preloaded via the same chunk dependency tree
+const MainHUD = lazy(() => import('./components/ui/MainHUD').then(m => ({ default: m.MainHUD })));
+const WorkspacePanel = lazy(() => import('./components/ui/WorkspacePanel').then(m => ({ default: m.WorkspacePanel })));
+const SingularityAxis = lazy(() => import('./components/ui/SingularityAxis').then(m => ({ default: m.SingularityAxis })));
+const DetailPanel = lazy(() => import('./components/ui/DetailPanel').then(m => ({ default: m.DetailPanel })));
+const Breadcrumb = lazy(() => import('./components/ui/Breadcrumb').then(m => ({ default: m.Breadcrumb })));
+const POIPanel = lazy(() => import('./components/POIPanel').then(m => ({ default: m.POIPanel })));
 
 function App() {
   const showOctree = useAppStore((s) => s.showOctree);
@@ -38,13 +48,26 @@ function App() {
   const activeScene = useAppStore((s) => s.activeScene);
   const selectedPlanet = useAppStore((s) => s.selectedPlanet);
   const selectedExoplanet = useAppStore((s) => s.selectedExoplanet);
+  const appEntered = useAppStore((s) => s.appEntered);
 
   const zoomLevel = useZoomLevel();
   const atlasOpen = usePanelStore((s) => s.panels.atlas === 'open');
 
-  // Landing page — always shows on load, dismissed when user clicks "enter"
-  const sceneReady = useAppStore((s) => s.sceneReady);
+  // Landing page — always shows on load
   const [showLanding, setShowLanding] = useState(true);
+
+  // Scene mounting: Canvas mounts INVISIBLY as soon as the chunk loads.
+  // At this point (~1s) the user watches title fade-in — brief mount stutter
+  // is less noticeable than during button interaction.
+  // gl.compileAsync() compiles shaders without GPU stall after mount.
+  // sceneReady fires AFTER compilation → button enables → smooth click-to-scene.
+  const sceneReady = useAppStore((s) => s.sceneReady);
+  const [mountScene, setMountScene] = useState(false);
+  useEffect(() => {
+    // Mount Canvas ASAP after chunk loads — stutter happens during
+    // the atmospheric black+shader phase BEFORE any text/buttons appear.
+    void solarSystemImport.then(() => setMountScene(true));
+  }, []);
 
   // Help overlay — auto-shows once on first visit, then only via "?" button/key
   const HELP_SEEN_KEY = 'stellar-atlas:help-seen';
@@ -57,11 +80,64 @@ function App() {
   // Called by AnimatePresence onExitComplete — landing fade-out is done
   const handleEnterApp = useCallback(() => {
     setShowLanding(false);
-    useAppStore.getState().setAppEntered(); // unmounts menu shader, mounts main scene
+    useAppStore.getState().setAppEntered(); // starts intro fly-in
+    // Start Wave 2 + Octree build NOW — not during LandingPage (keeps it smooth).
+    void import('./core/starPositions').then(m => m.startDeferredProcessing());
     if (!localStorage.getItem(HELP_SEEN_KEY)) {
       setTimeout(() => setShowHelp(true), 600);
     }
   }, [HELP_SEEN_KEY]);
+
+  // Continue from saved session — restore camera + scene state
+  const handleContinueApp = useCallback(() => {
+    const save = loadSession();
+    if (!save) { handleEnterApp(); return; }
+
+    // Fade out landing audio (covers auto-continue where LandingPage never renders)
+    const audio = (window as unknown as Record<string, unknown>).__landingAudio as
+      { fadeOut?: () => void } | undefined;
+    if (audio?.fadeOut) audio.fadeOut();
+
+    setShowLanding(false);
+    const store = useAppStore.getState();
+    store.setAppEntered();
+    restoreCameraFromSave(save);
+
+    // Restore scene
+    if (save.activeScene.type === 'star-detail') {
+      store.swapToStarSystem(save.activeScene.systemId, save.activeScene.galaxyPosition);
+    } else if (save.activeScene.type === 'constellation-detail') {
+      store.swapToConstellation(save.activeScene.abbr);
+    }
+    // galaxy scene is default — no action needed
+
+    // Restore selection (planet by name)
+    if (save.selectedPlanetName) {
+      const planet = PLANETS.find(p => p.name === save.selectedPlanetName);
+      if (planet) store.selectPlanet(planet);
+    }
+
+    // Default is true — toggle off if save had them off
+    if (!save.showConstellations && store.showConstellations) store.toggleConstellations();
+
+    void import('./core/starPositions').then(m => m.startDeferredProcessing());
+  }, [handleEnterApp]);
+
+  // Auto-save every 5s + immediately on tab hide / page unload
+  useEffect(() => {
+    if (showLanding) return;
+    const timer = setInterval(saveSessionNow, 5000);
+
+    const onVisibilityChange = () => { if (document.hidden) saveSessionNow(); };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('beforeunload', saveSessionNow);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('beforeunload', saveSessionNow);
+    };
+  }, [showLanding]);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
@@ -181,15 +257,22 @@ function App() {
 
   return (
     <div className="w-full h-full relative">
-      {/* Canvas wrapper — always mounted, loads behind landing page */}
-      <div className={`w-full h-full ${sceneFading ? 'scene-warp' : 'scene-normal'}`}>
-        <WebGLErrorBoundary>
-          <SolarSystem />
-        </WebGLErrorBoundary>
-      </div>
+      {/* Canvas wrapper — mounts invisibly 2s after chunk loads (LandingPage anims settled).
+          gl.compileAsync() compiles shaders without GPU stall. sceneReady fires after. */}
+      {mountScene && (
+        <div className={`w-full h-full ${sceneFading ? 'scene-warp' : 'scene-normal'}`}>
+          <WebGLErrorBoundary>
+            <Suspense fallback={null}>
+              <SolarSystem />
+            </Suspense>
+          </WebGLErrorBoundary>
+        </div>
+      )}
 
-      {/* PRD §9: HUD overlay — applies hud-warping during scene transitions */}
-      <div className={sceneFading ? 'hud-warping' : ''} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+      {/* PRD §9: HUD overlay — applies hud-warping during scene transitions.
+          opacity: 0 while landing page is visible to prevent UI flash on hard refresh.
+          Components stay mounted so shaders/layouts are ready when user enters. */}
+      <div className={sceneFading ? 'hud-warping' : ''} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', opacity: appEntered ? 1 : 0, transition: 'opacity 0.4s ease-in' }}>
 
       {/* ═══ DETAIL LEVEL: Back buttons — glow text, no box ═══ */}
       {isDetail && viewingConstellation && (
@@ -256,15 +339,27 @@ function App() {
         </button>
       </div>
 
-      {/* ═══ MAIN HUD — left panel ═══ */}
-      <MainHUD />
-      <SingularityAxis />
+      {/* ═══ MAIN HUD — minimized bar + workspace overlay ═══ */}
+      <Suspense fallback={null}>
+        <MainHUD />
+        <WorkspacePanel />
+        <SingularityAxis />
+      </Suspense>
 
       {/* ═══ DETAIL PANEL — right, opens on object selection ═══ */}
-      <DetailPanel />
+      <Suspense fallback={null}>
+        <DetailPanel />
+      </Suspense>
 
       {/* ═══ GALAXY LEVEL: Galactic coordinates — bottom center ═══ */}
       {isGalaxy && !selectedPlanet && <GalacticCoordinates />}
+
+      {/* ═══ SYSTEM LEVEL: Sim speed — bottom left ═══ */}
+      {isSystem && (
+        <div className="fixed bottom-4 left-4 z-10" style={{ pointerEvents: 'none' }}>
+          <OrbitalSimSpeed />
+        </div>
+      )}
 
       {/* ═══ SYSTEM LEVEL: Planet/Exoplanet context bar — bottom center ═══ */}
       {(selectedPlanet || selectedExoplanet) && <PlanetContextBar />}
@@ -288,17 +383,24 @@ function App() {
 
       </div>{/* end hud-warping wrapper */}
 
-      <EscIndicator />
-      <Breadcrumb />
-      <StarTooltip />
-      <DebugOverlay />
-      {!viewingConstellation && <POIPanel />}
-      <SensorReadout />
-      <PreviewCard />
+      {/* Standalone HUD elements — also hidden until app entered */}
+      <div style={{ opacity: appEntered ? 1 : 0, transition: 'opacity 0.4s ease-in' }}>
+        <EscIndicator />
+        <Suspense fallback={null}>
+          <Breadcrumb />
+        </Suspense>
+        <StarTooltip />
+        <DebugOverlay />
+        <Suspense fallback={null}>
+          {!viewingConstellation && <POIPanel />}
+        </Suspense>
+        <SensorReadout />
+        <PreviewCard />
 
-      {/* Warp HUD — centered bottom, visible only during flight */}
-      <div style={{ position: 'fixed', bottom: 80, left: '50%', transform: 'translateX(-50%)', zIndex: 70, pointerEvents: 'none' }}>
-        <WarpTelemetry />
+        {/* Warp HUD — centered bottom, visible only during flight */}
+        <div style={{ position: 'fixed', bottom: 80, left: '50%', transform: 'translateX(-50%)', zIndex: 70, pointerEvents: 'none' }}>
+          <WarpTelemetry />
+        </div>
       </div>
 
       {/* WebGL context lost overlay */}
@@ -365,13 +467,20 @@ function App() {
       )}
 
       {/* Landing page overlay — always shows on load, Canvas renders behind it */}
-      {showLanding && <LandingPage onEnter={handleEnterApp} sceneReady={sceneReady} />}
+      {showLanding && (
+        <LandingPage
+          onEnter={handleEnterApp}
+          onContinue={handleContinueApp}
+          onShowHelp={() => setShowHelp(true)}
+          sceneReady={sceneReady}
+        />
+      )}
 
       {/* Help overlay — keyboard shortcuts & controls reference */}
       <HelpOverlay open={showHelp} onClose={closeHelp} />
 
-      {/* Help button — always visible when landing is dismissed */}
-      {!showLanding && (
+      {/* Help button — visible when app is entered */}
+      {appEntered && (
         <button
           className="briefing-help-btn"
           onClick={() => setShowHelp(true)}

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { useAppStore } from '../stores/useAppStore';
 import { useMinimapStore, isPointerOverGlobe } from '../stores/useMinimapStore';
 import { worldOffset, cameraQuat, dragState, flightState } from '../core/floatingOrigin';
+import { restoredFromSave, clearRestoredFlag } from '../core/saveState';
 import type { CameraState } from '../core/types';
 import {
   localDistance,
@@ -52,6 +53,16 @@ const ROT_DAMPING = 0.85;
 const REF_DT = 1 / 60;
 /** Below this threshold, snap velocity to zero to avoid micro-drift */
 const ROT_EPSILON = 1e-5;
+
+/** Skip intro animation when restored from save — sets cameraState to idle */
+function handleIntroSkip(refs: CameraRefs, camera: THREE.Camera): boolean {
+  if (!restoredFromSave) return false;
+  clearRestoredFlag();
+  refs.cameraState.current = 'idle';
+  camera.position.set(0, 0, 0);
+  camera.quaternion.copy(cameraQuat);
+  return true;
+}
 
 export function CameraController() {
   const { camera } = useThree();
@@ -271,7 +282,11 @@ export function CameraController() {
   }, []);
 
   // ── Single useFrame — calls phase handlers in order ──
-  useFrame((_state, dt) => {
+  useFrame((_state, rawDt) => {
+    // Clamp delta to 50ms max — prevents animation jumps when frameloop
+    // switches from "never" to "always" (first frame has huge accumulated dt)
+    const dt = Math.min(rawDt, 0.05);
+
     if (useAppStore.getState().activeScene.type === 'spacecraft-detail') return;
 
     // ── Intro: phase 1 = Bezier fly-in, phase 2 = slow orbit ──
@@ -282,6 +297,10 @@ export function CameraController() {
         camera.quaternion.copy(cameraQuat);
         return;
       }
+
+      // Skip intro when restored from saved session — jump straight to idle
+      if (handleIntroSkip(refs, camera)) return;
+
       _introTime += dt;
 
       if (_introTime < INTRO_FLY_DURATION) {

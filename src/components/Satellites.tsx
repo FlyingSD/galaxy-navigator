@@ -5,6 +5,7 @@ import * as THREE from 'three';
 
 import { PLANETS, auToVisual, orbitSpeedFromPeriod } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
+import { getSimTime } from '../core/simTime';
 
 // Configure Draco loader for compressed models
 useGLTF.setDecoderPath('/draco/');
@@ -161,9 +162,9 @@ function SpacecraftModel({ data }: { data: SpacecraftData }) {
     [data.nameBg],
   );
 
-  useFrame(({ clock }) => {
+  useFrame(() => {
     if (!groupRef.current) return;
-    const t = clock.getElapsedTime();
+    const t = getSimTime();
 
     const parent = getParentPosition(data.parentBody, t);
 

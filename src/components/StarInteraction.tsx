@@ -489,6 +489,8 @@ export function StarInteraction() {
     const cz = worldOffset.z;
 
     // Query octree for candidate stars along the ray FROM camera position
+    // Octree is built asynchronously — skip hover until ready
+    if (!octree) return;
     const candidates = octree.queryRay(cx, cy, cz, dir.x, dir.y, dir.z, ANGULAR_THRESHOLD);
 
     // Find closest star by angular distance from camera
@@ -559,7 +561,8 @@ export function StarInteraction() {
       const d = Math.sqrt(
         (sel.x - cx) * (sel.x - cx) + (sel.y - cy) * (sel.y - cy) + (sel.z - cz) * (sel.z - cz),
       );
-      if (d < hideThreshold) {
+      // Hide pin in star-detail (already inside the system) or during flight, or when close
+      if (d < hideThreshold || activeScene.type === 'star-detail' || flightState.active) {
         pinSpriteRef.current.visible = false;
       } else {
         pinSpriteRef.current.position.set(sel.x, sel.y, sel.z);

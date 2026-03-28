@@ -113,6 +113,9 @@ export function MainHUD() {
 
   if (atlasState === 'hidden') return null;
 
+  // When open, WorkspacePanel renders the full overlay — MainHUD only shows minimized bar
+  if (atlasState === 'open') return null;
+
   // ── Minimized ─────────────────────────────────────────────────────────
 
   if (atlasState === 'minimized') {

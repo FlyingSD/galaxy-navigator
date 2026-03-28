@@ -8,9 +8,214 @@
     <!-- Preload heavy assets in parallel with JS bundle -->
     <link rel="preload" href="/data/hyg_stars.bin" as="fetch" crossorigin />
     <link rel="preload" href="/data/hyg_stars_strings.json" as="fetch" crossorigin />
+    <!-- Preload splash logo -->
+    <link rel="preload" href="/images/svetlinki-logo.png" as="image" />
+
+    <style>
+      /* ── Critical LandingPage CSS — inline to prevent FOUC on F5 ── */
+      .landing-fullscreen {
+        position: fixed; inset: 0; z-index: 9999;
+        display: flex; align-items: center; justify-content: center;
+        background: #030508; overflow: hidden;
+      }
+      .landing-title {
+        font-size: 48px; font-weight: 800; letter-spacing: 0.06em;
+        line-height: 1.05; color: #f0f2f8; margin: 0 0 16px;
+        font-family: 'Outfit', system-ui, sans-serif;
+        display: flex; flex-direction: column; gap: 2px;
+      }
+      .landing-title-line {
+        display: block;
+        text-shadow: 0 0 60px rgba(62,218,224,0.12), 0 2px 30px rgba(0,0,0,0.6);
+      }
+      .landing-subtitle {
+        font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.4);
+        margin: 0 0 40px; font-family: 'Outfit', system-ui, sans-serif;
+        letter-spacing: 0.06em;
+      }
+      .landing-menu-item {
+        padding: 12px 0; font-size: 14px; font-weight: 500;
+        letter-spacing: 0.08em; text-transform: uppercase;
+        color: rgba(255,255,255,0.45); background: none; border: none;
+        border-top: 1px solid rgba(255,255,255,0.06);
+        cursor: pointer; font-family: 'Outfit', system-ui, sans-serif;
+        text-align: left; width: 260px;
+      }
+
+      /* ── Splash Screen — pure CSS, visible before React loads ── */
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        background: #000;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #splash.fade-out {
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.8s ease;
+      }
+
+      /* ── Logo: dark → flicker/shake → lights up warm yellow ── */
+      #splash-logo {
+        width: 160px;
+        height: auto;
+        filter: brightness(0.08) drop-shadow(0 0 0 transparent);
+        transform-origin: top center;
+        animation: bulb-sequence 3.2s ease-in-out forwards;
+      }
+
+      /* ── Title: dim → golden glow (synced with bulb light-up) ── */
+      #splash-title {
+        margin-top: 32px;
+        font-family: 'Outfit', system-ui, sans-serif;
+        font-size: 20px;
+        font-weight: 500;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: rgba(255, 255, 255, 0.08);
+        animation: title-glow 3.2s ease-out forwards;
+      }
+
+      /* ── Hint: appears after bulb lights up ── */
+      #splash-hint {
+        position: absolute;
+        bottom: 120px;
+        font-family: 'Outfit', system-ui, sans-serif;
+        font-size: 14px;
+        font-weight: 400;
+        letter-spacing: 0.18em;
+        color: rgba(255, 255, 255, 0);
+        animation: hint-appear 1s ease 3.2s forwards, hint-pulse 2.5s ease-in-out 4.2s infinite;
+      }
+
+      /* ── Bulb sequence: dark → gentle flicker + soft sway → yellow glow ── */
+      /* sepia+saturate+hue-rotate tints the bulb IMAGE itself yellow, not just shadow */
+      @keyframes bulb-sequence {
+        /* Phase 1: dark, barely visible, gentle sway on cord (0-0.8s) */
+        0%   { filter: brightness(0.08) sepia(0) saturate(1) drop-shadow(0 0 0 transparent); transform: rotate(0deg); }
+        10%  { transform: rotate(0.6deg); }
+        20%  { transform: rotate(-0.4deg); }
+        28%  { filter: brightness(0.08) sepia(0) saturate(1) drop-shadow(0 0 0 transparent); transform: rotate(0.3deg); }
+
+        /* Phase 2: flicker — bulb itself flashes yellow (0.8-2s) */
+        30%  { filter: brightness(0.7) sepia(1) saturate(2.5) hue-rotate(-5deg) drop-shadow(0 0 20px rgba(250,186,41,0.35)); transform: rotate(-0.5deg); }
+        33%  { filter: brightness(0.08) sepia(0) saturate(1) drop-shadow(0 0 0 transparent); transform: rotate(0.4deg); }
+        37%  { filter: brightness(0.8) sepia(1) saturate(2.5) hue-rotate(-5deg) drop-shadow(0 0 22px rgba(250,186,41,0.4)); transform: rotate(-0.3deg); }
+        39%  { filter: brightness(0.1) sepia(0) saturate(1); transform: rotate(0.6deg); }
+        44%  { filter: brightness(0.5) sepia(1) saturate(2) hue-rotate(-5deg) drop-shadow(0 0 12px rgba(250,186,41,0.25)); transform: rotate(-0.4deg); }
+        46%  { filter: brightness(0.08) sepia(0) saturate(1); transform: rotate(0.2deg); }
+        50%  { filter: brightness(0.9) sepia(1) saturate(2.5) hue-rotate(-5deg) drop-shadow(0 0 28px rgba(250,186,41,0.5)); transform: rotate(-0.5deg); }
+        52%  { filter: brightness(0.12) sepia(0) saturate(1); transform: rotate(0.3deg); }
+        57%  { filter: brightness(0.6) sepia(1) saturate(2) hue-rotate(-5deg) drop-shadow(0 0 16px rgba(250,186,41,0.3)); transform: rotate(-0.2deg); }
+        59%  { filter: brightness(0.08) sepia(0) saturate(1); transform: rotate(0.4deg); }
+        64%  { filter: brightness(1.0) sepia(1) saturate(2.5) hue-rotate(-5deg) drop-shadow(0 0 32px rgba(250,186,41,0.6)); transform: rotate(-0.3deg); }
+        66%  { filter: brightness(0.2) sepia(0.5) saturate(1.5); transform: rotate(0.1deg); }
+
+        /* Phase 3: catches — bulb stays yellow, glow builds (2-2.8s) */
+        72%  { filter: brightness(0.8) sepia(1) saturate(2) hue-rotate(-5deg) drop-shadow(0 0 20px rgba(250,186,41,0.4)); transform: rotate(-0.1deg); }
+        80%  { filter: brightness(1.1) sepia(1) saturate(2.5) hue-rotate(-5deg) drop-shadow(0 0 50px rgba(250,186,41,0.7)); transform: rotate(0.05deg); }
+        90%  { filter: brightness(1.15) sepia(1) saturate(2.5) hue-rotate(-5deg) drop-shadow(0 0 65px rgba(250,186,41,0.8)) drop-shadow(0 0 130px rgba(250,186,41,0.25)); transform: rotate(0deg); }
+        100% { filter: brightness(1.2) sepia(1) saturate(2.5) hue-rotate(-5deg) drop-shadow(0 0 55px rgba(250,186,41,0.75)) drop-shadow(0 0 110px rgba(250,186,41,0.2)); transform: rotate(0deg); }
+      }
+
+      /* ── Title: synced with bulb — dim → #faba29 golden ── */
+      @keyframes title-glow {
+        0%   { color: rgba(255,255,255,0.08); text-shadow: none; }
+        68%  { color: rgba(255,255,255,0.08); text-shadow: none; }
+        78%  { color: rgba(250,186,41,0.6); text-shadow: 0 0 25px rgba(250,186,41,0.2); }
+        100% { color: rgba(250,195,60,0.9); text-shadow: 0 0 35px rgba(250,186,41,0.25), 0 0 70px rgba(250,186,41,0.1); }
+      }
+
+      /* ── Hint: fade in white after everything settled ── */
+      @keyframes hint-appear {
+        from { color: rgba(255,255,255,0); }
+        to   { color: rgba(255,255,255,0.7); }
+      }
+      @keyframes hint-pulse {
+        0%, 100% { opacity: 0.5; }
+        50%      { opacity: 1; }
+      }
+    </style>
   </head>
   <body>
+    <!-- Splash screen — shows INSTANTLY, before any JS loads -->
+    <div id="splash">
+      <img id="splash-logo" src="/images/svetlinki-logo.png" alt="Светлинки" />
+      <div id="splash-title">Учебен център Светлинки</div>
+      <div id="splash-hint">натисни произволен клавиш за да продължиш</div>
+    </div>
+
     <div id="root"></div>
+
+    <script>
+      // ── Splash + Audio — single script, splash click unlocks audio ──
+      (function() {
+        var splash = document.getElementById('splash');
+        var dismissed = false;
+
+        // Pre-fetch audio while splash animates
+        var ctx = new AudioContext();
+        var gainNode = ctx.createGain();
+        gainNode.gain.value = 0;
+        gainNode.connect(ctx.destination);
+        var buffer = null;
+        var source = null;
+
+        fetch('/audio/landing-bg.ogg')
+          .then(function(r) { return r.arrayBuffer(); })
+          .then(function(buf) { return ctx.decodeAudioData(buf); })
+          .then(function(decoded) { buffer = decoded; tryStart(); });
+
+        function tryStart() {
+          if (!dismissed || !buffer || source) return;
+          source = ctx.createBufferSource();
+          source.buffer = buffer;
+          source.loop = true;
+          source.connect(gainNode);
+          source.start(0);
+          gainNode.gain.linearRampToValueAtTime(0.4, ctx.currentTime + 1.5);
+        }
+
+        function dismissSplash() {
+          if (dismissed) return;
+          dismissed = true;
+          // User gesture — resume AudioContext + start music
+          ctx.resume().then(tryStart);
+          splash.classList.add('fade-out');
+          setTimeout(function() { splash.remove(); }, 700);
+        }
+
+        splash.addEventListener('click', dismissSplash);
+        splash.addEventListener('touchend', dismissSplash);
+        document.addEventListener('keydown', function handler() {
+          dismissSplash();
+          document.removeEventListener('keydown', handler);
+        });
+
+        // Fallback: if app hasn't loaded after 15s, show refresh hint
+        setTimeout(function() {
+          if (dismissed) return;
+          var hint = document.getElementById('splash-hint');
+          if (hint) hint.textContent = 'Страницата не отговаря — опресни с F5';
+        }, 15000);
+
+        window.__landingAudio = {
+          ctx: ctx, gainNode: gainNode,
+          fadeOut: function() {
+            if (!source) return;
+            gainNode.gain.linearRampToValueAtTime(0, ctx.currentTime + 1.2);
+            setTimeout(function() { source.stop(); ctx.close(); }, 1300);
+          }
+        };
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

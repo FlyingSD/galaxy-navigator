@@ -1,4 +1,5 @@
-import { useMemo, useCallback, useEffect } from 'react';
+import { useMemo, useCallback, useEffect, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import { Text, Billboard } from '@react-three/drei';
 import {
   computeConstellationCenters,
@@ -6,38 +7,93 @@ import {
   type ConstellationCenter,
 } from '../data/constellationNames';
 import { useAppStore } from '../stores/useAppStore';
-import { dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
+import { usePanelStore } from '../stores/usePanelStore';
+import { dragState, DRAG_THRESHOLD, worldOffset } from '../core/floatingOrigin';
 import * as THREE from 'three';
 
 const _pos = new THREE.Vector3();
 const _lookAt = new THREE.Vector3();
 
-// Fly toward constellation center — 55% of the way from origin to sky sphere label
-// This puts the camera among the real stars in that direction before swap
-const FLY_SCALE = 0.55;
+// Label sits slightly inside the sky sphere so it doesn't clip with lines
+const LABEL_RADIUS = CONSTELLATION_SKY_RADIUS * 0.98;
+// Font size relative to sky radius — ~0.8° angular size
+const FONT_SIZE = CONSTELLATION_SKY_RADIUS * 0.014;
+
+const LABEL_COLOR = '#5599bb';
+const LABEL_COLOR_HOVER = '#3edae0';
 
 export function ConstellationLabels() {
-  // Reset cursor on unmount — prevents stuck 'pointer' when SpaceBackdrop
-  // unmounts during scene swap while hovering a constellation label (BUG #20)
   useEffect(() => {
-    return () => {
-      document.body.style.cursor = 'default';
-    };
+    return () => { document.body.style.cursor = 'default'; };
   }, []);
 
   const centers = useMemo(() => computeConstellationCenters(), []);
+  const billboardRefs = useRef<(THREE.Group | null)[]>([]);
 
+  // Projected positions buffer (reused per frame, zero alloc)
+  const projected = useMemo(() => centers.map(() => new THREE.Vector3()), [centers]);
+
+  // Per-frame: project label positions onto sky sphere from camera (same as line shader)
+  // Then apply simple repulsion to prevent overlap
+  useFrame(() => {
+    const ox = worldOffset.x, oy = worldOffset.y, oz = worldOffset.z;
+
+    // Step 1: project all positions
+    for (let i = 0; i < centers.length; i++) {
+      const [rx, ry, rz] = centers[i].realCenter;
+      const dx = rx - ox, dy = ry - oy, dz = rz - oz;
+      const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (len < 0.001) { projected[i].set(0, 0, 0); continue; }
+      const s = LABEL_RADIUS / len;
+      projected[i].set(dx * s, dy * s, dz * s);
+    }
+
+    // Step 2: repulsion — push apart labels that are too close (angular)
+    const MIN_DOT = Math.cos(0.12); // ~7° minimum separation
+    const PUSH = LABEL_RADIUS * 0.06;
+    for (let i = 0; i < centers.length; i++) {
+      for (let j = i + 1; j < centers.length; j++) {
+        const a = projected[i], b = projected[j];
+        const dot = (a.x * b.x + a.y * b.y + a.z * b.z) / (LABEL_RADIUS * LABEL_RADIUS);
+        if (dot > MIN_DOT) {
+          // Too close — push apart along the vector between them
+          const mx = b.x - a.x, my = b.y - a.y, mz = b.z - a.z;
+          const mLen = Math.sqrt(mx * mx + my * my + mz * mz);
+          if (mLen < 0.001) continue;
+          const pushX = (mx / mLen) * PUSH;
+          const pushY = (my / mLen) * PUSH;
+          const pushZ = (mz / mLen) * PUSH;
+          a.x -= pushX; a.y -= pushY; a.z -= pushZ;
+          b.x += pushX; b.y += pushY; b.z += pushZ;
+        }
+      }
+    }
+
+    // Step 3: apply to billboards
+    for (let i = 0; i < centers.length; i++) {
+      const group = billboardRefs.current[i];
+      if (group) group.position.copy(projected[i]);
+    }
+  });
+
+  // Single click → open Codex
   const handleClick = useCallback((center: ConstellationCenter) => {
-    // Ignore clicks that are actually drags (Billboard follows camera → fools R3F)
     if (dragState.distance > DRAG_THRESHOLD) return;
+    usePanelStore.getState().selectObject({
+      label: center.nameBg,
+      type: 'constellation',
+      rgb: [62, 218, 224],
+    });
+  }, []);
 
-    // Fly toward constellation — position among the stars, look at sky sphere
-    _pos.set(
-      center.center[0] * FLY_SCALE,
-      center.center[1] * FLY_SCALE,
-      center.center[2] * FLY_SCALE,
-    );
-    _lookAt.set(center.center[0], center.center[1], center.center[2]);
+  // Double click → fly to constellation
+  const handleDoubleClick = useCallback((center: ConstellationCenter) => {
+    if (dragState.distance > DRAG_THRESHOLD) return;
+    const rc = center.realCenter;
+    const len = Math.sqrt(rc[0] * rc[0] + rc[1] * rc[1] + rc[2] * rc[2]);
+    const dir = len > 0.001 ? (len * 0.7) / len : 0;
+    _pos.set(rc[0] * dir, rc[1] * dir, rc[2] * dir);
+    _lookAt.set(rc[0], rc[1], rc[2]);
     useAppStore.getState().setFlyTarget({
       position: _pos.clone(),
       lookAt: _lookAt.clone(),
@@ -47,23 +103,32 @@ export function ConstellationLabels() {
   }, []);
 
   return (
-    <group>
-      {centers.map((c) => (
-        <Billboard key={c.abbr} position={c.center} follow={true}>
+    <group frustumCulled={false}>
+      {centers.map((c, i) => (
+        <Billboard
+          key={c.abbr}
+          ref={(el: THREE.Group | null) => { billboardRefs.current[i] = el; }}
+          follow={true}
+        >
           <Text
-            fontSize={CONSTELLATION_SKY_RADIUS * 0.015}
-            color="#6688bb"
+            fontSize={FONT_SIZE}
+            color={LABEL_COLOR}
             anchorX="center"
             anchorY="middle"
-            fillOpacity={0.4}
-            outlineWidth={0.04}
+            fillOpacity={0.5}
+            outlineWidth={0.03}
             outlineColor="#000000"
             onClick={() => handleClick(c)}
-            onPointerOver={() => {
+            onDoubleClick={() => handleDoubleClick(c)}
+            onPointerOver={(e) => {
               document.body.style.cursor = 'pointer';
+              const mesh = e.object as THREE.Mesh;
+              (mesh.material as THREE.MeshBasicMaterial).color.set(LABEL_COLOR_HOVER);
             }}
-            onPointerOut={() => {
+            onPointerOut={(e) => {
               document.body.style.cursor = 'default';
+              const mesh = e.object as THREE.Mesh;
+              (mesh.material as THREE.MeshBasicMaterial).color.set(LABEL_COLOR);
             }}
           >
             {c.nameBg}

@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { useGLTF } from '@react-three/drei';
 import { ASTEROID_BELT, KUIPER_BELT, auToVisual } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
+import { usePanelStore } from '../stores/usePanelStore';
 import { worldOffset, dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
+import { getSimTime } from '../core/simTime';
 
 // Scratch vector for belt click position
 const _beltPos = new THREE.Vector3();
@@ -129,9 +131,9 @@ function InstancedRocks({
     meshRef.current.instanceMatrix.needsUpdate = true;
   }, [particles]);
 
-  useFrame(({ clock }) => {
+  useFrame(() => {
     if (meshRef.current) {
-      meshRef.current.rotation.y = clock.getElapsedTime() * rotationSpeed;
+      meshRef.current.rotation.y = getSimTime() * rotationSpeed;
     }
   });
 
@@ -157,7 +159,7 @@ function InstancedRocks({
 function BeltHitzone({
   innerAU,
   outerAU,
-  nameBg: _nameBg,
+  nameBg,
 }: {
   innerAU: number;
   outerAU: number;
@@ -236,8 +238,9 @@ function BeltHitzone({
       // Radius: small enough to see asteroids up close, proportional to belt width
       const beltWidth = outerR - innerR;
       store.setCameraTarget(_beltPos, Math.max(beltWidth * 0.08, 2));
+      usePanelStore.getState().selectObject({ label: nameBg, type: 'dso', rgb: [224, 96, 85] });
     },
-    [innerR, outerR],
+    [innerR, outerR, nameBg],
   );
 
   useEffect(() => {

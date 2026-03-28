@@ -97,7 +97,6 @@ function HoloMinimapInner() {
   const selectedId = useMinimapStore((s) => s.selectedId);
   const highlightedId = useMinimapStore((s) => s.highlightedId);
   const trackingState = useMinimapStore((s) => s.trackingState);
-  const visitedNodes = useMinimapStore((s) => s.visitedNodes);
   const drillDepth = drillPath.length - 1;
 
   // Subscribe to app state changes that affect "you are here"
@@ -206,7 +205,6 @@ function HoloMinimapInner() {
     if (currentLocationId !== prevLocationId.current) {
       // Location actually changed → override free_look, snap to new plate
       prevLocationId.current = currentLocationId;
-      if (currentLocationId) useMinimapStore.getState().markVisited(currentLocationId);
       useMinimapStore.getState().setTrackingState('tracking');
       isAnimating.current = true;
       // Reset camera to default position so group quaternion aligns correctly
@@ -314,7 +312,6 @@ function HoloMinimapInner() {
             highlightedId={highlightedId}
             currentLocationId={currentLocationId}
             locationCentroidRef={locationCentroidRef}
-            visitedNodes={visitedNodes}
             drillDepth={drillDepth}
             onClick={handleClick}
           />

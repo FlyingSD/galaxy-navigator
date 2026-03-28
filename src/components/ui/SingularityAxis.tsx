@@ -38,7 +38,7 @@ function toAxisNode(node: SpaceNode): AxisNode {
 
 const TYPE_MAP: Record<string, SelectedObject['type']> = {
   constellation: 'constellation', system: 'star', star: 'star',
-  planet: 'planet', nebula: 'dso', dso: 'dso', info: 'dso', galaxy: 'dso',
+  planet: 'planet', nebula: 'dso', dso: 'dso', info: 'mission', galaxy: 'dso',
 };
 
 const RGB_MAP: Record<string, [number, number, number]> = {
@@ -53,6 +53,7 @@ function buildAxisTree(): AxisNode {
   const tree = getGalaxyTree();
   const solar = tree.children.find((c) => c.id === 'solar-system');
   const constellations = tree.children.filter((c) => c.type === 'constellation');
+  const cosmos = tree.children.find((c) => c.id === 'cosmos');
 
   const rootChildren: AxisNode[] = [];
 
@@ -71,6 +72,10 @@ function buildAxisTree(): AxisNode {
         .map(toAxisNode)
         .sort((a, b) => (b.children?.length ?? 0) - (a.children?.length ?? 0)),
     });
+  }
+
+  if (cosmos) {
+    rootChildren.push(toAxisNode(cosmos));
   }
 
   return {

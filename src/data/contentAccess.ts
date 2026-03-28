@@ -188,6 +188,7 @@ interface RawCosmicObjects {
   structures: Record<string, EducationalEntry>;
   spacecraft: Record<string, EducationalEntry>;
   dwarfPlanets: Record<string, EducationalEntry>;
+  deepSky: Record<string, EducationalEntry>;
   moons: Record<string, EducationalEntry>;
 }
 
@@ -582,6 +583,7 @@ export async function getCosmicObjectContent(objectId: string): Promise<ConceptC
     data.spacecraft[objectId] ??
     data.dwarfPlanets[objectId] ??
     data.moons[objectId] ??
+    data.deepSky?.[objectId] ??
     null;
   if (!entry) return null;
 

@@ -14,7 +14,7 @@ const MAX_ACTIVE_VERTS = 200_000;
 const scratchActiveArr = new Float32Array(MAX_ACTIVE_VERTS * 3);
 
 export function OctreeVisualization({ visible }: OctreeVisualizationProps) {
-  const allNodes = useMemo(() => octree.allNodes(), []);
+  const allNodes = useMemo(() => octree?.allNodes() ?? [], []);
 
   const inactiveGeo = useMemo(() => {
     const allEdges: number[] = [];
@@ -50,6 +50,7 @@ export function OctreeVisualization({ visible }: OctreeVisualizationProps) {
   useFrame(({ camera }) => {
     if (!visible || !activeGeoRef.current) return;
 
+    if (!octree) return;
     const activeNodes = octree.queryRadius(
       camera.position.x,
       camera.position.y,

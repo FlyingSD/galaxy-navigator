@@ -36,7 +36,7 @@ export function SpaceBackdrop({
       <Nebulae />
       {showStarLabels && <StarLabels />}
       {showStarLabels && <StarInteraction />}
-      {showConstellations && showConstellationLabels && <ConstellationLabels />}
+      {/* ConstellationLabels moved outside WorldGroup (SolarSystem.tsx) to align with lines */}
       <ShootingStars />
       {showSunBeacon && <SunBeacon />}
     </>

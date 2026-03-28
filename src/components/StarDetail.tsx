@@ -7,7 +7,7 @@ import { usePanelStore } from '../stores/usePanelStore';
 import { STAR_SYSTEMS, type StarSystemStar, type Exoplanet } from '../data/starSystems';
 import { getAllSystemsCached, loadAllSystems, type UnifiedSystem } from '../data/exoplanetLoader';
 import { getRgbFromTemperature } from '../lib/specrend';
-import { spectralDescription, bvToTemperature } from '../lib/stellarPhysics';
+import { bvToTemperature } from '../lib/stellarPhysics';
 import {
   classifyExoplanet,
   genGasUniforms,
@@ -21,6 +21,7 @@ import { generateNoiseTexture3D } from '../lib/noiseTextureGenerator';
 import { worldOffset, cameraQuat, dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
 import { BlackHole } from './BlackHole';
 import { starLUT } from '../lib/starLUT';
+import { getSimTime } from '../core/simTime';
 
 // GLSL shaders (CosmosJourneyer, AGPLv3, adapted for Three.js)
 import starVert from '../shaders/sun.vert.glsl';
@@ -406,12 +407,8 @@ export function StarDetail({ systemId }: { systemId: string }) {
       {/* Ambient light — enough so dark-side planets remain visible */}
       <ambientLight intensity={0.25} />
 
-      {/* === HOST STAR or BLACK HOLE at origin === */}
-      {hostStar.type?.toLowerCase().includes('black hole') ? (
-        <BlackHole radius={Math.max(hostLayout.starSize * 3, 8)} />
-      ) : (
-        <HostStarMesh star={hostStar} glowTexture={glowTexture} layout={hostLayout} />
-      )}
+      {/* === HOST STAR at origin (BlackHole placeholder disabled — TODO: proper lensing shader) === */}
+      <HostStarMesh star={hostStar} glowTexture={glowTexture} layout={hostLayout} />
 
       {/* === PLANETS orbiting host star (like our planets) === */}
       {hostPlanets.map((planet) => (
@@ -464,88 +461,19 @@ export function StarDetail({ systemId }: { systemId: string }) {
         );
       })}
 
-      {/* System name */}
+      {/* System name — minimal label, details are in Codex */}
       <Billboard follow position={[0, 35, 0]}>
         <Text
-          fontSize={2.5}
+          fontSize={1.5}
           color="#aabbdd"
           anchorX="center"
-          outlineWidth={0.05}
+          fillOpacity={0.7}
+          outlineWidth={0.03}
           outlineColor="#000"
         >
           {system.nameBg ?? system.name}
         </Text>
       </Billboard>
-      <Billboard follow position={[0, 31, 0]}>
-        <Text
-          fontSize={0.9}
-          color="#667788"
-          anchorX="center"
-          outlineWidth={0.02}
-          outlineColor="#000"
-        >
-          {system.distanceLy != null
-            ? `${system.distanceLy.toFixed(2)} светлинни години от Слънцето`
-            : 'Разстояние неизвестно'}
-        </Text>
-      </Billboard>
-      <Billboard follow position={[0, 28, 0]}>
-        <Text
-          fontSize={0.7}
-          color="#556677"
-          anchorX="center"
-          outlineWidth={0.02}
-          outlineColor="#000"
-        >
-          {system.planetCount > 0
-            ? `${system.planetCount} планет${system.planetCount === 1 ? 'а' : 'и'}${system.hasHabitable ? ' · има обитаеми кандидати' : ''}`
-            : `${spectralDescription(hostStar.type)} · Няма открити екзопланети`}
-        </Text>
-      </Billboard>
-
-      {/* NASA stellar data (for systems with detailed info) */}
-      {system.nasaStar && (
-        <Billboard follow position={[0, 25.5, 0]}>
-          <Text
-            fontSize={0.55}
-            color="#4a5568"
-            anchorX="center"
-            outlineWidth={0.02}
-            outlineColor="#000"
-          >
-            {[
-              system.nasaStar.age != null
-                ? `Възраст: ${system.nasaStar.age.toFixed(1)} млрд. г.`
-                : null,
-              system.nasaStar.luminosity != null
-                ? `Светимост: ${Math.pow(10, system.nasaStar.luminosity).toFixed(2)}L☉`
-                : null,
-              system.nasaStar.rotationPeriod != null
-                ? `Ротация: ${system.nasaStar.rotationPeriod.toFixed(1)} дни`
-                : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
-        </Billboard>
-      )}
-
-      {/* Description (only for curated systems) */}
-      {system.description && (
-        <Billboard follow position={[0, -20, 0]}>
-          <Text
-            fontSize={0.7}
-            color="#667788"
-            anchorX="center"
-            maxWidth={60}
-            textAlign="center"
-            outlineWidth={0.02}
-            outlineColor="#000"
-          >
-            {system.description}
-          </Text>
-        </Billboard>
-      )}
     </>
   );
 }
@@ -616,28 +544,16 @@ function HostStarMesh({
       {/* Label */}
       <Billboard follow>
         <Text
-          fontSize={1.2}
+          fontSize={0.8}
           color="#ccddee"
           anchorX="center"
           anchorY="bottom"
-          position={[0, meshSize + 2.5, 0]}
-          outlineWidth={0.03}
-          outlineColor="#000000"
-        >
-          {star.nameBg}
-        </Text>
-        <Text
-          fontSize={0.5}
-          color="#889"
-          anchorX="center"
-          position={[0, meshSize + 1.2, 0]}
+          fillOpacity={0.7}
+          position={[0, meshSize + 2, 0]}
           outlineWidth={0.02}
           outlineColor="#000000"
         >
-          {star.type}
-          {star.temperature > 0 ? ` · ${star.temperature.toLocaleString()} K` : ''}
-          {' · '}
-          {star.mass}M☉
+          {star.nameBg}
         </Text>
       </Billboard>
     </group>
@@ -718,38 +634,17 @@ function CompanionStarMesh({
 
       <Billboard follow>
         <Text
-          fontSize={isFar ? 0.7 : 0.9}
+          fontSize={isFar ? 0.5 : 0.7}
           color="#ccddee"
           anchorX="center"
           anchorY="bottom"
-          position={[0, meshSize + 2, 0]}
-          outlineWidth={0.03}
+          fillOpacity={0.7}
+          position={[0, meshSize + 1.5, 0]}
+          outlineWidth={0.02}
           outlineColor="#000000"
         >
           {star.nameBg}
         </Text>
-        <Text
-          fontSize={0.4}
-          color="#889"
-          anchorX="center"
-          position={[0, meshSize + 0.8, 0]}
-          outlineWidth={0.02}
-          outlineColor="#000000"
-        >
-          {star.type} · {star.temperature.toLocaleString()} K
-        </Text>
-        {isFar && star.orbitRadius && (
-          <Text
-            fontSize={0.3}
-            color="#ff6644"
-            anchorX="center"
-            position={[0, meshSize + 0.2, 0]}
-            outlineWidth={0.02}
-            outlineColor="#000000"
-          >
-            {star.orbitRadius.toLocaleString()} AU далеч
-          </Text>
-        )}
       </Billboard>
     </group>
   );
@@ -986,9 +881,9 @@ function ExoplanetMesh({
     return 0.3 / Math.pow(periodDays, 0.3);
   }, [planet.orbitPeriod]);
 
-  useFrame(({ clock }) => {
+  useFrame(() => {
     if (!groupRef.current) return;
-    const t = clock.getElapsedTime();
+    const t = getSimTime();
     const meanAnomaly = initialAngle + t * orbitSpeed;
 
     // Elliptical orbit via eccentric anomaly (1 Newton-Raphson step)
@@ -1137,30 +1032,21 @@ function ExoplanetMesh({
           />
         )}
 
-        {/* Always-visible label */}
+        {/* Name label — details are in Codex */}
         <Billboard follow>
           <Text
-            fontSize={0.6}
+            fontSize={0.45}
             color={planet.confirmed ? '#c8d4e8' : '#887766'}
             anchorX="center"
             anchorY="bottom"
-            position={[0, size + 1, 0]}
+            fillOpacity={0.7}
+            position={[0, size + 0.8, 0]}
             outlineWidth={0.02}
             outlineColor="#000000"
           >
             {planet.nameBg}
             {planet.habitable ? ' 🌍' : ''}
             {!planet.confirmed ? ' (?)' : ''}
-          </Text>
-          <Text
-            fontSize={0.3}
-            color="#667"
-            anchorX="center"
-            position={[0, size + 0.4, 0]}
-            outlineWidth={0.01}
-            outlineColor="#000000"
-          >
-            {planet.mass}M⊕ · {planet.orbitRadius} AU · {planet.orbitPeriod}d
           </Text>
         </Billboard>
       </group>

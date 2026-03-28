@@ -4,6 +4,7 @@ import * as THREE from 'three';
 
 import { SPACECRAFT } from './Satellites';
 import { PLANETS, orbitSpeedFromPeriod } from '../data/planets';
+import { getSimTime } from '../core/simTime';
 
 // Pre-build planet lookup
 const _planetByName = new Map(PLANETS.map((p) => [p.name, p]));
@@ -106,9 +107,9 @@ export function SpacecraftSprites() {
   }, [geo, mat]);
 
   // Position all instances each frame
-  useFrame(({ clock }) => {
+  useFrame(() => {
     if (!meshRef.current) return;
-    const t = clock.getElapsedTime();
+    const t = getSimTime();
 
     for (let i = 0; i < count; i++) {
       const data = SPACECRAFT[i];

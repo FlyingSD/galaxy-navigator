@@ -118,6 +118,22 @@ const OBJECTS = {
     perseverance: { wiki: 'Perseverance_(rover)' },
     'gaia-spacecraft': { wiki: 'Gaia_(spacecraft)' },
     kepler: { wiki: 'Kepler_space_telescope' },
+    // Added — spacecraft with 3D models but missing data
+    mir: { wiki: 'Mir', wikiBg: 'Мир_(орбитална_станция)' },
+    skylab: { wiki: 'Skylab', wikiBg: 'Скайлаб' },
+    'space-shuttle': { wiki: 'Space_Shuttle' },
+    gemini: { wiki: 'Project_Gemini' },
+    'freedom-7': { wiki: 'Mercury-Redstone_3' },
+    'friendship-7': { wiki: 'Mercury-Atlas_6' },
+    'saturn-v': { wiki: 'Saturn_V' },
+    'apollo-lunar-module': { wiki: 'Apollo_Lunar_Module' },
+    wind: { wiki: 'Wind_(spacecraft)' },
+    ingenuity: { wiki: 'Ingenuity_(helicopter)' },
+    opportunity: { wiki: 'Opportunity_(rover)' },
+    'apollo-soyuz': { wiki: 'Apollo–Soyuz' },
+    'deep-impact': { wiki: 'Deep_Impact_(spacecraft)' },
+    rosetta: { wiki: 'Rosetta_(spacecraft)' },
+    'deep-space-1': { wiki: 'Deep_Space_1' },
   },
 
   // === ДЖУДЖЕШКИ ПЛАНЕТИ ===
