@@ -16,6 +16,8 @@ interface MinimapState {
   pointerOver: boolean;
   /** Globe auto-tracking state: 'tracking' = auto-rotate to current plate, 'free_look' = user controls rotation */
   trackingState: GlobeTrackingState;
+  /** Fog of war: set of node ids the user has visited/explored. Persists across globe open/close. */
+  visitedNodes: Set<string>;
 
   toggle: () => void;
   /** Drill into a child node — push to path, clear selection */
@@ -34,6 +36,8 @@ interface MinimapState {
   setTrackingState: (state: GlobeTrackingState) => void;
   /** Recenter globe to tracked plate */
   recenter: () => void;
+  /** Mark a node as visited (fog of war reveal) */
+  markVisited: (id: string) => void;
   /** Close minimap entirely */
   collapse: () => void;
 }
@@ -46,6 +50,7 @@ export const useMinimapStore = create<MinimapState>((set, get) => ({
   globeInteracting: false,
   pointerOver: false,
   trackingState: 'tracking',
+  visitedNodes: new Set(['galaxy', 'solar-system']),
 
   toggle: () => {
     set((s) => ({
@@ -58,9 +63,12 @@ export const useMinimapStore = create<MinimapState>((set, get) => ({
   },
 
   drillIn: (id) => {
+    const visited = get().visitedNodes;
+    const next = visited.has(id) ? visited : new Set(visited).add(id);
     set((s) => ({
       drillPath: [...s.drillPath, id],
       selectedId: null,
+      visitedNodes: next,
     }));
   },
 
@@ -99,6 +107,14 @@ export const useMinimapStore = create<MinimapState>((set, get) => ({
 
   recenter: () => {
     set({ trackingState: 'tracking' });
+  },
+
+  markVisited: (id) => {
+    const visited = get().visitedNodes;
+    if (visited.has(id)) return;
+    const next = new Set(visited);
+    next.add(id);
+    set({ visitedNodes: next });
   },
 
   collapse: () => {

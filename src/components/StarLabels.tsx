@@ -25,8 +25,8 @@ export function StarLabels() {
         const dist = Math.sqrt(x * x + y * y + z * z);
         return {
           ...star,
-          fontSize: Math.max(3, dist * FONT_SCALE),
-          offsetY: Math.max(2, dist * OFFSET_SCALE),
+          fontSize: Math.min(30, Math.max(3, dist * FONT_SCALE)),
+          offsetY: Math.min(25, Math.max(2, dist * OFFSET_SCALE)),
         };
       }),
     [],

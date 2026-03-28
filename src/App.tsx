@@ -54,12 +54,11 @@ function App() {
     localStorage.setItem(HELP_SEEN_KEY, '1');
   }, [HELP_SEEN_KEY]);
 
+  // Called by AnimatePresence onExitComplete — landing fade-out is done
   const handleEnterApp = useCallback(() => {
     setShowLanding(false);
-    useAppStore.getState().setAppEntered();
-    // First visit — auto-show help after landing dismissal
+    useAppStore.getState().setAppEntered(); // unmounts menu shader, mounts main scene
     if (!localStorage.getItem(HELP_SEEN_KEY)) {
-      // Small delay so the 3D scene is visible behind the overlay
       setTimeout(() => setShowHelp(true), 600);
     }
   }, [HELP_SEEN_KEY]);
@@ -182,7 +181,7 @@ function App() {
 
   return (
     <div className="w-full h-full relative">
-      {/* Canvas wrapper — warp applied here */}
+      {/* Canvas wrapper — always mounted, loads behind landing page */}
       <div className={`w-full h-full ${sceneFading ? 'scene-warp' : 'scene-normal'}`}>
         <WebGLErrorBoundary>
           <SolarSystem />

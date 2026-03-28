@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/shallow';
 import { useAppStore } from '../../stores/useAppStore';
 import { useMinimapStore } from '../../stores/useMinimapStore';
 
@@ -17,18 +18,29 @@ interface EscState {
   urgent: boolean;
 }
 
+// Combined selector — single subscription instead of 9 separate ones
+const escSelector = (s: ReturnType<typeof useAppStore.getState>) => ({
+  flyTarget: s.flyTarget,
+  previewTarget: s.previewTarget,
+  selectedPlanet: s.selectedPlanet,
+  selectedExoplanet: s.selectedExoplanet,
+  activeScene: s.activeScene,
+  cameraTarget: s.cameraTarget,
+  focusedConstellation: s.focusedConstellation,
+});
+
+const minimapSelector = (s: ReturnType<typeof useMinimapStore.getState>) => ({
+  visible: s.visible,
+  drillDepth: s.drillPath.length,
+});
+
 function useEscState(): EscState | null {
-  const flyTarget = useAppStore((s) => s.flyTarget);
-  const previewTarget = useAppStore((s) => s.previewTarget);
-  const selectedPlanet = useAppStore((s) => s.selectedPlanet);
-  const selectedExoplanet = useAppStore((s) => s.selectedExoplanet);
-  const activeScene = useAppStore((s) => s.activeScene);
-  const cameraTarget = useAppStore((s) => s.cameraTarget);
-  const focusedConstellation = useAppStore((s) => s.focusedConstellation);
-  const minimapVisible = useMinimapStore((s) => s.visible);
-  const drillPath = useMinimapStore((s) => s.drillPath);
+  const { flyTarget, previewTarget, selectedPlanet, selectedExoplanet,
+    activeScene, cameraTarget, focusedConstellation } = useAppStore(useShallow(escSelector));
+  const { visible: minimapVisible, drillDepth } = useMinimapStore(useShallow(minimapSelector));
+
   // Priority order (matches CameraController ESC handler)
-  if (minimapVisible && drillPath.length > 1) return { text: 'Назад', urgent: false };
+  if (minimapVisible && drillDepth > 1) return { text: 'Назад', urgent: false };
   if (minimapVisible) return { text: 'Затвори карта', urgent: false };
   if (previewTarget) return { text: 'Затвори preview', urgent: false };
   if (flyTarget) return { text: 'Спри полета', urgent: true };

@@ -33,50 +33,6 @@ const _levelColor = new THREE.Color();
 const _labelDir = new THREE.Vector3();
 const _camDirV = new THREE.Vector3();
 
-// ── Visual hierarchy: cool→warm temperature shift per drill depth ────────
-
-// Level palette: idle edge color + glow settings per drill depth
-// L0 Galaxy = cool blue (vast, distant)
-// L1 Constellation = teal (transitional)
-// L2+ System/Planet = warm amber (intimate, detailed)
-interface LevelPalette {
-  edgeColor: THREE.Color;    // idle edge color for this level
-  edgeOpacity: number;       // idle edge opacity
-  faceColor: number;         // idle face hex color
-  faceOpacity: number;       // idle face opacity
-  hoverFaceFlood: number;    // how much category color floods face on hover (0..1)
-  tooltipRgb: string;        // tooltip border/text color
-}
-
-const LEVEL_PALETTES: LevelPalette[] = [
-  // L0 — Galaxy: cool blue, subtle glow
-  {
-    edgeColor: new THREE.Color('#3B7EC8'),
-    edgeOpacity: 0.55,
-    faceColor: 0x020510,
-    faceOpacity: 0.85,
-    hoverFaceFlood: 0.35,
-    tooltipRgb: '59, 126, 200',
-  },
-  // L1 — Constellation: teal, medium glow
-  {
-    edgeColor: new THREE.Color('#5BC0BE'),
-    edgeOpacity: 0.65,
-    faceColor: 0x040810,
-    faceOpacity: 0.85,
-    hoverFaceFlood: 0.4,
-    tooltipRgb: '91, 192, 190',
-  },
-  // L2+ — System/Planet: warm amber, strong glow
-  {
-    edgeColor: new THREE.Color('#D89840'),
-    edgeOpacity: 0.7,
-    faceColor: 0x080808,
-    faceOpacity: 0.85,
-    hoverFaceFlood: 0.45,
-    tooltipRgb: '216, 152, 64',
-  },
-];
 
 // Node type → identity color (revealed on hover, matches MainHUD categories)
 const TYPE_COLORS: Record<string, THREE.Color> = {
@@ -101,6 +57,12 @@ interface PlateData {
   identityColor: THREE.Color; // node type color (revealed on hover)
 }
 
+interface BuildResult {
+  plates: PlateData[];
+  /** Adjacency graph: nodeIndex → Set of neighbor nodeIndices */
+  adjacency: Map<number, Set<number>>;
+}
+
 interface VoronoiShellProps {
   nodes: SpaceNode[];
   selectedId: string | null;
@@ -108,14 +70,16 @@ interface VoronoiShellProps {
   currentLocationId: string | null;
   /** Ref written by VoronoiShell with the centroid of the currentLocation plate */
   locationCentroidRef: React.RefObject<THREE.Vector3 | null>;
+  /** Fog of war: set of visited node ids */
+  visitedNodes: Set<string>;
   drillDepth: number;
   onClick: (node: SpaceNode) => void;
 }
 
 // ── Voronoi tessellation algorithm ───────────────────────────────────────
 
-function buildPlates(nodes: SpaceNode[], radius: number): PlateData[] {
-  if (nodes.length === 0) return [];
+function buildPlates(nodes: SpaceNode[], radius: number): BuildResult {
+  if (nodes.length === 0) return { plates: [], adjacency: new Map() };
 
   // Choose subdivision based on node count
   const subdivision = nodes.length <= 20 ? 2 : nodes.length <= 100 ? 3 : 4;
@@ -172,6 +136,41 @@ function buildPlates(nodes: SpaceNode[], radius: number): PlateData[] {
     clusters[bestIdx].push(f);
   }
 
+  // Step 4b: Compute adjacency — face-to-cluster lookup + shared-vertex neighbor detection
+  const faceToCluster = new Int32Array(faceCount);
+  for (let s = 0; s < clusters.length; s++) {
+    for (const fi of clusters[s]) faceToCluster[fi] = s;
+  }
+  const adjacency = new Map<number, Set<number>>();
+  for (let i = 0; i < count; i++) adjacency.set(i, new Set());
+
+  // Two clusters are neighbors if any of their faces share a vertex position
+  // Build vertex → cluster set map (quantized vertex positions as keys)
+  const EPSILON = 0.001;
+  const vtxKey = (v: THREE.Vector3) =>
+    `${Math.round(v.x / EPSILON)},${Math.round(v.y / EPSILON)},${Math.round(v.z / EPSILON)}`;
+
+  const vtxToClusters = new Map<string, Set<number>>();
+  for (let f = 0; f < faceCount; f++) {
+    const ci = faceToCluster[f];
+    for (const v of faceVertices[f]) {
+      const k = vtxKey(v);
+      let s = vtxToClusters.get(k);
+      if (!s) { s = new Set(); vtxToClusters.set(k, s); }
+      s.add(ci);
+    }
+  }
+  for (const clusterSet of vtxToClusters.values()) {
+    if (clusterSet.size < 2) continue;
+    const arr = [...clusterSet];
+    for (let a = 0; a < arr.length; a++) {
+      for (let b = a + 1; b < arr.length; b++) {
+        adjacency.get(arr[a])!.add(arr[b]);
+        adjacency.get(arr[b])!.add(arr[a]);
+      }
+    }
+  }
+
   // Step 5: Build plate geometries
   const plates: PlateData[] = [];
 
@@ -214,13 +213,13 @@ function buildPlates(nodes: SpaceNode[], radius: number): PlateData[] {
   icoGeo.dispose();
   nonIndexed.dispose();
 
-  return plates;
+  return { plates, adjacency };
 }
 
 
 // ── VoronoiShell component ───────────────────────────────────────────────
 
-export function VoronoiShell({ nodes, selectedId, highlightedId, currentLocationId, locationCentroidRef, drillDepth, onClick }: VoronoiShellProps) {
+export function VoronoiShell({ nodes, selectedId, highlightedId, currentLocationId, locationCentroidRef, visitedNodes, drillDepth: _drillDepth, onClick }: VoronoiShellProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const plateRefs = useRef<(THREE.Group | null)[]>([]);
   const edgeRefs = useRef<(THREE.LineSegments | null)[]>([]);
@@ -230,11 +229,33 @@ export function VoronoiShell({ nodes, selectedId, highlightedId, currentLocation
   // Animation state per plate
   const animState = useRef<{ posT: number; opacityT: number }[]>([]);
 
-  // Current level palette (clamped to available palettes)
-  const palette = LEVEL_PALETTES[Math.min(drillDepth, LEVEL_PALETTES.length - 1)];
+  // Build plates + adjacency graph (recomputes when nodes change)
+  const { plates, adjacency } = useMemo(() => buildPlates(nodes, GLOBE_RADIUS), [nodes]);
 
-  // Build plates (recomputes when nodes change)
-  const plates = useMemo(() => buildPlates(nodes, GLOBE_RADIUS), [nodes]);
+  // Compute BFS hop distance from current location plate for spotlight effect
+  const hopDistances = useMemo(() => {
+    const dist = new Map<number, number>();
+    if (!currentLocationId) return dist;
+    const startIdx = nodes.findIndex((n) => n.id === currentLocationId);
+    if (startIdx < 0) return dist;
+
+    // BFS from startIdx
+    dist.set(startIdx, 0);
+    const queue = [startIdx];
+    while (queue.length > 0) {
+      const curr = queue.shift()!;
+      const currDist = dist.get(curr)!;
+      const neighbors = adjacency.get(curr);
+      if (!neighbors) continue;
+      for (const nb of neighbors) {
+        if (!dist.has(nb)) {
+          dist.set(nb, currDist + 1);
+          queue.push(nb);
+        }
+      }
+    }
+    return dist;
+  }, [nodes, currentLocationId, adjacency]);
 
   // Write current location centroid to parent ref
   useEffect(() => {
@@ -269,7 +290,6 @@ export function VoronoiShell({ nodes, selectedId, highlightedId, currentLocation
   // ── Single useFrame for all plates ─────────────────────────────────────
 
   useFrame((state, dt) => {
-    const pal = LEVEL_PALETTES[Math.min(drillDepth, LEVEL_PALETTES.length - 1)];
 
     for (let i = 0; i < plates.length; i++) {
       const group = plateRefs.current[i];
@@ -297,27 +317,62 @@ export function VoronoiShell({ nodes, selectedId, highlightedId, currentLocation
       _targetPos.copy(centroid).normalize().multiplyScalar(GLOBE_RADIUS * 0.04 * anim.posT);
       group.position.copy(_targetPos);
 
-      // "You Are Here" — current location plate always glows its identity color
+      // ── Spotlight + fog of war + two-channel color system ─────────
       const edgeMat = edgeSeg.material as THREE.LineBasicMaterial;
-      const identity = plates[i].identityColor;
-      const isCurrentLocation = nodes[i]?.id === currentLocationId;
-      const idTint = isCurrentLocation ? 1.0 : 0.12; // current = full identity, others = 12% tint
-
-      // Edge color: base = level color + identity tint, hover → full identity → white neon
-      _levelColor.copy(pal.edgeColor).lerp(identity, idTint);
-      _levelColor.lerp(identity, anim.opacityT * 0.7);
-      _hoverColor.setRGB(1, 1, 1);
-      _levelColor.lerp(_hoverColor, anim.opacityT * 0.4);
-      edgeMat.color.copy(_levelColor);
-      edgeMat.opacity = isCurrentLocation
-        ? 0.95 + anim.opacityT * 0.05
-        : pal.edgeOpacity + anim.opacityT * (1.0 - pal.edgeOpacity);
-
-      // Face: solar-system gets a warm glow, others stay dark
       const faceMat = faceMesh.material as THREE.MeshBasicMaterial;
-      const baseFaceFlood = isCurrentLocation ? 0.15 : 0.10; // all plates get 10% category tint
-      faceMat.color.set(pal.faceColor).lerp(identity, baseFaceFlood + anim.opacityT * pal.hoverFaceFlood);
-      faceMat.opacity = pal.faceOpacity + anim.opacityT * 0.07;
+      const identity = plates[i].identityColor;
+      const nodeId = nodes[i]?.id;
+      const isCurrentLocation = nodeId === currentLocationId;
+      const isVisited = nodeId ? visitedNodes.has(nodeId) : false;
+      const hops = hopDistances.get(i) ?? 999;
+
+      // Spotlight luminance multiplier based on graph distance
+      const spotlightMul = hops === 0 ? 1.0
+        : hops === 1 ? 0.7
+        : hops === 2 ? 0.4
+        : 0.2;
+
+      if (!isVisited && !isCurrentLocation) {
+        // ── UNVISITED: wireframe only — dead silence ──────────────────
+        edgeMat.color.set(0x334455);
+        edgeMat.opacity = 0.12 + anim.opacityT * 0.3;
+        faceMat.color.set(0x010203);
+        faceMat.opacity = 0.6;
+      } else {
+        // ── VISITED or CURRENT: full spotlight treatment ──────────────
+
+        // Time-based animations
+        const t = state.clock.elapsedTime;
+
+        // Edge color
+        if (isCurrentLocation) {
+          // Pulse: white edges breathe gently (2s cycle)
+          const pulse = 0.88 + 0.12 * Math.sin(t * Math.PI); // 0.88..1.0
+          _levelColor.setRGB(pulse, pulse, pulse);
+          edgeMat.opacity = 0.90 + 0.10 * Math.sin(t * Math.PI);
+        } else if (anim.opacityT > 0.01) {
+          _levelColor.copy(identity);
+          _hoverColor.setRGB(1, 1, 1);
+          _levelColor.lerp(_hoverColor, anim.opacityT * 0.5);
+          edgeMat.opacity = (0.3 + spotlightMul * 0.4) + anim.opacityT * 0.3;
+        } else if (hops === 1) {
+          // 1-hop neighbors: subtle energy shimmer on edges (4s cycle, offset by plate index)
+          const shimmer = 0.08 * Math.sin(t * 1.5 + i * 1.7);
+          _levelColor.copy(identity).multiplyScalar(0.7 + shimmer);
+          edgeMat.opacity = 0.45 + shimmer;
+        } else {
+          _levelColor.copy(identity).multiplyScalar(0.5 + spotlightMul * 0.5);
+          edgeMat.opacity = 0.15 + spotlightMul * 0.55;
+        }
+        edgeMat.color.copy(_levelColor);
+
+        // Face fill
+        const breathe = isCurrentLocation ? 0.04 * Math.sin(t * Math.PI) : 0; // gentle breathe on current
+        const fillTint = (isCurrentLocation ? 0.35 : 0.06 + spotlightMul * 0.14) + breathe;
+        const fillOpacity = 0.75 + spotlightMul * 0.15 + anim.opacityT * 0.07;
+        faceMat.color.set(0x020408).lerp(identity, fillTint + anim.opacityT * 0.25);
+        faceMat.opacity = fillOpacity;
+      }
     }
 
     // ── Back-face culling for labels ──────────────────────────────────────
@@ -329,13 +384,41 @@ export function VoronoiShell({ nodes, selectedId, highlightedId, currentLocation
       globeParent.worldToLocal(_camDirV);
       _camDirV.normalize();
 
+      // Smart label culling: back-face + spotlight distance
+      // At galaxy level (many plates): only show labels for current + neighbors
+      // At deeper levels (few plates): show all labels
+      const manyPlates = plates.length > 25;
+
       for (let i = 0; i < plates.length; i++) {
         const labelEl = labelRefs.current[i];
         if (!labelEl) continue;
+
+        // Back-face check
         _labelDir.copy(plates[i].centroid).normalize();
         const dot = _labelDir.dot(_camDirV);
-        // Show label only if plate faces camera (dot > -0.1)
-        labelEl.style.opacity = dot > -0.1 ? '1' : '0';
+        if (dot < -0.1) {
+          labelEl.style.opacity = '0';
+          continue;
+        }
+
+        // Fog of war + spotlight label visibility
+        const nodeId = nodes[i]?.id;
+        const isVisited = nodeId ? visitedNodes.has(nodeId) : false;
+        const isCurrent = nodeId === currentLocationId;
+
+        if (!isVisited && !isCurrent) {
+          // Unvisited: hide label entirely (fog of war)
+          labelEl.style.opacity = '0';
+        } else {
+          const hops = hopDistances.get(i) ?? 999;
+          if (manyPlates && hops > 2) {
+            labelEl.style.opacity = '0.15';
+          } else if (manyPlates && hops > 1) {
+            labelEl.style.opacity = '0.4';
+          } else {
+            labelEl.style.opacity = '1';
+          }
+        }
       }
     }
   });
@@ -399,14 +482,14 @@ export function VoronoiShell({ nodes, selectedId, highlightedId, currentLocation
               onPointerOut={handlePointerOut}
               onClick={(e) => handleClick(idx, e)}
             >
-              <meshBasicMaterial color={palette.faceColor} transparent opacity={palette.faceOpacity} depthWrite={false} side={THREE.FrontSide} />
+              <meshBasicMaterial color={0x020408} transparent opacity={0.85} depthWrite={false} side={THREE.FrontSide} />
             </mesh>
             {/* Edge lines — level color at idle, identity color on hover */}
             <lineSegments
               ref={(el) => { edgeRefs.current[idx] = el; }}
               geometry={plate.edgesGeometry}
             >
-              <lineBasicMaterial color={palette.edgeColor} transparent opacity={palette.edgeOpacity} depthWrite={false} />
+              <lineBasicMaterial color={0x888888} transparent opacity={0.3} depthWrite={false} />
             </lineSegments>
           </group>
         );
@@ -419,6 +502,9 @@ export function VoronoiShell({ nodes, selectedId, highlightedId, currentLocation
         const idx = plate.nodeIndex;
         const symbol = TYPE_SYMBOLS[node.type] ?? '·';
         const hasChildren = node.children.length > 0;
+        const isCurrent = node.id === currentLocationId;
+        const tc = plate.identityColor;
+        const labelRgb = `${Math.round(tc.r * 255)}, ${Math.round(tc.g * 255)}, ${Math.round(tc.b * 255)}`;
 
         return (
           <Html
@@ -438,12 +524,14 @@ export function VoronoiShell({ nodes, selectedId, highlightedId, currentLocation
               style={{
                 fontFamily: "'JetBrains Mono', monospace",
                 fontSize: 9,
-                fontWeight: 500,
-                color: `rgba(${palette.tooltipRgb}, 0.6)`,
+                fontWeight: isCurrent ? 700 : 500,
+                color: isCurrent ? '#ffffff' : `rgba(${labelRgb}, 0.7)`,
                 letterSpacing: '0.08em',
                 textTransform: 'uppercase',
                 whiteSpace: 'nowrap',
-                textShadow: `0 0 6px rgba(${palette.tooltipRgb}, 0.2)`,
+                textShadow: isCurrent
+                  ? '0 0 10px rgba(255,255,255,0.5), 0 0 20px rgba(255,255,255,0.2)'
+                  : `0 0 6px rgba(${labelRgb}, 0.3)`,
                 transition: 'opacity 0.15s',
               }}
             >

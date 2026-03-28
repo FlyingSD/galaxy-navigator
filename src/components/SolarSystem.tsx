@@ -1,4 +1,4 @@
-import { useRef, Suspense, useEffect, lazy, useSyncExternalStore } from 'react';
+import { useRef, Suspense, useEffect, lazy, useSyncExternalStore, memo } from 'react';
 import { SceneErrorBoundary } from './SceneErrorBoundary';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import type * as THREE from 'three';
@@ -45,8 +45,9 @@ const GL_CONFIG = {
   toneMappingExposure: 0.5,
 };
 
-// Solar system visibility: hidden beyond this, beacon takes over
-const SOLAR_SYSTEM_HIDE_DIST = 350;
+// Solar system visibility: fades between FADE_START and FADE_END
+const SOLAR_SYSTEM_FADE_START = 300;
+const SOLAR_SYSTEM_FADE_END = 450;
 
 // Per-planet orbit ring colors (subtle, tinted)
 const ORBIT_COLORS: Record<string, string> = {
@@ -61,16 +62,30 @@ const ORBIT_COLORS: Record<string, string> = {
 };
 
 /** Solar system content — Sun, planets, orbit rings (hidden when far away or in star-detail) */
-function GalaxyContent() {
+const GalaxyContent = memo(function GalaxyContent() {
   const showOctree = useAppStore((s) => s.showOctree);
   const solarSystemRef = useRef<THREE.Group>(null);
 
-  // Hide Sun/planets/orbits when camera is far from origin OR in star-detail
+  // Fade Sun/planets/orbits when camera is far from origin OR in star-detail
   useFrame(() => {
     if (!solarSystemRef.current) return;
     const { activeScene } = useAppStore.getState();
-    solarSystemRef.current.visible =
-      activeScene.type === 'galaxy' && worldOffset.length() < SOLAR_SYSTEM_HIDE_DIST;
+    const dist = worldOffset.length();
+
+    if (activeScene.type !== 'galaxy' || dist > SOLAR_SYSTEM_FADE_END) {
+      solarSystemRef.current.visible = false;
+      return;
+    }
+
+    solarSystemRef.current.visible = true;
+
+    // Smooth scale fade between FADE_START and FADE_END
+    if (dist > SOLAR_SYSTEM_FADE_START) {
+      const t = 1 - (dist - SOLAR_SYSTEM_FADE_START) / (SOLAR_SYSTEM_FADE_END - SOLAR_SYSTEM_FADE_START);
+      solarSystemRef.current.scale.setScalar(t);
+    } else {
+      solarSystemRef.current.scale.setScalar(1);
+    }
   });
 
   return (
@@ -98,7 +113,7 @@ function GalaxyContent() {
       <OctreeVisualization visible={showOctree} />
     </>
   );
-}
+});
 
 /** Spacecraft detail view — isolated selectors */
 function SpacecraftViewGate() {
@@ -296,6 +311,7 @@ function SceneReadySignal() {
   });
   return null;
 }
+
 
 /** Single Canvas — one WebGL context, seamless transitions */
 export function SolarSystem() {

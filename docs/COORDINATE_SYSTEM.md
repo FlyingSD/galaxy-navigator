@@ -41,9 +41,6 @@ UNITS_TO_LY = 3.26156 / PARSEC_TO_UNIT;  // = 0.01630780
 // src/data/constellationNames.ts
 CONSTELLATION_SKY_RADIUS = 450_000;
 
-// src/core/scaleConstants.ts (LEGACY -- used by older code, not the main pipeline)
-WORLD_SCALE = 3000;  // for log10-based star placement (NOT used by current Starfield)
-
 // src/data/planets.ts
 TIME_SCALE = 8;  // 1 real second = 8 simulated days
 ```

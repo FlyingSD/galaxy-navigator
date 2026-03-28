@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Galaxy Menu Prototype</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #000; overflow: hidden; font-family: 'Outfit', system-ui, sans-serif; }
+
+    /* Subtle radial gradient behind everything */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background: radial-gradient(ellipse at 55% 50%, rgba(18,16,22,1) 0%, rgba(6,5,8,1) 40%, #000 75%);
+    }
+
+    #canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; }
+
+    /* Twinkling stars */
+    .star {
+      position: fixed; z-index: 5;
+      width: 3px; height: 3px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0) 70%);
+    }
+    @keyframes twinkle1 {
+      0%, 100% { opacity: 0.1; }
+      50% { opacity: 0.7; }
+    }
+    @keyframes twinkle2 {
+      0%, 100% { opacity: 0.05; }
+      40% { opacity: 0.5; }
+      70% { opacity: 0.15; }
+    }
+    @keyframes twinkle3 {
+      0%, 100% { opacity: 0.15; }
+      30% { opacity: 0.6; }
+      60% { opacity: 0.1; }
+      80% { opacity: 0.4; }
+    }
+    #overlay {
+      position: fixed; inset: 0; z-index: 10;
+      display: flex; flex-direction: column; justify-content: flex-end;
+      padding: 0 0 80px 60px;
+      pointer-events: none;
+    }
+    #overlay > * { pointer-events: auto; }
+    h1 {
+      font-size: 42px; font-weight: 200; letter-spacing: 0.12em;
+      color: rgba(255,255,255,0.85); text-transform: uppercase;
+      text-shadow: 0 0 40px rgba(62,218,224,0.15);
+      margin-bottom: 4px; line-height: 1.1;
+    }
+    h1 span { font-weight: 600; color: #3edae0; display: block; }
+    .subtitle {
+      font-size: 13px; color: rgba(255,255,255,0.3);
+      letter-spacing: 0.08em; margin-bottom: 36px;
+    }
+    .menu-items {
+      display: flex; flex-direction: column; gap: 0;
+    }
+    .menu-item {
+      padding: 12px 0; font-size: 14px; font-weight: 500;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      color: rgba(255,255,255,0.45); background: none;
+      border: none; border-top: 1px solid rgba(255,255,255,0.06);
+      cursor: pointer; transition: all 0.2s;
+      font-family: 'Outfit', system-ui, sans-serif;
+      text-align: left; width: 260px;
+    }
+    .menu-item:last-child { border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .menu-item:hover {
+      color: #3edae0;
+      text-shadow: 0 0 12px rgba(62,218,224,0.3);
+      padding-left: 8px;
+    }
+    .menu-item.primary {
+      color: rgba(255,255,255,0.7);
+      font-weight: 600;
+    }
+    .menu-item.primary:hover { color: #3edae0; }
+  </style>
+</head>
+<body>
+    <!-- Twinkling stars scattered in the dark areas -->
+  <div class="star" style="top:5%;left:8%;animation:twinkle1 4.2s ease-in-out infinite;box-shadow:0 0 3px #fff"></div>
+  <div class="star" style="top:12%;left:72%;animation:twinkle2 5.8s ease-in-out infinite 1.2s;box-shadow:0 0 2px #fff"></div>
+  <div class="star" style="top:8%;left:45%;animation:twinkle3 6.1s ease-in-out infinite 0.5s;width:1px;height:1px"></div>
+  <div class="star" style="top:22%;left:15%;animation:twinkle2 7.3s ease-in-out infinite 2.1s;box-shadow:0 0 2px #dde"></div>
+  <div class="star" style="top:18%;left:88%;animation:twinkle1 5.0s ease-in-out infinite 0.8s"></div>
+  <div class="star" style="top:35%;left:5%;animation:twinkle3 4.7s ease-in-out infinite 3.2s;box-shadow:0 0 3px #fff"></div>
+  <div class="star" style="top:78%;left:12%;animation:twinkle1 6.5s ease-in-out infinite 1.5s;width:1px;height:1px"></div>
+  <div class="star" style="top:85%;left:82%;animation:twinkle2 5.2s ease-in-out infinite 0.3s;box-shadow:0 0 2px #eef"></div>
+  <div class="star" style="top:72%;left:92%;animation:twinkle3 7.8s ease-in-out infinite 2.8s"></div>
+  <div class="star" style="top:92%;left:35%;animation:twinkle1 4.9s ease-in-out infinite 4.0s;box-shadow:0 0 3px #fff"></div>
+  <div class="star" style="top:45%;left:95%;animation:twinkle2 6.0s ease-in-out infinite 1.8s;width:1px;height:1px"></div>
+  <div class="star" style="top:3%;left:30%;animation:twinkle3 5.5s ease-in-out infinite 3.5s"></div>
+  <div class="star" style="top:60%;left:3%;animation:twinkle1 7.1s ease-in-out infinite 0.6s;box-shadow:0 0 2px #ddf"></div>
+  <div class="star" style="top:88%;left:60%;animation:twinkle2 4.4s ease-in-out infinite 2.4s"></div>
+  <div class="star" style="top:15%;left:58%;animation:twinkle1 8.0s ease-in-out infinite 1.0s;width:1px;height:1px"></div>
+
+  <canvas id="canvas"></canvas>
+  <div id="overlay">
+    <h1>ГАЛАКТИЧЕСКИ<span>НАВИГАТОР</span></h1>
+    <div class="subtitle">Интерактивен атлас на Вселената</div>
+    <div class="menu-items">
+      <button class="menu-item primary">Започни изследването</button>
+      <button class="menu-item">Продължи</button>
+      <button class="menu-item">Управление</button>
+    </div>
+  </div>
+  <script>
+    // Parallax — stars drift opposite to mouse position
+    const stars = document.querySelectorAll('.star');
+    let mx = 0, my = 0, cx = 0, cy = 0;
+    document.addEventListener('mousemove', (e) => {
+      mx = (e.clientX / window.innerWidth - 0.5) * 2;
+      my = (e.clientY / window.innerHeight - 0.5) * 2;
+    });
+    function tick() {
+      cx += (mx - cx) * 0.03; // smooth damping
+      cy += (my - cy) * 0.03;
+      stars.forEach((s, i) => {
+        const depth = 0.5 + (i % 3) * 0.3; // 3 depth layers
+        const x = -cx * 12 * depth;
+        const y = -cy * 12 * depth;
+        s.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+      });
+      requestAnimationFrame(tick);
+    }
+    tick();
+  </script>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

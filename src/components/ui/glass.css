@@ -1507,6 +1507,54 @@ body { -webkit-user-select: none; user-select: none; }
   margin-right: 6px;
 }
 
+/* ── Game Menu — items + twinkling stars ── */
+
+.landing-menu-item {
+  padding: 12px 0;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+  background: none;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: 'Outfit', system-ui, sans-serif;
+  text-align: left;
+  width: 260px;
+}
+.landing-menu-item:last-child { border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.landing-menu-item:hover:not(:disabled) {
+  color: #3edae0;
+  text-shadow: 0 0 12px rgba(62, 218, 224, 0.3);
+  padding-left: 8px;
+}
+.landing-menu-item:disabled {
+  cursor: default;
+  opacity: 0.3;
+}
+.landing-menu-primary { color: rgba(255, 255, 255, 0.7); font-weight: 600; }
+.landing-menu-primary:hover:not(:disabled) { color: #3edae0; }
+
+/* Star twinkling — 3 variations */
+@keyframes landing-twinkle1 {
+  0%, 100% { opacity: 0.1; }
+  50% { opacity: 0.7; }
+}
+@keyframes landing-twinkle2 {
+  0%, 100% { opacity: 0.05; }
+  40% { opacity: 0.5; }
+  70% { opacity: 0.15; }
+}
+@keyframes landing-twinkle3 {
+  0%, 100% { opacity: 0.15; }
+  30% { opacity: 0.6; }
+  60% { opacity: 0.1; }
+  80% { opacity: 0.4; }
+}
+
 /* ── Animations — ALL GPU-accelerated (transform/opacity only) ── */
 
 /* Planet rotation — translateX on wide strip */

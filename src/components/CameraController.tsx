@@ -163,9 +163,18 @@ export function CameraController() {
       _forward.set(0, 0, -1).applyQuaternion(cameraQuat);
 
       const distLocal = localDistance();
-      const speedScale = Math.max(1, Math.min(distLocal * 0.002, 50));
+      // Scroll speed: normal in solar system, only decreases after.
+      // Never speeds up. Floor at 0.4 so distant stars are reachable but hard.
+      // 0-24:   speed 1 (inner solar system)
+      // 24-400: linear decrease 1 → 0.4 (leaving system, feels progressively harder)
+      // 400+:   floor 0.4 (constant slow crawl through galaxy)
+      const speedScale = distLocal < 24
+        ? 1
+        : Math.max(0.4, 1 - (distLocal - 24) * 0.0016);
       const raw = Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 150);
-      let speed = raw * -0.05 * speedScale;
+      // Touchpad: deltaMode=0 + small fractional deltas → dampen by 0.3×
+      const isTouchpad = e.deltaMode === 0 && Math.abs(e.deltaY) < 80;
+      let speed = raw * -0.05 * speedScale * (isTouchpad ? 0.3 : 1);
 
       const SOFT_LIMIT = 250_000;
       const HARD_LIMIT = 400_000;
