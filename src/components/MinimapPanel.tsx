@@ -6,17 +6,12 @@
  * Reuses glass.css design tokens and MainHUD visual style.
  */
 import { useMemo, useCallback, type CSSProperties } from 'react';
-import { useAppStore } from '../stores/useAppStore';
 import { useMinimapStore } from '../stores/useMinimapStore';
 import { usePanelStore, type SelectedObject } from '../stores/usePanelStore';
 import { CONSTELLATION_NAMES_BG } from '../data/constellationNames';
 import { STAR_SYSTEMS, HR_TO_SYSTEM } from '../data/starSystems';
-import { PLANETS } from '../data/planets';
 import { BRIGHT_STARS } from '../data/brightStars';
-import { flyToTarget } from '../core/flyTo';
 import { flyToConstellation, flyToBrightStar } from '../core/navigationHandlers';
-import { planetPositions } from '../core/planetPositions';
-import * as THREE from 'three';
 
 // ── Types ────────────────────────────────────────────────────────────────
 
@@ -38,50 +33,6 @@ const ZONE_COLORS: Record<string, { rgb: [number, number, number]; label: string
 
 // ── Data builders ────────────────────────────────────────────────────────
 
-function _buildSolarItems(): { flyable: ZoneItem[]; readOnly: ZoneItem[] } {
-  const flyable: ZoneItem[] = [];
-  const readOnly: ZoneItem[] = [];
-
-  // Sun
-  flyable.push({
-    label: 'Слънце',
-    type: 'sun',
-    rgb: [62, 218, 224],
-    flyable: true,
-    onFly: () => flyToTarget({ position: new THREE.Vector3(0, 5, 20), label: 'Слънце' }),
-  });
-
-  // Planets
-  for (const planet of PLANETS) {
-    flyable.push({
-      label: planet.nameBg ?? planet.name,
-      type: 'planet',
-      rgb: [62, 218, 224],
-      flyable: true,
-      onFly: () => {
-        const pos = planetPositions.get(planet.name);
-        if (pos) {
-          flyToTarget({
-            position: pos.clone().add(new THREE.Vector3(0, planet.radius * 3, planet.radius * 5)),
-            lookAt: pos.clone(),
-            label: planet.nameBg ?? planet.name,
-          });
-        }
-        useAppStore.getState().selectPlanet(planet);
-      },
-    });
-  }
-
-  // Read-only educational items
-  readOnly.push(
-    { label: 'Астероидни пояси', type: 'dso', rgb: [62, 218, 224], flyable: false },
-    { label: 'Комети и метеори', type: 'dso', rgb: [62, 218, 224], flyable: false },
-    { label: 'МКС (мисия)', type: 'mission', rgb: [74, 222, 128], flyable: false },
-    { label: 'JWST (мисия)', type: 'mission', rgb: [74, 222, 128], flyable: false },
-  );
-
-  return { flyable, readOnly };
-}
 
 function buildConstellationItems(abbr: string): { flyable: ZoneItem[]; readOnly: ZoneItem[] } {
   const flyable: ZoneItem[] = [];

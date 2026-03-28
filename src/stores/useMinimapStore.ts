@@ -106,10 +106,9 @@ export const useMinimapStore = create<MinimapState>((set, get) => ({
   },
 }));
 
-/** Check if pointer is over the minimap globe */
+/** Check if pointer is over the minimap globe.
+ *  When the globe is visible it covers the center of the screen,
+ *  so we block ALL star interaction while it's open. */
 export function isPointerOverGlobe(_clientX: number, _clientY: number): boolean {
-  const state = useMinimapStore.getState();
-  if (!state.visible) return false;
-  // Only block when actively interacting with the globe (dragging/hovering markers)
-  return state.globeInteracting || state.pointerOver;
+  return useMinimapStore.getState().visible;
 }

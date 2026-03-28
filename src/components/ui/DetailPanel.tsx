@@ -8,7 +8,7 @@ import { flyToConstellation, flyToBrightStar } from '../../core/navigationHandle
 import { PLANETS } from '../../data/planets';
 import { planetPositions } from '../../core/planetPositions';
 import { BRIGHT_STARS } from '../../data/brightStars';
-import { HR_TO_SYSTEM, STAR_SYSTEMS } from '../../data/starSystems';
+import { HR_TO_SYSTEM } from '../../data/starSystems';
 import { getGalaxyTree, type SpaceNode } from '../../core/spaceTree';
 
 // ── Chip colors by node type ───────────────────────────────────────────────

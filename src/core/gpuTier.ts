@@ -37,7 +37,14 @@ function notify() {
 // Start detection immediately (non-blocking)
 void getGPUTier()
   .then((result) => {
-    const tier = Math.min(3, Math.max(0, result.tier));
+    let tier = Math.min(3, Math.max(0, result.tier));
+    // detect-gpu often misclassifies integrated GPUs as tier 3.
+    // Clamp to tier 2 when the GPU string suggests integrated graphics.
+    const gpu = (result.gpu ?? '').toLowerCase();
+    if (tier === 3 && (/integrat|radeon(?!.*rx\s*[5-9]\d{3})|vega|intel/i.test(gpu))) {
+      tier = 2;
+      console.warn('[gpu] clamped tier 3→2 for integrated GPU: "%s"', result.gpu);
+    }
     _quality = TIERS[tier];
     console.warn('[gpu] tier=%d gpu="%s" type=%s', tier, result.gpu ?? 'unknown', result.type);
     notify();

@@ -119,11 +119,10 @@ function ClickableMoon({ moon }: { moon: MoonData }) {
     [moon.visualRadius],
   );
 
-  // Keep updating camera target as moon orbits
+  // Keep updating camera target as moon orbits — only when a moon is being followed
   useFrame(() => {
-    if (!hitRef.current) return;
     const target = useAppStore.getState().cameraTarget;
-    if (!target) return;
+    if (!target || !hitRef.current) return;
     hitRef.current.getWorldPosition(_moonWorldPos);
     // Check if this moon is being followed (target near moon position)
     if (_moonWorldPos.distanceTo(target.position) < moon.visualOrbitRadius * 0.5 + 1) {
@@ -226,6 +225,7 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
   const meshRef = useRef<THREE.Mesh>(null!);
   const selRingRef = useRef<THREE.Mesh>(null!);
   const labelRef = useRef<THREE.Group>(null!);
+  const cloudRef = useRef<THREE.Mesh>(null!);
   const moonRefs = useRef<(THREE.Group | null)[]>([]);
 
   const hoveredRef = useRef(false);
@@ -465,6 +465,8 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
     // Planet self-rotation + gas giant time uniform + emissive reset (BUG #7)
     if (meshRef.current) {
       meshRef.current.rotation.y += rotSpeed * delta;
+      // Cloud layer rotates slower than surface (atmospheric drag)
+      if (cloudRef.current) cloudRef.current.rotation.y += rotSpeed * delta * 0.4;
       // Update gas planet shader time
       if (isGasGiant) {
         const mat = meshRef.current.material as THREE.ShaderMaterial;
@@ -539,7 +541,7 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
         selRingRef.current.visible = false;
       }
     }
-  });
+  }, -1); // priority -1: run BEFORE CameraController (priority 0) to eliminate 1-frame lag
 
   // Preview triggers from Atlas when object is NOT in current scene (e.g. user is in KOI, wants to see Pluto).
   // Direct 3D click on a visible planet always selects — never preview. If you can click it, you can see it.
@@ -624,7 +626,7 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
 
       {/* Earth cloud layer */}
       {isEarth && cloudTexture && (
-        <mesh rotation={[data.tilt, 0.4, 0]}>
+        <mesh ref={cloudRef} rotation={[data.tilt, 0.4, 0]}>
           <sphereGeometry args={[data.radius * 1.01, segments, segments]} />
           <meshStandardMaterial map={cloudTexture} transparent opacity={0.35} depthWrite={false} />
         </mesh>

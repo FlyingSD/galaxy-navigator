@@ -172,7 +172,6 @@ function SceneContent() {
       <ConstellationLinesGate />
 
       <WorldGroup>
-        {/* Shared space backdrop — hidden in constellation and spacecraft detail */}
         {!isConstellation && !isSpacecraft && (
           <SpaceBackdrop showSunBeacon={true} showStarLabels={true} />
         )}
@@ -232,6 +231,9 @@ function SceneContent() {
  * compile() uses traverse() (not traverseVisible), so visible={false}
  * groups still get their shaders compiled.
  */
+// Generation counter — prevents stale compileAsync from setting loadingGate
+let _compileGen = 0;
+
 function SceneCompiler() {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
@@ -242,16 +244,17 @@ function SceneCompiler() {
 
   useEffect(() => {
     if (!viewingStar && !pendingStarSystem && !viewingConstellation) return;
+    const gen = ++_compileGen;
     loadingGate.ready = false;
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         void gl.compileAsync(scene, camera)
           .then(() => {
-            loadingGate.ready = true;
+            if (gen === _compileGen) loadingGate.ready = true;
           })
           .catch((err: unknown) => {
             console.error('[shaders] compileAsync failed:', err);
-            loadingGate.ready = true;
+            if (gen === _compileGen) loadingGate.ready = true;
           });
       });
     });
@@ -319,12 +322,13 @@ export function SolarSystem() {
       <SensorProjector />
       <PreviewSphere />
       <HoloMinimap />
-      <EffectComposer>
+      <EffectComposer multisampling={0}>
         <Bloom
           intensity={quality.bloomIntensity}
           luminanceThreshold={quality.bloomThreshold}
           luminanceSmoothing={0.3}
           mipmapBlur
+          height={300}
         />
       </EffectComposer>
     </Canvas>

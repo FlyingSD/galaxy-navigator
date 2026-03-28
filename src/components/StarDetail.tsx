@@ -105,10 +105,8 @@ let _selectedExoplanet: string | null = null;
 const CLOSE_COMPANION_DIST = 80; // A/B pairs
 const FAR_COMPANION_DIST = 200; // Proxima etc.
 
-// Orbit visual distance: log scale so inner planets are spaced out
-function visualOrbitRadius(auRadius: number): number {
-  return Math.log10(auRadius * 1000 + 1) * 15;
-}
+// Orbit visual distance: centralized in scaleUtils
+import { exoOrbitRadius as visualOrbitRadius } from '../lib/scaleUtils';
 
 /**
  * Pre-compute visual orbit radii AND planet sizes for a group of planets.

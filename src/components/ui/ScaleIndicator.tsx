@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { worldOffset } from '../../core/floatingOrigin';
 import { octree, PARSEC_TO_UNIT, type StarPosition } from '../../core/starPositions';
+import { UNITS_TO_LY } from '../../lib/scaleUtils';
 import { BRIGHT_NAMES_BG } from '../../data/brightStars';
 import { useAppStore } from '../../stores/useAppStore';
 import { CONSTELLATION_NAMES_BG } from '../../data/constellationNames';
@@ -14,7 +15,7 @@ import { CONSTELLATION_NAMES_BG } from '../../data/constellationNames';
 const QUERY_RADIUS = PARSEC_TO_UNIT * 150; // ~500 light years radius
 const BAR_HEIGHT = 400; // px
 const MAX_DOTS = 8;
-const UNITS_TO_LY = 3.26156 / PARSEC_TO_UNIT;
+// UNITS_TO_LY imported from scaleUtils
 
 interface NearbyObject {
   name: string;

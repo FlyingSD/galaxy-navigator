@@ -407,8 +407,11 @@ export function handleFollow(refs: CameraRefs, dt: number): void {
       worldOffset.lerpVectors(refs.followStartPos.current, _orbitTarget, b);
       cameraQuat.slerpQuaternions(refs.followStartQuat.current, _blendQuat, b);
     } else {
-      worldOffset.copy(_orbitTarget);
-      cameraQuat.copy(_blendQuat);
+      // Delta-based damping — smooths out 1-frame lag from update order
+      // (CameraController useFrame runs before Planet useFrame)
+      const factor = 1 - Math.exp(-20 * dt);
+      worldOffset.lerp(_orbitTarget, factor);
+      cameraQuat.slerp(_blendQuat, factor);
     }
   } else {
     refs.followInitialized.current = false;

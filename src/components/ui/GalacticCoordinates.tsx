@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { worldOffset } from '../../core/floatingOrigin';
-import { PARSEC_TO_UNIT } from '../../core/starPositions';
+import { unitsToLy } from '../../lib/scaleUtils';
 
 /**
  * Galactic coordinate readout — bottom center.
@@ -64,9 +64,8 @@ export function GalacticCoordinates() {
       const decDeg = Math.asin(y / r) * RAD_TO_DEG;
       const decSign = decDeg >= 0 ? '+' : '';
 
-      // Distance in light-years (1 parsec = 3.26156 ly)
-      const parsecs = r / PARSEC_TO_UNIT;
-      const ly = parsecs * 3.26156;
+      // Distance in light-years
+      const ly = unitsToLy(r);
 
       ra.textContent = `${raH}h ${raM.toString().padStart(2, '0')}m`;
       dec.textContent = `${decSign}${decDeg.toFixed(1)}°`;

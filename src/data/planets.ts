@@ -78,12 +78,10 @@ export const SUN_DATA = {
   },
 };
 
-/** Convert real AU to visual scene distance.
- *  Power-law compression (exponent 0.55): inner planets spread out, outer compressed.
- *  24 * AU^0.55 → Mercury=14, Earth=24, Neptune=156 */
-export function auToVisual(au: number): number {
-  return 24 * Math.pow(au, 0.55);
-}
+import { solarOrbitRadius } from '../lib/scaleUtils';
+
+/** Convert real AU to visual scene distance (alias for solarOrbitRadius). */
+export const auToVisual = solarOrbitRadius;
 
 // Time acceleration: 1 real second = TIME_SCALE simulated days
 // At 8: Earth orbits in ~46 sec — slow enough to watch and appreciate

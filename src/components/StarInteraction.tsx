@@ -529,13 +529,18 @@ export function StarInteraction() {
     }
 
     // ─── HOVER SPRITE — follows bestStar ───
+    // In star-detail, smaller threshold so nearby stars stay hoverable
+    const hideThreshold = activeScene.type === 'star-detail'
+      ? PARSEC_TO_UNIT * 0.025
+      : PARSEC_TO_UNIT * 0.3;
+
     if (bestStar && spriteRef.current) {
       const d = Math.sqrt(
         (bestStar.x - cx) * (bestStar.x - cx) +
           (bestStar.y - cy) * (bestStar.y - cy) +
           (bestStar.z - cz) * (bestStar.z - cz),
       );
-      if (d < PARSEC_TO_UNIT * 0.3) {
+      if (d < hideThreshold) {
         spriteRef.current.visible = false;
       } else {
         spriteRef.current.position.set(bestStar.x, bestStar.y, bestStar.z);
@@ -554,7 +559,7 @@ export function StarInteraction() {
       const d = Math.sqrt(
         (sel.x - cx) * (sel.x - cx) + (sel.y - cy) * (sel.y - cy) + (sel.z - cz) * (sel.z - cz),
       );
-      if (d < PARSEC_TO_UNIT * 0.3) {
+      if (d < hideThreshold) {
         pinSpriteRef.current.visible = false;
       } else {
         pinSpriteRef.current.position.set(sel.x, sel.y, sel.z);

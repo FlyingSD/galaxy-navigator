@@ -36,6 +36,8 @@ interface AppState {
   showOctree: boolean;
   showConstellations: boolean;
   webglLost: boolean;
+  sceneError: string | null;
+  setSceneError: (error: string | null) => void;
 
   // 3D ↔ UI sync: highlighted object from Atlas hover/click or 3D click
   highlightedObject3D: HighlightedObject3D | null;
@@ -107,6 +109,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   showOctree: false,
   showConstellations: true,
   webglLost: false,
+  sceneError: null,
+  setSceneError: (error) => set({ sceneError: error }),
 
   highlightedObject3D: null,
   selectedExoplanet: null,
@@ -307,12 +311,15 @@ export const useAppStore = create<AppState>((set, get) => ({
     const slotUpdates: Record<string, unknown> = {};
     if (!alreadyInSlot) {
       if (state.activeScene.type === 'star-detail') {
-        // Star → star without pre-mount: use inactive slot
+        // Star → star: place new system in the INACTIVE slot.
+        // Check which slot holds the currently active system.
         const activeId = state.activeScene.systemId;
-        if (state.viewingStar !== activeId) {
+        if (state.pendingStarSystem === activeId) {
+          // Slot B is active → use slot A
           slotUpdates.viewingStar = systemId;
           slotUpdates.viewingStarGalaxyPos = galaxyPosition;
         } else {
+          // Slot A is active (or neither matches) → use slot B
           slotUpdates.pendingStarSystem = systemId;
           slotUpdates.pendingStarGalaxyPos = galaxyPosition;
         }

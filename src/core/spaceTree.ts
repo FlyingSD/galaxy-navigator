@@ -355,6 +355,21 @@ function buildSolarSystemNode(): SpaceNode {
   };
 }
 
+/** Find which child of `parent` contains a descendant with `targetId` (BFS). */
+export function findChildContaining(parent: SpaceNode, targetId: string): SpaceNode | null {
+  for (const child of parent.children) {
+    if (child.id === targetId) return child;
+    // BFS into child's subtree
+    const queue: SpaceNode[] = [...child.children];
+    while (queue.length > 0) {
+      const node = queue.shift()!;
+      if (node.id === targetId) return child; // return the top-level child, not the match
+      for (const c of node.children) queue.push(c);
+    }
+  }
+  return null;
+}
+
 /** Resolve a node from the tree by drill path */
 export function resolveNode(root: SpaceNode, path: string[]): SpaceNode {
   let node = root;

@@ -32,6 +32,7 @@ function App() {
   const showOctree = useAppStore((s) => s.showOctree);
   const showConstellations = useAppStore((s) => s.showConstellations);
   const webglLost = useAppStore((s) => s.webglLost);
+  const sceneError = useAppStore((s) => s.sceneError);
   const viewingConstellation = useAppStore((s) => s.viewingConstellation);
   const sceneFading = useAppStore((s) => s.sceneFading);
   const activeScene = useAppStore((s) => s.activeScene);
@@ -327,6 +328,39 @@ function App() {
             onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(224,96,85,0.15)'; }}
           >
             ПРЕЗАРЕДИ
+          </button>
+        </div>
+      )}
+
+      {/* Scene error overlay — shown when a 3D scene component crashes */}
+      {sceneError && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 9998,
+          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16,
+          background: 'rgba(3,5,8,0.85)', backdropFilter: 'blur(6px)',
+        }}>
+          <div style={{ fontSize: 16, fontWeight: 600, color: '#e8a840', fontFamily: "'Outfit', system-ui, sans-serif" }}>
+            Нещо се обърка
+          </div>
+          <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)', maxWidth: 320, textAlign: 'center', lineHeight: 1.5, fontFamily: "'Outfit', system-ui, sans-serif" }}>
+            Сцената не може да бъде заредена.
+          </div>
+          <button
+            onClick={() => {
+              useAppStore.getState().setSceneError(null);
+              useAppStore.getState().swapToGalaxy();
+            }}
+            style={{
+              marginTop: 8, padding: '10px 28px', fontSize: 13, fontWeight: 600,
+              background: 'rgba(232,168,64,0.15)', border: '1px solid rgba(232,168,64,0.4)',
+              borderRadius: 6, color: '#e8a840', cursor: 'pointer',
+              fontFamily: "'JetBrains Mono', monospace", letterSpacing: '0.06em',
+              transition: 'all 0.2s',
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(232,168,64,0.25)'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(232,168,64,0.15)'; }}
+          >
+            НАЗАД
           </button>
         </div>
       )}

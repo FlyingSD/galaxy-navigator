@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { flightState } from '../../core/floatingOrigin';
-import { PARSEC_TO_UNIT } from '../../core/starPositions';
+import { UNITS_TO_LY, UNITS_TO_AU, LY_TO_AU } from '../../lib/scaleUtils';
 
 /**
  * Warp Telemetry HUD — shows speed, distance, and progress during warp flights.
@@ -9,14 +9,6 @@ import { PARSEC_TO_UNIT } from '../../core/starPositions';
  * Uses rAF for updates — zero React re-renders, zero Zustand subscriptions.
  * Pure DOM manipulation for maximum performance during warp.
  */
-
-// Conversion constants
-// PARSEC_TO_UNIT = 200 (1 parsec = 200 units), 1 parsec = 3.26156 ly
-const UNITS_TO_LY = 3.26156 / PARSEC_TO_UNIT;
-// 1 ly = 63,241.077 AU
-const LY_TO_AU = 63_241.077;
-// 1 unit in AU: (1 / PARSEC_TO_UNIT) parsec * 206265 AU/parsec
-const UNITS_TO_AU = 206_265 / PARSEC_TO_UNIT;
 
 function formatDistance(ly: number): string {
   if (ly < 0.001) {

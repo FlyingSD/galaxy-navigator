@@ -110,7 +110,6 @@ interface VoronoiShellProps {
   locationCentroidRef: React.RefObject<THREE.Vector3 | null>;
   drillDepth: number;
   onClick: (node: SpaceNode) => void;
-  onFly: (node: SpaceNode) => void;
 }
 
 // ── Voronoi tessellation algorithm ───────────────────────────────────────
@@ -219,14 +218,9 @@ function buildPlates(nodes: SpaceNode[], radius: number): PlateData[] {
 }
 
 
-/** Can this node be flown to in 3D space? */
-function isFlyable(node: SpaceNode): boolean {
-  return node.type === 'constellation' || node.type === 'system' || node.type === 'planet' || node.type === 'star';
-}
-
 // ── VoronoiShell component ───────────────────────────────────────────────
 
-export function VoronoiShell({ nodes, selectedId, highlightedId, currentLocationId, locationCentroidRef, drillDepth, onClick, onFly }: VoronoiShellProps) {
+export function VoronoiShell({ nodes, selectedId, highlightedId, currentLocationId, locationCentroidRef, drillDepth, onClick }: VoronoiShellProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const plateRefs = useRef<(THREE.Group | null)[]>([]);
   const edgeRefs = useRef<(THREE.LineSegments | null)[]>([]);
@@ -383,14 +377,6 @@ export function VoronoiShell({ nodes, selectedId, highlightedId, currentLocation
     if (idx < nodes.length) onClick(nodes[idx]);
   }, [nodes, onClick, wasDrag]);
 
-  const handleFly = useCallback((node: SpaceNode) => {
-    onFly(node);
-  }, [onFly]);
-
-  // ── Tooltip ────────────────────────────────────────────────────────────
-
-  const hoveredNode = hoveredIdx != null ? nodes[hoveredIdx] : null;
-  const hoveredCentroid = hoveredIdx != null ? plates.find((p) => p.nodeIndex === hoveredIdx)?.centroid : null;
 
   return (
     <>
@@ -425,62 +411,6 @@ export function VoronoiShell({ nodes, selectedId, highlightedId, currentLocation
           </group>
         );
       })}
-
-      {/* Single tooltip for hovered plate */}
-      {hoveredNode && hoveredCentroid && (
-        <Html
-          position={[
-            hoveredCentroid.x * 1.15,
-            hoveredCentroid.y * 1.15 + 0.3,
-            hoveredCentroid.z * 1.15,
-          ]}
-          center
-          distanceFactor={12}
-          zIndexRange={[100, 0]}
-          style={{ pointerEvents: 'none' }}
-        >
-          <div style={{
-            background: 'rgba(6, 10, 18, 0.92)',
-            border: `1px solid rgba(${palette.tooltipRgb}, 0.4)`,
-            borderRadius: 3,
-            padding: '5px 12px',
-            whiteSpace: 'nowrap',
-            fontFamily: "'JetBrains Mono', monospace",
-            fontSize: 12,
-            fontWeight: 600,
-            color: `rgba(${palette.tooltipRgb}, 0.9)`,
-            textShadow: `0 0 8px rgba(${palette.tooltipRgb}, 0.5)`,
-            letterSpacing: '0.05em',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-          }}>
-            <span>
-              {TYPE_SYMBOLS[hoveredNode.type] ?? '·'} {hoveredNode.nameBg}
-              {hoveredNode.children.length > 0 ? ` (${hoveredNode.children.length})` : ''}
-            </span>
-            {isFlyable(hoveredNode) && (
-              <button
-                onClick={(e) => { e.stopPropagation(); handleFly(hoveredNode); }}
-                style={{
-                  background: 'rgba(62, 218, 224, 0.15)',
-                  border: '1px solid rgba(62, 218, 224, 0.4)',
-                  borderRadius: 3,
-                  padding: '2px 8px',
-                  cursor: 'pointer',
-                  fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: 9,
-                  fontWeight: 700,
-                  color: '#3edae0',
-                  letterSpacing: '0.1em',
-                  textTransform: 'uppercase',
-                  pointerEvents: 'auto',
-                }}
-              >▷ ПОЛЕТ</button>
-            )}
-          </div>
-        </Html>
-      )}
 
       {/* Persistent labels on all plates (back-face culled in useFrame) */}
       {plates.map((plate) => {

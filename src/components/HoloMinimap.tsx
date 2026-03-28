@@ -14,16 +14,7 @@ import { useAppStore } from '../stores/useAppStore';
 import { useMinimapStore } from '../stores/useMinimapStore';
 import { usePanelStore, type SelectedObject } from '../stores/usePanelStore';
 import { VoronoiShell } from './VoronoiShell';
-import { getGalaxyTree, resolveNode, type SpaceNode } from '../core/spaceTree';
-import {
-  flyToConstellation,
-  flyToBrightStar,
-} from '../core/navigationHandlers';
-import { flyToTarget } from '../core/flyTo';
-import { BRIGHT_STARS } from '../data/brightStars';
-import { HR_TO_SYSTEM } from '../data/starSystems';
-import { PLANETS } from '../data/planets';
-import { planetPositions } from '../core/planetPositions';
+import { getGalaxyTree, resolveNode, findChildContaining, type SpaceNode } from '../core/spaceTree';
 
 // ── Constants ────────────────────────────────────────────────────────────
 
@@ -48,39 +39,40 @@ const _targetQuat = new THREE.Quaternion();
  * Drill level 1 (constellation/system children): system id | star id | planet id
  * Drill level 2+ (system children): planet id | star id
  */
+/**
+ * Derive the raw "where am I?" id from app state, then resolve it
+ * to a valid child id at the current drill level.
+ *
+ * E.g. if we're in star-detail 'koi-351' but drill is at galaxy level,
+ * we find which constellation contains 'koi-351' and return that constellation's id.
+ */
 function getCurrentLocationId(drillPath: string[]): string | null {
   const { activeScene, selectedPlanet, focusedConstellation, viewingConstellation, viewingStar } =
     useAppStore.getState();
-  const depth = drillPath.length - 1; // 0 = galaxy level
 
-  if (depth === 0) {
-    // Galaxy level — which top-level child are we in?
-    if (activeScene.type === 'star-detail') return activeScene.systemId;
-    if (activeScene.type === 'constellation-detail') return activeScene.abbr;
-    if (viewingStar) return viewingStar;
-    if (viewingConstellation) return viewingConstellation;
-    if (focusedConstellation) return focusedConstellation;
-    return 'solar-system'; // default — we're in the solar system
-  }
+  // Step 1: determine the raw location id (may be deeply nested)
+  let rawId: string | null = null;
 
-  if (depth === 1) {
-    // Inside a constellation or solar-system — which child?
-    const parentId = drillPath[1]; // e.g. 'solar-system' or 'Ori'
-    if (parentId === 'solar-system' && selectedPlanet) {
-      return `planet-${selectedPlanet.name}`;
-    }
-    if (activeScene.type === 'star-detail') return activeScene.systemId;
-    if (viewingStar) return viewingStar;
-    return null;
-  }
+  if (activeScene.type === 'star-detail') rawId = activeScene.systemId;
+  else if (activeScene.type === 'constellation-detail') rawId = activeScene.abbr;
+  else if (viewingStar) rawId = viewingStar;
+  else if (viewingConstellation) rawId = viewingConstellation;
+  else if (focusedConstellation) rawId = focusedConstellation;
+  else if (selectedPlanet) rawId = `planet-${selectedPlanet.name}`;
+  else rawId = 'solar-system';
 
-  if (depth >= 2) {
-    // Inside a star system — which planet/star?
-    if (selectedPlanet) return `planet-${selectedPlanet.name}`;
-    return null;
-  }
+  if (!rawId) return null;
 
-  return null;
+  // Step 2: resolve to a valid child at the current drill level
+  const tree = getGalaxyTree();
+  const currentNode = resolveNode(tree, drillPath);
+
+  // Direct child match?
+  if (currentNode.children.some((c) => c.id === rawId)) return rawId;
+
+  // Search: which child of currentNode contains rawId as a descendant?
+  const ancestor = findChildContaining(currentNode, rawId);
+  return ancestor?.id ?? null;
 }
 
 // ── Entry point ──────────────────────────────────────────────────────────
@@ -283,11 +275,6 @@ function HoloMinimapInner() {
     usePanelStore.getState().open('codex');
   }, []);
 
-  const handleFly = useCallback((node: SpaceNode) => {
-    useMinimapStore.getState().collapse();
-    flyToNode(node);
-  }, []);
-
   // ── Render ─────────────────────────────────────────────────────────────
 
   return (
@@ -327,7 +314,6 @@ function HoloMinimapInner() {
             locationCentroidRef={locationCentroidRef}
             drillDepth={drillDepth}
             onClick={handleClick}
-            onFly={handleFly}
           />
         )}
 
@@ -523,79 +509,3 @@ function RecenterButton() {
   );
 }
 
-// ── Fly to node in 3D scene ──────────────────────────────────────────────
-
-const _flyPos = new THREE.Vector3();
-
-function flyToNode(node: SpaceNode): void {
-  const store = useAppStore.getState();
-
-  switch (node.type) {
-    case 'constellation':
-      flyToConstellation(node.id);
-      return;
-
-    case 'system': {
-      if (node.id === 'solar-system') {
-        // Fly home to solar system
-        if (store.activeScene.type !== 'galaxy') store.swapToGalaxy();
-        flyToTarget({ position: new THREE.Vector3(0, 5, 20), label: 'Слънце' });
-        return;
-      }
-      // Star system — find its bright star and fly there
-      const hr = Object.entries(HR_TO_SYSTEM).find(([, sysId]) => sysId === node.id)?.[0];
-      if (hr) {
-        const star = BRIGHT_STARS.find((s) => s.hr === Number(hr));
-        if (star) {
-          flyToBrightStar(star.position, star.hr);
-          return;
-        }
-      }
-      flyToTarget({ position: new THREE.Vector3(0, 5, 20), label: node.nameBg });
-      return;
-    }
-
-    case 'planet': {
-      // Solar system planet — fly to its live orbital position
-      const planetName = node.id.replace('planet-', '');
-      const planet = PLANETS.find((p) => p.name === planetName);
-      if (planet) {
-        const pos = planetPositions.get(planet.name);
-        if (pos) {
-          if (store.activeScene.type !== 'galaxy') store.swapToGalaxy();
-          _flyPos.copy(pos).add(new THREE.Vector3(0, planet.radius * 3, planet.radius * 5));
-          flyToTarget({
-            position: _flyPos.clone(),
-            lookAt: pos.clone(),
-            label: planet.nameBg ?? planet.name,
-          });
-          store.selectPlanet(planet);
-          return;
-        }
-      }
-      return;
-    }
-
-    case 'star': {
-      // Standalone bright star — find by HR number in id
-      const hrMatch = node.id.match(/^star-(\d+)$/);
-      if (hrMatch) {
-        const star = BRIGHT_STARS.find((s) => s.hr === Number(hrMatch[1]));
-        if (star) {
-          flyToBrightStar(star.position, star.hr);
-          return;
-        }
-      }
-      return;
-    }
-
-    case 'nebula':
-    case 'dso':
-    case 'info':
-      // No direct navigation for these yet — just open Codex
-      return;
-
-    default:
-      return;
-  }
-}
