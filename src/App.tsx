@@ -18,7 +18,11 @@ import { LandingPage } from './components/ui/LandingPage';
 import { HelpOverlay } from './components/ui/HelpOverlay';
 import { WarpTelemetry } from './components/ui/WarpTelemetry';
 import { EscIndicator } from './components/ui/EscIndicator';
-import { OrbitalSimSpeed } from './components/ui/OrbitalSimSpeed';
+import { TimelineConsole } from './components/ui/TimelineConsole';
+import { OnboardComputer } from './components/ui/OnboardComputer';
+import { EduQuiz } from './components/ui/EduQuiz';
+import { generateQuestion } from './core/quizGenerator';
+import { useEngagementStore } from './stores/useEngagementStore';
 import { useZoomLevel } from './hooks/useZoomLevel';
 import { updateCameraDistance } from './core/cameraDistance';
 import './components/ui/glass.css';
@@ -88,40 +92,48 @@ function App() {
     }
   }, [HELP_SEEN_KEY]);
 
-  // Continue from saved session — restore camera + scene state
-  const handleContinueApp = useCallback(() => {
+  // Called IMMEDIATELY on "Продължи" click — before LandingPage fade starts.
+  // Pre-positions camera + restores scene so the fly-in runs BEHIND the fade.
+  const handleContinueStart = useCallback(() => {
     const save = loadSession();
-    if (!save) { handleEnterApp(); return; }
+    if (!save) return;
 
-    // Fade out landing audio (covers auto-continue where LandingPage never renders)
-    const audio = (window as unknown as Record<string, unknown>).__landingAudio as
-      { fadeOut?: () => void } | undefined;
-    if (audio?.fadeOut) audio.fadeOut();
-
-    setShowLanding(false);
-    const store = useAppStore.getState();
-    store.setAppEntered();
+    // Buffer camera restore for CameraController intro fly-in
     restoreCameraFromSave(save);
 
-    // Restore scene
+    // Restore scene state DIRECTLY (no swapToStarSystem — avoids warp/flight)
+    const sceneUpdates: Record<string, unknown> = {};
     if (save.activeScene.type === 'star-detail') {
-      store.swapToStarSystem(save.activeScene.systemId, save.activeScene.galaxyPosition);
+      sceneUpdates.activeScene = save.activeScene;
+      sceneUpdates.viewingStar = save.activeScene.systemId;
+      sceneUpdates.viewingStarGalaxyPos = save.activeScene.galaxyPosition;
     } else if (save.activeScene.type === 'constellation-detail') {
-      store.swapToConstellation(save.activeScene.abbr);
+      sceneUpdates.activeScene = save.activeScene;
+      sceneUpdates.viewingConstellation = save.activeScene.abbr;
     }
-    // galaxy scene is default — no action needed
-
-    // Restore selection (planet by name)
     if (save.selectedPlanetName) {
       const planet = PLANETS.find(p => p.name === save.selectedPlanetName);
-      if (planet) store.selectPlanet(planet);
+      if (planet) sceneUpdates.selectedPlanet = planet;
+    }
+    if (Object.keys(sceneUpdates).length > 0) {
+      useAppStore.setState(sceneUpdates);
+    }
+    if (!save.showConstellations && useAppStore.getState().showConstellations) {
+      useAppStore.getState().toggleConstellations();
     }
 
-    // Default is true — toggle off if save had them off
-    if (!save.showConstellations && store.showConstellations) store.toggleConstellations();
-
+    // Start intro fly-in (runs behind the fading LandingPage)
+    useAppStore.getState().setAppEntered();
     void import('./core/starPositions').then(m => m.startDeferredProcessing());
-  }, [handleEnterApp]);
+  }, []);
+
+  // Called on LandingPage exit complete (after fade) — just remove the overlay
+  const handleContinueApp = useCallback(() => {
+    setShowLanding(false);
+    if (!localStorage.getItem(HELP_SEEN_KEY)) {
+      setTimeout(() => setShowHelp(true), 600);
+    }
+  }, [HELP_SEEN_KEY]);
 
   // Auto-save every 5s + immediately on tab hide / page unload
   useEffect(() => {
@@ -250,6 +262,12 @@ function App() {
     useAppStore.getState().swapToGalaxy();
   }, []);
 
+  // Quiz generator callback
+  const handleGenerateQuestion = useCallback(() => {
+    const quizzable = useEngagementStore.getState().getQuizzableObjects();
+    return generateQuestion(quizzable);
+  }, []);
+
   // Zoom-level visibility helpers
   const isGalaxy = zoomLevel === 'GALAXY';
   const isSystem = zoomLevel === 'SYSTEM';
@@ -257,6 +275,9 @@ function App() {
 
   return (
     <div className="w-full h-full relative">
+      {/* Teleport flash overlay — triggered from cameraPhases.ts via DOM */}
+      <div id="teleport-flash" />
+
       {/* Canvas wrapper — mounts invisibly 2s after chunk loads (LandingPage anims settled).
           gl.compileAsync() compiles shaders without GPU stall. sceneReady fires after. */}
       {mountScene && (
@@ -354,12 +375,7 @@ function App() {
       {/* ═══ GALAXY LEVEL: Galactic coordinates — bottom center ═══ */}
       {isGalaxy && !selectedPlanet && <GalacticCoordinates />}
 
-      {/* ═══ SYSTEM LEVEL: Sim speed — bottom left ═══ */}
-      {isSystem && (
-        <div className="fixed bottom-4 left-4 z-10" style={{ pointerEvents: 'none' }}>
-          <OrbitalSimSpeed />
-        </div>
-      )}
+      {/* Timeline console moved outside pointer-events:none wrapper — see below */}
 
       {/* ═══ SYSTEM LEVEL: Planet/Exoplanet context bar — bottom center ═══ */}
       {(selectedPlanet || selectedExoplanet) && <PlanetContextBar />}
@@ -382,6 +398,9 @@ function App() {
       </div>
 
       </div>{/* end hud-warping wrapper */}
+
+      {/* ═══ SYSTEM LEVEL: Timeline console — outside pointer-events:none wrapper ═══ */}
+      {isSystem && <TimelineConsole />}
 
       {/* Standalone HUD elements — also hidden until app entered */}
       <div style={{ opacity: appEntered ? 1 : 0, transition: 'opacity 0.4s ease-in' }}>
@@ -471,10 +490,17 @@ function App() {
         <LandingPage
           onEnter={handleEnterApp}
           onContinue={handleContinueApp}
+          onContinueStart={handleContinueStart}
           onShowHelp={() => setShowHelp(true)}
           sceneReady={sceneReady}
         />
       )}
+
+      {/* Onboard Computer — Wikipedia browser, top-left icon */}
+      {appEntered && <OnboardComputer />}
+
+      {/* Edu Quiz — self-positioning: notification bottom-right, expanded center, minimized under codex */}
+      {appEntered && <EduQuiz onGenerateQuestion={handleGenerateQuestion} />}
 
       {/* Help overlay — keyboard shortcuts & controls reference */}
       <HelpOverlay open={showHelp} onClose={closeHelp} />

@@ -5,6 +5,7 @@
 /* --- Global: disable text selection everywhere except Codex scroll area --- */
 body { -webkit-user-select: none; user-select: none; }
 [data-ui-panel="codex"] .hud-scroll { -webkit-user-select: text; user-select: text; cursor: text; }
+[data-ui-panel="onboard-computer"] .hud-scroll { -webkit-user-select: text; user-select: text; cursor: text; }
 
 
 
@@ -1610,6 +1611,279 @@ body { -webkit-user-select: none; user-select: none; }
   syntax: '<percentage>';
   inherits: false;
   initial-value: 0%;
+}
+
+/* ================================================================
+   Timeline Console — slide-up cockpit panel
+   ================================================================ */
+
+.timeline-console {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  pointer-events: auto;
+}
+
+/* Pull tab — always visible at bottom edge */
+.timeline-tab {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 64px;
+  height: 22px;
+  background: rgba(10, 12, 18, 0.65);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.3);
+  font-size: 10px;
+  transition: color 0.2s, background 0.25s;
+}
+.timeline-tab:hover {
+  color: rgba(255, 255, 255, 0.6);
+  background: rgba(10, 12, 18, 0.8);
+}
+.timeline-tab-active {
+  color: rgba(100, 210, 255, 0.7);
+}
+
+/* Panel — slides up from bottom */
+.timeline-panel {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%) translateY(100%);
+  opacity: 0;
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.15, 1), opacity 0.3s ease;
+  pointer-events: none;
+
+  background: rgba(10, 12, 18, 0.82);
+  backdrop-filter: blur(28px) saturate(1.4);
+  -webkit-backdrop-filter: blur(28px) saturate(1.4);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-bottom: none;
+  border-radius: 10px 10px 0 0;
+  box-shadow:
+    0 -4px 40px rgba(0, 0, 0, 0.5),
+    0 0 80px -20px rgba(100, 160, 255, 0.04);
+
+  display: grid;
+  grid-template-columns: 200px 1fr 240px;
+  gap: 0;
+  width: min(920px, 90vw);
+  height: 220px;
+}
+
+.timeline-panel-open {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Column dividers */
+.timeline-col {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+}
+.timeline-col + .timeline-col {
+  border-left: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* Center column — controls */
+.timeline-center {
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: #f0f0f5;
+  flex: 1;
+}
+
+/* Control buttons */
+.timeline-btn {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 15px;
+  font-family: 'JetBrains Mono', 'Outfit', monospace;
+  cursor: pointer;
+  padding: 8px 12px;
+  border-radius: 4px;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+  letter-spacing: 0.03em;
+}
+.timeline-btn:hover {
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.timeline-btn-active {
+  color: rgba(100, 210, 255, 0.95);
+  font-weight: 700;
+  border-color: rgba(100, 210, 255, 0.25);
+  background: rgba(100, 210, 255, 0.08);
+}
+.timeline-btn-live {
+  color: rgba(255, 255, 255, 0.4);
+}
+.timeline-btn-live:hover {
+  color: rgba(64, 224, 128, 0.7);
+}
+.timeline-btn-live-on {
+  color: rgba(64, 224, 128, 0.9);
+  font-weight: 700;
+  text-shadow: 0 0 12px rgba(64, 224, 128, 0.3);
+}
+
+/* Date display in center */
+.timeline-date {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #ffffff;
+  text-shadow: 0 0 20px rgba(100, 210, 255, 0.15), 0 2px 16px rgba(0, 0, 0, 0.5);
+  transition: color 0.4s;
+}
+.timeline-date-live {
+  color: rgba(64, 224, 128, 0.9);
+}
+.timeline-clock {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.25);
+  letter-spacing: 0.06em;
+}
+
+/* Calendar (left column) */
+.timeline-cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.timeline-cal-nav {
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.3);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 2px 6px;
+  transition: color 0.15s;
+}
+.timeline-cal-nav:hover { color: rgba(255, 255, 255, 0.7); }
+.timeline-cal-month {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+}
+.timeline-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 1px;
+  text-align: center;
+}
+.timeline-cal-day-label {
+  font-size: 9px;
+  color: rgba(255, 255, 255, 0.2);
+  padding: 2px 0;
+  text-transform: uppercase;
+}
+.timeline-cal-day {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.4);
+  padding: 3px 0;
+  cursor: pointer;
+  border-radius: 2px;
+  transition: background 0.15s, color 0.15s;
+  background: none;
+  border: none;
+  font-family: 'JetBrains Mono', monospace;
+}
+.timeline-cal-day:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.8);
+}
+.timeline-cal-day-today {
+  color: rgba(100, 210, 255, 0.9);
+  font-weight: 700;
+}
+.timeline-cal-day-selected {
+  background: rgba(100, 210, 255, 0.12);
+  color: #fff;
+  font-weight: 700;
+}
+.timeline-cal-day-empty {
+  cursor: default;
+}
+
+/* Events column (right) */
+.timeline-events {
+  overflow-y: auto;
+  flex: 1;
+  gap: 1px;
+  display: flex;
+  flex-direction: column;
+  /* Custom scrollbar matching glass system */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.08) transparent;
+}
+.timeline-events::-webkit-scrollbar { width: 4px; }
+.timeline-events::-webkit-scrollbar-track { background: transparent; }
+.timeline-events::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.08); border-radius: 2px; }
+.timeline-events::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.18); }
+
+.timeline-event {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border: none;
+  border-left: 2px solid transparent;
+  border-radius: 2px;
+  background: none;
+  cursor: pointer;
+  transition: background 0.15s;
+  font-family: 'JetBrains Mono', 'Outfit', monospace;
+  color: inherit;
+  text-align: left;
+  width: 100%;
+}
+.timeline-event:hover { background: rgba(255, 255, 255, 0.04); }
+.timeline-event-current {
+  background: rgba(100, 180, 255, 0.06);
+  border-left-color: rgba(100, 180, 255, 0.4);
+}
+.timeline-event-past { opacity: 0.35; }
+
+.timeline-event-year {
+  font-size: 10px;
+  font-weight: 700;
+  min-width: 32px;
+}
+.timeline-event-year-active { color: rgba(74, 222, 128, 0.8); }
+.timeline-event-year-planned { color: rgba(100, 180, 255, 0.8); }
+.timeline-event-year-completed { color: rgba(255, 255, 255, 0.35); }
+
+.timeline-event-name {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+  flex: 1;
+}
+.timeline-event-agency {
+  font-size: 9px;
+  color: rgba(255, 255, 255, 0.2);
+  letter-spacing: 0.06em;
 }
 
 /* Responsive */

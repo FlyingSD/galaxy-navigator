@@ -19,7 +19,7 @@ import {
 } from '../lib/exoplanetClassifier';
 import { generateNoiseTexture3D } from '../lib/noiseTextureGenerator';
 import { worldOffset, cameraQuat, dragState, DRAG_THRESHOLD } from '../core/floatingOrigin';
-import { BlackHole } from './BlackHole';
+// BlackHole: disabled — TODO: proper lensing shader for black hole hosts
 import { starLUT } from '../lib/starLUT';
 import { getSimTime } from '../core/simTime';
 

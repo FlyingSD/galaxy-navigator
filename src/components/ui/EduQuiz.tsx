@@ -1,5 +1,34 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useEngagementStore, type ViewedObjectType } from '../../stores/useEngagementStore';
+import { usePanelStore, type SelectedObject } from '../../stores/usePanelStore';
+
+// ─── Type → Codex mapping ──────────────────────────────────────
+
+const TYPE_RGB: Record<string, [number, number, number]> = {
+  planet: [62, 218, 224],
+  star: [232, 168, 64],
+  system: [232, 168, 64],
+  constellation: [232, 168, 64],
+  moon: [62, 218, 224],
+  nebula: [224, 96, 85],
+};
+
+const TYPE_TO_PANEL: Record<string, SelectedObject['type']> = {
+  planet: 'planet',
+  star: 'star',
+  system: 'star',
+  constellation: 'constellation',
+  moon: 'moon',
+  nebula: 'dso',
+};
+
+function openCodexForQuestion(q: QuizQuestion): void {
+  const engaged = useEngagementStore.getState().viewed.get(q.sourceObject);
+  const label = engaged?.nameBg ?? q.sourceObject;
+  const panelType = TYPE_TO_PANEL[q.sourceType] ?? 'star';
+  const rgb = TYPE_RGB[q.sourceType] ?? [232, 168, 64];
+  usePanelStore.getState().selectObject({ label, type: panelType, rgb });
+}
 
 // ─── Public types ──────────────────────────────────────────────
 
@@ -19,28 +48,41 @@ export interface QuizQuestion {
 }
 
 interface EduQuizProps {
-  /** Called when quiz needs a question — the generator produces one from engagement data */
   onGenerateQuestion: () => QuizQuestion | null;
 }
 
-/** Auto-dismiss delay for the notification pill (ms) */
-const AUTO_DISMISS_MS = 12_000;
+/** Auto-dismiss notification after this time (ms) */
+const AUTO_DISMISS_MS = 25_000;
 
-/** How often to check if notification should appear (ms) */
+/** How often to check engagement thresholds (ms) */
 const CHECK_INTERVAL_MS = 10_000;
+
+// Visual states: hidden → notification → expanded → minimized
+type QuizVisual = 'hidden' | 'notification' | 'expanding' | 'expanded' | 'minimized';
 
 // ─── Component ─────────────────────────────────────────────────
 
 export function EduQuiz({ onGenerateQuestion }: EduQuizProps) {
   const notificationVisible = useEngagementStore((s) => s.notificationVisible);
   const quizActive = useEngagementStore((s) => s.quizActive);
-
+  const [visual, setVisual] = useState<QuizVisual>('hidden');
   const [question, setQuestion] = useState<QuizQuestion | null>(null);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [answered, setAnswered] = useState(false);
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // ─── Periodic check: should we show a notification? ────────
+  // ─── Compute effective visual: store state + local minimized ──
+  // Don't track visual for notification/hidden — derive from store
+  // Only local state: 'minimized', 'expanding', 'expanded'
+  const effectiveVisual: QuizVisual = (() => {
+    // Local states take priority
+    if (visual === 'minimized' || visual === 'expanding' || visual === 'expanded') return visual;
+    // Store-driven states
+    if (notificationVisible && !quizActive) return 'notification';
+    return 'hidden';
+  })();
+
+  // ─── Periodic engagement check ───────────────────────────────
   useEffect(() => {
     const check = () => {
       const store = useEngagementStore.getState();
@@ -48,267 +90,419 @@ export function EduQuiz({ onGenerateQuestion }: EduQuizProps) {
         store.showNotification();
       }
     };
-
-    // Check on mount + interval
     check();
     const id = setInterval(check, CHECK_INTERVAL_MS);
     return () => clearInterval(id);
   }, []);
 
-  // ─── Auto-dismiss notification after 12s ───────────────────
+  // ─── Auto-dismiss notification ───────────────────────────────
   useEffect(() => {
-    if (!notificationVisible) {
+    if (effectiveVisual !== 'notification') {
       if (dismissTimerRef.current) {
         clearTimeout(dismissTimerRef.current);
         dismissTimerRef.current = null;
       }
       return;
     }
-
     dismissTimerRef.current = setTimeout(() => {
       useEngagementStore.getState().dismissNotification();
     }, AUTO_DISMISS_MS);
-
     return () => {
-      if (dismissTimerRef.current) {
-        clearTimeout(dismissTimerRef.current);
-      }
+      if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
     };
-  }, [notificationVisible]);
+  }, [effectiveVisual]);
 
-  // ─── Accept quiz: generate question ────────────────────────
+  // ─── Accept: notification → expanding → expanded + open Codex ──
   const handleAccept = useCallback(() => {
     const q = onGenerateQuestion();
-    if (q) {
-      setQuestion(q);
-      setSelectedIndex(null);
-      setAnswered(false);
-      useEngagementStore.getState().acceptQuiz();
-    }
+    if (!q) return;
+    setQuestion(q);
+    setSelectedIndex(null);
+    setAnswered(false);
+    useEngagementStore.getState().acceptQuiz();
+    openCodexForQuestion(q);
+    setVisual('expanding');
+    setTimeout(() => setVisual('expanded'), 50);
   }, [onGenerateQuestion]);
 
-  // ─── Answer ────────────────────────────────────────────────
+  // ─── Answer ──────────────────────────────────────────────────
   const handleAnswer = useCallback(
     (index: number) => {
       if (answered || !question) return;
       setSelectedIndex(index);
       setAnswered(true);
-
-      const correct = index === question.correctIndex;
       useEngagementStore.getState().recordQuizAnswer(
-        question.sourceObject,
-        question.sourceType,
-        correct,
+        question.sourceObject, question.sourceType, index === question.correctIndex,
       );
     },
     [answered, question],
   );
 
-  // ─── Close / Next ──────────────────────────────────────────
+  // ─── Close (dismiss completely) ──────────────────────────────
   const handleClose = useCallback(() => {
     setQuestion(null);
     setAnswered(false);
     setSelectedIndex(null);
     useEngagementStore.getState().closeQuiz();
+    setVisual('hidden');
   }, []);
 
+  // ─── Minimize → small indicator under codex ──────────────────
+  const handleMinimize = useCallback(() => {
+    setVisual('minimized');
+  }, []);
+
+  // ─── Restore from minimized ──────────────────────────────────
+  const handleRestore = useCallback(() => {
+    if (question) {
+      setVisual('expanded');
+      openCodexForQuestion(question);
+    } else {
+      const q = onGenerateQuestion();
+      if (q) {
+        setQuestion(q);
+        setSelectedIndex(null);
+        setAnswered(false);
+        openCodexForQuestion(q);
+        setVisual('expanding');
+        setTimeout(() => setVisual('expanded'), 50);
+      }
+    }
+  }, [question, onGenerateQuestion]);
+
+  // ─── Next question ───────────────────────────────────────────
   const handleNext = useCallback(() => {
     const q = onGenerateQuestion();
     if (q) {
       setQuestion(q);
       setSelectedIndex(null);
       setAnswered(false);
+      openCodexForQuestion(q);
     } else {
       handleClose();
     }
   }, [onGenerateQuestion, handleClose]);
 
-  // ─── Dismiss notification ──────────────────────────────────
-  const handleDismiss = useCallback(() => {
+  // ─── Dismiss notification ────────────────────────────────────
+  const handleDismissNotification = useCallback(() => {
     useEngagementStore.getState().dismissNotification();
+    setVisual('hidden');
   }, []);
 
-  // ═══ RENDER: Nothing ═══════════════════════════════════════
-  if (!notificationVisible && !quizActive) return null;
+  // ═══ RENDER: Nothing ═════════════════════════════════════════
+  if (effectiveVisual === 'hidden') return null;
 
-  // ═══ RENDER: Notification pill ═════════════════════════════
-  if (notificationVisible && !quizActive) {
+  // ═══ RENDER: Minimized — matches Codex minimized style ═══════
+  if (effectiveVisual === 'minimized') {
+    const qr = 255; const qg = 190; const qb = 60; // quiz accent: amber
     return (
-      <div className="glass glass-glow hud-animate-in" style={{ padding: '10px 16px', maxWidth: 280 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ flex: 1 }}>
-            <div className="hud-title" style={{ fontSize: 11, marginBottom: 3 }}>
-              EDU QUIZ
-            </div>
-            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', lineHeight: 1.4 }}>
-              Готово е предизвикателство базирано на откритията ти
-            </div>
+      <div
+        data-ui-panel="quiz"
+        onClick={handleRestore}
+        style={{
+          position: 'absolute',
+          top: 'calc(50% + 30px)',
+          right: 0,
+          transform: 'translateY(-50%)',
+          zIndex: 24, pointerEvents: 'auto', cursor: 'pointer',
+          display: 'flex', alignItems: 'center', gap: 8,
+          padding: '10px 14px 10px 16px',
+          borderRadius: '8px 0 0 8px',
+          background: 'rgba(6,10,18,0.9)',
+          border: `1px solid rgba(${qr},${qg},${qb},0.25)`,
+          borderRight: 'none',
+          boxShadow: `0 0 16px rgba(${qr},${qg},${qb},0.15)`,
+          backdropFilter: 'blur(12px)',
+          transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
+        }}
+        onMouseEnter={(e) => { e.currentTarget.style.borderColor = `rgba(${qr},${qg},${qb},0.5)`; }}
+        onMouseLeave={(e) => { e.currentTarget.style.borderColor = `rgba(${qr},${qg},${qb},0.25)`; }}
+      >
+        <div style={{
+          width: 3, height: 28, borderRadius: 2,
+          background: `rgb(${qr},${qg},${qb})`,
+          boxShadow: `0 0 8px rgba(${qr},${qg},${qb},0.4)`,
+          animation: 'quiz-pulse 3s ease-in-out infinite',
+        }} />
+        <div>
+          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', color: 'rgba(255,255,255,0.4)', fontFamily: "'JetBrains Mono', monospace" }}>QUIZ</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: `rgb(${qr},${qg},${qb})`, fontFamily: "'Outfit', system-ui, sans-serif", whiteSpace: 'nowrap' }}>
+            {question ? 'Въпрос чака' : 'Отвори'}
           </div>
-          <button
-            onClick={handleDismiss}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'rgba(255,255,255,0.25)',
-              fontSize: 14,
-              cursor: 'pointer',
-              padding: '0 2px',
-              flexShrink: 0,
-            }}
-          >
-            ✕
-          </button>
         </div>
         <button
-          className="fly-to-badge"
-          onClick={handleAccept}
+          onClick={(e) => { e.stopPropagation(); handleClose(); }}
           style={{
-            width: '100%',
-            justifyContent: 'center',
-            padding: '7px 12px',
-            fontSize: 11,
-            marginTop: 8,
-            background: 'rgba(255,190,60,0.08)',
-            borderColor: 'rgba(255,190,60,0.2)',
-            color: 'rgba(255,190,60,0.85)',
+            marginLeft: 4, background: 'none', border: 'none',
+            color: 'rgba(255,255,255,0.2)', fontSize: 12, cursor: 'pointer',
+            padding: '0 2px',
           }}
+          title="Затвори quiz"
         >
-          ПРИЕМИ ПРЕДИЗВИКАТЕЛСТВОТО
+          ✕
         </button>
       </div>
     );
   }
 
-  // ═══ RENDER: Active quiz ═══════════════════════════════════
+  // ═══ RENDER: Notification — slide-in pill from right ═════════
+  if (effectiveVisual === 'notification') {
+    return (
+      <div
+        data-ui-panel="quiz"
+        className="quiz-notification"
+        style={{
+          position: 'fixed',
+          right: 8,
+          bottom: 80,
+          zIndex: 50,
+          pointerEvents: 'auto',
+          animation: 'quiz-slide-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+        }}
+      >
+        <div
+          className="glass"
+          style={{
+            padding: '10px 14px', maxWidth: 240,
+            border: '1px solid rgba(255,190,60,0.15)',
+            borderRadius: 8,
+            cursor: 'pointer',
+          }}
+          onClick={handleAccept}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+            <span style={{
+              fontSize: 14, color: 'rgba(255,190,60,0.9)',
+              animation: 'quiz-pulse 2s ease-in-out infinite',
+            }}>
+              ◈
+            </span>
+            <span style={{
+              fontSize: 11, fontWeight: 600, letterSpacing: '0.08em',
+              color: 'rgba(255,190,60,0.85)',
+              fontFamily: "'Outfit', system-ui, sans-serif",
+            }}>
+              ВХОДЯЩ СИГНАЛ
+            </span>
+            <button
+              onClick={(e) => { e.stopPropagation(); handleDismissNotification(); }}
+              style={{
+                marginLeft: 'auto', background: 'none', border: 'none',
+                color: 'rgba(255,255,255,0.2)', fontSize: 12, cursor: 'pointer',
+                padding: '0 2px',
+              }}
+            >
+              ✕
+            </button>
+          </div>
+          <div style={{
+            fontSize: 11, color: 'rgba(255,255,255,0.5)', lineHeight: 1.5,
+            fontFamily: "'Outfit', system-ui, sans-serif",
+          }}>
+            Готово е предизвикателство на базата на откритията ти
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ═══ RENDER: Expanding + Expanded — quiz panel (left of Codex) ═
   if (!question) return null;
 
+  const isExpanding = effectiveVisual === 'expanding';
+
   return (
-    <div className="glass glass-glow hud-animate-in" style={{ width: 320, padding: '14px 18px' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-        <div className="hud-title" style={{ fontSize: 12 }}>
-          EDUCATIONAL CHALLENGE
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className="hud-label" style={{ fontSize: 11 }}>
-            {question.sourceType.toUpperCase()}
-          </span>
-          <button
-            onClick={handleClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'rgba(255,255,255,0.25)',
-              fontSize: 13,
-              cursor: 'pointer',
-              padding: '0 2px',
-            }}
-          >
-            ✕
-          </button>
-        </div>
-      </div>
-
-      {/* Question */}
-      <div className="hud-body" style={{ marginBottom: 12 }}>
-        {question.context} {question.question}
-      </div>
-
-      {/* Options */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {question.options.map((opt, i) => {
-          const isSelected = selectedIndex === i;
-          const isCorrect = i === question.correctIndex;
-
-          let bg = 'rgba(255,255,255,0.04)';
-          let border = 'rgba(255,255,255,0.08)';
-          let textColor = 'rgba(255,255,255,0.7)';
-
-          if (answered && isCorrect) {
-            bg = 'rgba(80,220,140,0.12)';
-            border = 'rgba(80,220,140,0.3)';
-            textColor = 'rgba(80,220,140,0.95)';
-          } else if (answered && isSelected && !isCorrect) {
-            bg = 'rgba(255,100,100,0.12)';
-            border = 'rgba(255,100,100,0.3)';
-            textColor = 'rgba(255,100,100,0.95)';
-          }
-
-          return (
+      <div
+        data-ui-panel="quiz"
+        className="glass glass-glow"
+        style={{
+          position: 'fixed',
+          top: '50%', left: '40%',
+          transform: isExpanding
+            ? 'translate(-50%, -50%) scale(0.01)'
+            : 'translate(-50%, -50%) scale(1)',
+          width: 380, maxWidth: '55vw',
+          maxHeight: '80vh', overflowY: 'auto',
+          padding: '20px 24px',
+          zIndex: 26,
+          pointerEvents: 'auto',
+          transformOrigin: 'center center',
+          opacity: isExpanding ? 0 : 1,
+          transition: 'transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease',
+          border: '1px solid rgba(255,190,60,0.12)',
+          borderRadius: 12,
+        }}
+      >
+        {/* Header */}
+        <div style={{
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+          marginBottom: 14, paddingBottom: 10,
+          borderBottom: '1px solid rgba(255,255,255,0.06)',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 16, color: 'rgba(255,190,60,0.9)' }}>◈</span>
+            <span style={{
+              fontSize: 12, fontWeight: 600, letterSpacing: '0.08em',
+              color: 'rgba(255,190,60,0.85)',
+              fontFamily: "'Outfit', system-ui, sans-serif",
+            }}>
+              КОМУНИКАЦИОНЕН КАНАЛ
+            </span>
+          </div>
+          <div style={{ display: 'flex', gap: 4 }}>
             <button
-              key={opt.label}
-              onClick={() => handleAnswer(i)}
+              onClick={handleMinimize}
+              title="Минимизирай"
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                padding: '8px 12px',
-                background: bg,
-                border: `1px solid ${border}`,
-                borderRadius: 4,
-                color: textColor,
-                fontSize: 12,
-                cursor: !answered ? 'pointer' : 'default',
-                transition: 'background 0.2s, border-color 0.2s',
-                textAlign: 'left',
+                background: 'none', border: '1px solid rgba(255,255,255,0.08)',
+                borderRadius: 4, width: 24, height: 24,
+                color: 'rgba(255,255,255,0.35)', cursor: 'pointer',
+                fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}
             >
-              <span style={{ fontWeight: 700, fontSize: 11, opacity: 0.5, width: 16, flexShrink: 0 }}>
-                {opt.label})
-              </span>
-              {opt.text}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Result + explanation */}
-      {answered && (
-        <div style={{ marginTop: 10 }}>
-          <div
-            style={{
-              fontSize: 11,
-              fontWeight: 600,
-              marginBottom: 6,
-              color:
-                selectedIndex === question.correctIndex
-                  ? 'rgba(80,220,140,0.9)'
-                  : 'rgba(255,100,100,0.9)',
-            }}
-          >
-            {selectedIndex === question.correctIndex ? '✓ Правилно!' : '✗ Грешен отговор.'}
-          </div>
-
-          <div className="hud-body" style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>
-            {question.explanation}
-          </div>
-
-          <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-            <button
-              className="fly-to-badge"
-              onClick={handleNext}
-              style={{ flex: 1, justifyContent: 'center', padding: '6px 10px', fontSize: 11 }}
-            >
-              СЛЕДВАЩ ВЪПРОС
+              ─
             </button>
             <button
-              className="fly-to-badge"
               onClick={handleClose}
+              title="Затвори"
               style={{
-                flex: 1,
-                justifyContent: 'center',
-                padding: '6px 10px',
-                fontSize: 11,
-                background: 'rgba(255,255,255,0.04)',
-                borderColor: 'rgba(255,255,255,0.1)',
-                color: 'rgba(255,255,255,0.4)',
+                background: 'none', border: '1px solid rgba(255,255,255,0.08)',
+                borderRadius: 4, width: 24, height: 24,
+                color: 'rgba(255,255,255,0.35)', cursor: 'pointer',
+                fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}
             >
-              ЗАТВОРИ
+              ✕
             </button>
           </div>
         </div>
-      )}
-    </div>
+
+        {/* Context */}
+        <div style={{
+          fontSize: 12, color: 'rgba(255,255,255,0.45)', lineHeight: 1.6,
+          marginBottom: 10, fontStyle: 'italic',
+          fontFamily: "'Outfit', system-ui, sans-serif",
+        }}>
+          {question.context}
+        </div>
+
+        {/* Question */}
+        <div style={{
+          fontSize: 14, fontWeight: 500, color: 'rgba(255,255,255,0.85)',
+          lineHeight: 1.6, marginBottom: 16,
+          fontFamily: "'Outfit', system-ui, sans-serif",
+        }}>
+          {question.question}
+        </div>
+
+        {/* Hint */}
+        {!answered && (
+          <div style={{
+            fontSize: 11, color: 'rgba(255,190,60,0.5)', fontStyle: 'italic',
+            marginBottom: 12, fontFamily: "'Outfit', system-ui, sans-serif",
+          }}>
+            Потърси в Кодекса
+          </div>
+        )}
+
+        {/* Options */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {question.options.map((opt, i) => {
+            const isSelected = selectedIndex === i;
+            const isCorrect = i === question.correctIndex;
+
+            let bg = 'rgba(255,255,255,0.03)';
+            let border = 'rgba(255,255,255,0.06)';
+            let textColor = 'rgba(255,255,255,0.7)';
+
+            if (answered && isCorrect) {
+              bg = 'rgba(80,220,140,0.1)';
+              border = 'rgba(80,220,140,0.3)';
+              textColor = 'rgba(80,220,140,0.95)';
+            } else if (answered && isSelected && !isCorrect) {
+              bg = 'rgba(255,100,100,0.1)';
+              border = 'rgba(255,100,100,0.3)';
+              textColor = 'rgba(255,100,100,0.95)';
+            }
+
+            return (
+              <button
+                key={opt.label}
+                onClick={() => handleAnswer(i)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 12,
+                  padding: '10px 14px', background: bg,
+                  border: `1px solid ${border}`, borderRadius: 6,
+                  color: textColor, fontSize: 13,
+                  cursor: !answered ? 'pointer' : 'default',
+                  transition: 'all 0.2s', textAlign: 'left',
+                  fontFamily: "'Outfit', system-ui, sans-serif",
+                }}
+              >
+                <span style={{
+                  fontWeight: 700, fontSize: 12, opacity: 0.4,
+                  width: 18, flexShrink: 0,
+                }}>
+                  {opt.label}
+                </span>
+                {opt.text}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Result + explanation */}
+        {answered && (
+          <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+            <div style={{
+              fontSize: 12, fontWeight: 600, marginBottom: 8,
+              color: selectedIndex === question.correctIndex
+                ? 'rgba(80,220,140,0.9)' : 'rgba(255,100,100,0.9)',
+              fontFamily: "'Outfit', system-ui, sans-serif",
+            }}>
+              {selectedIndex === question.correctIndex ? '✓ Правилно!' : '✗ Грешен отговор'}
+            </div>
+
+            <div style={{
+              fontSize: 12, color: 'rgba(255,255,255,0.5)', lineHeight: 1.6,
+              marginBottom: 14,
+              fontFamily: "'Outfit', system-ui, sans-serif",
+            }}>
+              {question.explanation}
+            </div>
+
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                onClick={handleNext}
+                style={{
+                  flex: 1, padding: '8px 14px', fontSize: 11,
+                  fontWeight: 600, letterSpacing: '0.06em',
+                  background: 'rgba(255,190,60,0.08)',
+                  border: '1px solid rgba(255,190,60,0.2)',
+                  borderRadius: 6, color: 'rgba(255,190,60,0.85)',
+                  cursor: 'pointer', fontFamily: "'Outfit', system-ui, sans-serif",
+                  transition: 'all 0.2s',
+                }}
+              >
+                СЛЕДВАЩ ВЪПРОС
+              </button>
+              <button
+                onClick={handleClose}
+                style={{
+                  flex: 1, padding: '8px 14px', fontSize: 11,
+                  fontWeight: 600, letterSpacing: '0.06em',
+                  background: 'rgba(255,255,255,0.03)',
+                  border: '1px solid rgba(255,255,255,0.08)',
+                  borderRadius: 6, color: 'rgba(255,255,255,0.4)',
+                  cursor: 'pointer', fontFamily: "'Outfit', system-ui, sans-serif",
+                  transition: 'all 0.2s',
+                }}
+              >
+                ЗАТВОРИ
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
   );
 }

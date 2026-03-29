@@ -17,6 +17,7 @@ export interface WikiImage {
 export interface WikidataInfo {
   qid: string;
   instanceOf: string[];
+  occupations: string[];
   coordinates: { lat: number; lon: number } | null;
   population: number | null;
   area: number | null;

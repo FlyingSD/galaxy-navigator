@@ -11,6 +11,7 @@ export interface FlyTarget {
   galaxyPosition?: [number, number, number]; // star's position in galaxy coords (for star-detail placement)
   isApproach?: boolean; // arrival phase: particles decelerate (many→few), skip alignment
   instant?: boolean; // teleport: skip flight animation, jump directly to destination
+  returnToGalaxy?: boolean; // mid-flight swap from star-detail/constellation-detail back to galaxy
 }
 
 export type CanvasScene =

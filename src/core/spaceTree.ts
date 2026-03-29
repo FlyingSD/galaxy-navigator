@@ -241,13 +241,15 @@ function buildConstellationChildren(abbr: string): SpaceNode[] {
     }
   }
 
-  // 2. Star systems not linked to bright stars but in this constellation
-  // (check HR_TO_SYSTEM for systems whose HR star is in this constellation's star list)
+  // 2. Star systems not linked to bright stars but whose HR star IS in this constellation
   for (const sys of Object.values(STAR_SYSTEMS)) {
     const hr = SYSTEM_TO_HR[sys.id];
     if (!hr) continue;
     // Already added above via bright star link?
     if (children.some((c) => c.id === sys.id)) continue;
+    // Only add if the HR star belongs to THIS constellation
+    const hrStar = HYG_STARS.find((s) => s.hr === hr);
+    if (!hrStar || hrStar.constellation !== abbr) continue;
     const hrPos = HR_TO_POS[hr];
     if (!hrPos) continue;
     const pos = toUnitSphere(hrPos[0], hrPos[1], hrPos[2]);
@@ -506,3 +508,21 @@ export function resolveNode(root: SpaceNode, path: string[]): SpaceNode {
   }
   return node;
 }
+
+// ── Async injection for dynamically loaded data (exoplanets) ─────────────
+
+let _treeVersion = 0;
+
+/** Current tree version — incremented on injection. */
+export function getTreeVersion(): number {
+  return _treeVersion;
+}
+
+/** Inject a top-level child into the cached galaxy tree (idempotent). */
+export function injectTopLevelChild(child: SpaceNode): void {
+  const tree = getGalaxyTree();
+  if (tree.children.some((c) => c.id === child.id)) return;
+  tree.children.push(child);
+  _treeVersion++;
+}
+

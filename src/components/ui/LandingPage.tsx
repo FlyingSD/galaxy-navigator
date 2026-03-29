@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { GalaxyMenuCanvas } from './GalaxyMenuCanvas';
 import { hasSavedSession } from '../../core/saveState';
+import { isMusicEnabled, setMusicEnabled, getUserSettings, setSetting } from '../../core/userSettings';
+import { getGraphicsOverride, setGraphicsOverride, getDetectedTier, getHardwareInfo } from '../../core/gpuTier';
 
 /* ── Twinkling stars data ── */
 const STARS = [
@@ -36,15 +38,20 @@ function getLandingAudio(): LandingAudioAPI | null {
 interface LandingPageProps {
   onEnter: () => void;
   onContinue: () => void;
+  /** Called immediately on "Продължи" click, BEFORE fade — pre-positions camera */
+  onContinueStart?: () => void;
   onShowHelp: () => void;
   sceneReady: boolean;
 }
 
-export function LandingPage({ onEnter, onContinue, onShowHelp, sceneReady }: LandingPageProps) {
+export function LandingPage({ onEnter, onContinue, onContinueStart, onShowHelp, sceneReady }: LandingPageProps) {
   const [exiting, setExiting] = useState(false);
   const [showReady, setShowReady] = useState(false);
   const [muted, setMuted] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [musicOn, setMusicOn] = useState(isMusicEnabled);
+  const [gfxOverride, setGfxOverride] = useState<number | null>(getGraphicsOverride);
   const starsRef = useRef<HTMLDivElement>(null);
   const mouseRef = useRef({ x: 0, y: 0, cx: 0, cy: 0 });
   const exitModeRef = useRef<'new' | 'continue'>('new');
@@ -60,10 +67,9 @@ export function LandingPage({ onEnter, onContinue, onShowHelp, sceneReady }: Lan
   const fadeOutAndExit = useCallback((mode: 'new' | 'continue') => {
     if (!showReady || exiting) return;
     exitModeRef.current = mode;
+    if (mode === 'continue' && onContinueStart) onContinueStart();
     setExiting(true);
-    const audio = getLandingAudio();
-    if (audio?.fadeOut) audio.fadeOut();
-  }, [showReady, exiting]);
+  }, [showReady, exiting, onContinueStart]);
 
   const handleEnter = useCallback(() => fadeOutAndExit('new'), [fadeOutAndExit]);
   const handleContinue = useCallback(() => fadeOutAndExit('continue'), [fadeOutAndExit]);
@@ -90,7 +96,7 @@ export function LandingPage({ onEnter, onContinue, onShowHelp, sceneReady }: Lan
   // Keyboard: Enter/Space
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (showAbout) return;
+      if (showAbout || showSettings) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         e.stopPropagation();
@@ -101,7 +107,7 @@ export function LandingPage({ onEnter, onContinue, onShowHelp, sceneReady }: Lan
     };
     window.addEventListener('keydown', handler, { capture: true });
     return () => window.removeEventListener('keydown', handler, { capture: true });
-  }, [handleEnter, handleContinue, hasSave, showAbout]);
+  }, [handleEnter, handleContinue, hasSave, showAbout, showSettings]);
 
   // Mouse parallax for stars
   useEffect(() => {
@@ -236,6 +242,13 @@ export function LandingPage({ onEnter, onContinue, onShowHelp, sceneReady }: Lan
 
               <button
                 className="landing-menu-item"
+                onClick={() => setShowSettings(true)}
+              >
+                Настройки
+              </button>
+
+              <button
+                className="landing-menu-item"
                 onClick={() => setShowAbout(true)}
               >
                 За проекта
@@ -263,6 +276,215 @@ export function LandingPage({ onEnter, onContinue, onShowHelp, sceneReady }: Lan
           >
             {muted ? '🔇' : '🔊'}
           </motion.button>
+
+          {/* Settings modal — white glass, galaxy visible through */}
+          <AnimatePresence>
+            {showSettings && (() => {
+              const hw = getHardwareInfo();
+              const toggleMusic = () => {
+                const val = !musicOn;
+                setMusicOn(val);
+                setMusicEnabled(val);
+                const audio = getLandingAudio();
+                if (audio?.gainNode) audio.gainNode.gain.value = val ? 0.4 : 0;
+                if (!val) setMuted(true); else setMuted(false);
+              };
+              const toggleStyle = (on: boolean) => ({
+                width: 38, height: 20, borderRadius: 10, position: 'relative' as const,
+                background: on ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.15)',
+                border: `1px solid ${on ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.15)'}`,
+                transition: 'all 0.3s ease',
+                boxShadow: on ? '0 0 10px rgba(255,255,255,0.1)' : 'none',
+              });
+              const knobStyle = (on: boolean) => ({
+                width: 14, height: 14, borderRadius: 7,
+                background: on ? '#fff' : 'rgba(255,255,255,0.35)',
+                position: 'absolute' as const, top: 2, left: on ? 20 : 2,
+                transition: 'all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                boxShadow: on ? '0 0 6px rgba(255,255,255,0.4)' : 'none',
+              });
+              const presets = [
+                { value: null, label: 'АВТО', badge: `НИВО ${getDetectedTier()}` },
+                { value: 1, label: 'НИСКО', badge: null },
+                { value: 2, label: 'СРЕДНО', badge: null },
+                { value: 3, label: 'ВИСОКО', badge: null },
+              ] as const;
+              return (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.3 }}
+                onClick={() => setShowSettings(false)}
+                style={{
+                  position: 'absolute', inset: 0, zIndex: 100,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  background: 'rgba(0,0,0,0.3)',
+                }}
+              >
+                <motion.div
+                  initial={{ opacity: 0, y: 30, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 15, scale: 0.97 }}
+                  transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                  onClick={e => e.stopPropagation()}
+                  style={{
+                    maxWidth: 520, width: '92%', maxHeight: '80vh',
+                    overflowY: 'auto',
+                    background: 'rgba(255,255,255,0.06)',
+                    backdropFilter: 'blur(16px) saturate(1.2)',
+                    WebkitBackdropFilter: 'blur(16px) saturate(1.2)',
+                    border: '1px solid rgba(255,255,255,0.12)',
+                    borderRadius: 12,
+                    color: 'rgba(255,255,255,0.85)',
+                    fontFamily: "'Outfit', system-ui, sans-serif",
+                    boxShadow: '0 32px 64px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08)',
+                  }}
+                >
+                  {/* Header */}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '24px 32px 0' }}>
+                    <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.2em', color: 'rgba(255,255,255,0.4)' }}>
+                      НАСТРОЙКИ
+                    </span>
+                    <button
+                      onClick={() => setShowSettings(false)}
+                      style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.3)', fontSize: 20, cursor: 'pointer', padding: '0 4px', transition: 'color 0.15s', fontFamily: "'Outfit', system-ui, sans-serif", lineHeight: 1 }}
+                      onMouseEnter={e => { e.currentTarget.style.color = 'rgba(255,255,255,0.7)'; }}
+                      onMouseLeave={e => { e.currentTarget.style.color = 'rgba(255,255,255,0.3)'; }}
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  {/* GPU info card */}
+                  <div style={{ margin: '20px 32px 0', padding: '16px 20px', borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                    <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.15em', color: 'rgba(255,255,255,0.3)', marginBottom: 10 }}>ХАРДУЕР</div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 24px' }}>
+                      <div>
+                        <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)', letterSpacing: '0.05em' }}>GPU</div>
+                        <div style={{ fontSize: 13, fontWeight: 500, color: 'rgba(255,255,255,0.8)', marginTop: 2 }}>{hw.gpu}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)', letterSpacing: '0.05em' }}>ПРЕПОРЪКА</div>
+                        <div style={{ fontSize: 13, fontWeight: 600, color: '#fac329', marginTop: 2 }}>{hw.tierLabel}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)', letterSpacing: '0.05em' }}>ДИСПЛЕЙ</div>
+                        <div style={{ fontSize: 13, fontWeight: 500, color: 'rgba(255,255,255,0.8)', marginTop: 2 }}>{hw.resolution} @{hw.dpr}x</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)', letterSpacing: '0.05em' }}>СИСТЕМА</div>
+                        <div style={{ fontSize: 13, fontWeight: 500, color: 'rgba(255,255,255,0.8)', marginTop: 2 }}>{hw.ram ? `${hw.ram} GB RAM` : '—'}{hw.cores ? ` · ${hw.cores} ядра` : ''}</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Disclaimer */}
+                  <div style={{ margin: '10px 32px 0', fontSize: 10, lineHeight: 1.5, color: 'rgba(255,255,255,0.2)' }}>
+                    Стойностите за RAM са приблизителни — браузърите ограничават достъпа до хардуерна информация.
+                  </div>
+
+                  {/* Divider */}
+                  <div style={{ margin: '20px 32px 0', height: 1, background: 'rgba(255,255,255,0.06)' }} />
+
+                  {/* ── Graphics ── */}
+                  <div style={{ padding: '20px 32px 0' }}>
+                    <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.15em', color: 'rgba(255,255,255,0.3)', marginBottom: 14 }}>КАЧЕСТВО</div>
+
+                    {/* Preset row */}
+                    <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
+                      {presets.map(opt => {
+                        const sel = gfxOverride === opt.value;
+                        return (
+                          <button
+                            key={String(opt.value)}
+                            onClick={() => { setGfxOverride(opt.value); setGraphicsOverride(opt.value); }}
+                            style={{
+                              flex: 1, padding: '10px 0', borderRadius: 6, cursor: 'pointer',
+                              fontFamily: "'Outfit', system-ui, sans-serif",
+                              fontSize: 11, fontWeight: 600, letterSpacing: '0.08em',
+                              background: sel ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.03)',
+                              border: `1px solid ${sel ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.06)'}`,
+                              color: sel ? '#fff' : 'rgba(255,255,255,0.4)',
+                              transition: 'all 0.2s',
+                              boxShadow: sel ? '0 0 16px rgba(255,255,255,0.05), inset 0 1px 0 rgba(255,255,255,0.1)' : 'none',
+                              position: 'relative',
+                            }}
+                          >
+                            {opt.label}
+                            {opt.badge && sel && (
+                              <span style={{ display: 'block', fontSize: 8, fontWeight: 500, color: '#fac329', marginTop: 2, letterSpacing: '0.1em' }}>
+                                {opt.badge}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Fine-grained toggles */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      {([
+                        { key: 'bloom' as const, label: 'Bloom', desc: 'Сияние около ярки обекти' },
+                        { key: 'postProcessing' as const, label: 'Пост-обработка', desc: 'Визуални ефекти (bloom, цветова корекция)' },
+                        { key: 'starLabels' as const, label: 'Имена на звезди', desc: 'Текстови етикети в галактиката' },
+                        { key: 'constellationLines' as const, label: 'Съзвездия', desc: 'Линии между звездите' },
+                      ]).map(item => {
+                        const userS = getUserSettings();
+                        const on = userS[item.key];
+                        return (
+                          <div
+                            key={item.key}
+                            onClick={() => setSetting(item.key, !on)}
+                            style={{
+                              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                              cursor: 'pointer', padding: '9px 16px', borderRadius: 6,
+                              background: 'rgba(255,255,255,0.02)',
+                              border: '1px solid rgba(255,255,255,0.04)',
+                              transition: 'background 0.15s',
+                            }}
+                            onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.05)'; }}
+                            onMouseLeave={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.02)'; }}
+                          >
+                            <div>
+                              <div style={{ fontSize: 13, fontWeight: 500, color: 'rgba(255,255,255,0.7)' }}>{item.label}</div>
+                              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.25)', marginTop: 1 }}>{item.desc}</div>
+                            </div>
+                            <div style={toggleStyle(on)}><div style={knobStyle(on)} /></div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Divider */}
+                  <div style={{ margin: '20px 32px 0', height: 1, background: 'rgba(255,255,255,0.06)' }} />
+
+                  {/* ── Audio ── */}
+                  <div style={{ padding: '20px 32px' }}>
+                    <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.15em', color: 'rgba(255,255,255,0.3)', marginBottom: 14 }}>АУДИО</div>
+
+                    <div
+                      onClick={toggleMusic}
+                      style={{
+                        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                        cursor: 'pointer', padding: '10px 16px', borderRadius: 6,
+                        background: 'rgba(255,255,255,0.03)',
+                        border: '1px solid rgba(255,255,255,0.06)',
+                        transition: 'background 0.15s',
+                      }}
+                      onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.06)'; }}
+                      onMouseLeave={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.03)'; }}
+                    >
+                      <span style={{ fontSize: 13, fontWeight: 500, color: 'rgba(255,255,255,0.7)' }}>Музика</span>
+                      <div style={toggleStyle(musicOn)}><div style={knobStyle(musicOn)} /></div>
+                    </div>
+                  </div>
+                </motion.div>
+              </motion.div>
+              );
+            })()}
+          </AnimatePresence>
 
           {/* About modal */}
           <AnimatePresence>
@@ -358,22 +580,13 @@ export function LandingPage({ onEnter, onContinue, onShowHelp, sceneReady }: Lan
                     и да не спи.
                   </p>
 
-                  {/* Data + license */}
+                  {/* Sources */}
                   <div style={{
                     fontSize: 11, lineHeight: 1.6, color: 'rgba(255,255,255,0.3)',
                     marginTop: 20, paddingTop: 16,
                     borderTop: '1px solid rgba(255,255,255,0.06)',
                   }}>
-                    <p style={{ marginBottom: 4 }}>
-                      Данни: NASA, JPL Horizons, HYG Star Catalog, ESA Gaia DR3, NASA Exoplanet Archive
-                    </p>
-                    <p style={{ marginBottom: 4 }}>
-                      Шейдъри: Cosmos Journeyer (AGPL-3.0)
-                    </p>
-                    <p style={{ marginBottom: 4 }}>
-                      Код: Claude (Anthropic) · Визуали: Gemini (Google) · Музика: Suno
-                    </p>
-                    <p>Лиценз: AGPL-3.0 · Отворен код</p>
+                    <p>Източници: NASA · ESA · Wikipedia</p>
                   </div>
 
                   <button

@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { useAppStore } from '../stores/useAppStore';
 import { useMinimapStore, isPointerOverGlobe } from '../stores/useMinimapStore';
 import { worldOffset, cameraQuat, dragState, flightState } from '../core/floatingOrigin';
-import { restoredFromSave, clearRestoredFlag } from '../core/saveState';
+import { consumePendingRestore } from '../core/saveState';
+import { startAmbientMusic } from '../core/ambientMusic';
 import type { CameraState } from '../core/types';
 import {
   localDistance,
@@ -42,6 +43,9 @@ const _introPos = new THREE.Vector3();
 const _introLookDir = new THREE.Vector3();
 let _introTime = 0;
 
+// ── Intro center (origin for "new", saved offset for "continue") ──
+const _introCenter = new THREE.Vector3();
+
 // Mouse rotation sensitivity
 const ROTATE_SPEED = 0.003;
 
@@ -54,14 +58,14 @@ const REF_DT = 1 / 60;
 /** Below this threshold, snap velocity to zero to avoid micro-drift */
 const ROT_EPSILON = 1e-5;
 
-/** Skip intro animation when restored from save — sets cameraState to idle */
-function handleIntroSkip(refs: CameraRefs, camera: THREE.Camera): boolean {
-  if (!restoredFromSave) return false;
-  clearRestoredFlag();
-  refs.cameraState.current = 'idle';
-  camera.position.set(0, 0, 0);
-  camera.quaternion.copy(cameraQuat);
-  return true;
+/** Called once on the first intro frame after appEntered — sets fly-in center */
+function initIntroTarget(): void {
+  const offset = consumePendingRestore();
+  if (offset) {
+    _introCenter.set(offset[0], offset[1], offset[2]);
+  } else {
+    _introCenter.set(0, 0, 0);
+  }
 }
 
 export function CameraController() {
@@ -103,11 +107,16 @@ export function CameraController() {
     const canvas = document.querySelector('canvas');
     if (!canvas) return;
 
-    /** Stop intro orbit on first user interaction */
+    /** Stop intro orbit on first user interaction + transition audio */
     const stopIntro = () => {
-      if (refs.cameraState.current === 'intro') {
-        refs.cameraState.current = 'idle';
-      }
+      if (refs.cameraState.current !== 'intro') return;
+      refs.cameraState.current = 'idle';
+      // Fade out landing music — user took control
+      const audio = (window as unknown as Record<string, unknown>).__landingAudio as
+        { fadeOut?: () => void } | undefined;
+      if (audio?.fadeOut) audio.fadeOut();
+      // Start ambient music (10s silence → fade-in)
+      startAmbientMusic();
     };
 
     const onPointerDown = (e: PointerEvent) => {
@@ -289,7 +298,7 @@ export function CameraController() {
 
     if (useAppStore.getState().activeScene.type === 'spacecraft-detail') return;
 
-    // ── Intro: phase 1 = Bezier fly-in, phase 2 = slow orbit ──
+    // ── Intro: phase 1 = Bezier fly-in, phase 2 = orbit OR settle ──
     if (refs.cameraState.current === 'intro') {
       // Don't start fly-in until LandingPage is dismissed
       if (!useAppStore.getState().appEntered) {
@@ -298,13 +307,13 @@ export function CameraController() {
         return;
       }
 
-      // Skip intro when restored from saved session — jump straight to idle
-      if (handleIntroSkip(refs, camera)) return;
+      // First frame: decide fly-in target (origin or saved position)
+      if (_introTime === 0) initIntroTarget();
 
       _introTime += dt;
 
       if (_introTime < INTRO_FLY_DURATION) {
-        // Phase 1: fly-in along cubic Bezier with ease-out
+        // Phase 1: fly-in along cubic Bezier (offset by _introCenter)
         const raw = _introTime / INTRO_FLY_DURATION;
         const t = 1 - (1 - raw) * (1 - raw); // quadratic ease-out
         const u = 1 - t;
@@ -317,20 +326,28 @@ export function CameraController() {
           uuu * _introP0.y + 3 * uu * t * _introP1.y + 3 * u * tt * _introP2.y + ttt * _introP3.y,
           uuu * _introP0.z + 3 * uu * t * _introP1.z + 3 * u * tt * _introP2.z + ttt * _introP3.z,
         );
-        worldOffset.copy(_introPos);
+        worldOffset.copy(_introPos).add(_introCenter);
+
+        // Look toward center
+        _introLookDir.subVectors(_introCenter, worldOffset).normalize();
+        cameraQuat.setFromUnitVectors(_forward.set(0, 0, -1), _introLookDir);
       } else {
-        // Phase 2: slow orbit around Y axis
+        // Phase 2: slow orbit around _introCenter (origin for new, saved pos for continue)
+        const rx = worldOffset.x - _introCenter.x;
+        const rz = worldOffset.z - _introCenter.z;
         const angle = INTRO_ORBIT_SPEED * dt;
         const cos = Math.cos(angle);
         const sin = Math.sin(angle);
-        const ox = worldOffset.x * cos + worldOffset.z * sin;
-        const oz = -worldOffset.x * sin + worldOffset.z * cos;
-        worldOffset.set(ox, INTRO_Y, oz);
-      }
+        worldOffset.set(
+          _introCenter.x + rx * cos + rz * sin,
+          _introCenter.y + INTRO_Y,
+          _introCenter.z - rx * sin + rz * cos,
+        );
 
-      // Always look toward origin
-      _introLookDir.set(-worldOffset.x, -worldOffset.y, -worldOffset.z).normalize();
-      cameraQuat.setFromUnitVectors(_forward.set(0, 0, -1), _introLookDir);
+        // Look toward center
+        _introLookDir.subVectors(_introCenter, worldOffset).normalize();
+        cameraQuat.setFromUnitVectors(_forward.set(0, 0, -1), _introLookDir);
+      }
 
       camera.position.set(0, 0, 0);
       camera.quaternion.copy(cameraQuat);

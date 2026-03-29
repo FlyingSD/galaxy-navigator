@@ -4,11 +4,12 @@ import { usePanelStore } from '../../stores/usePanelStore';
 import { useAppStore } from '../../stores/useAppStore';
 import { StellarCodex, type CodexMeta } from './StellarCodex';
 import { flyToTarget } from '../../core/flyTo';
-import { flyToConstellation, flyToBrightStar } from '../../core/navigationHandlers';
+import { flyToConstellation, flyToBrightStar, flyToSystem } from '../../core/navigationHandlers';
+import { getAllSystemsCached } from '../../data/exoplanetLoader';
 import { PLANETS } from '../../data/planets';
 import { planetPositions } from '../../core/planetPositions';
 import { BRIGHT_STARS } from '../../data/brightStars';
-import { HR_TO_SYSTEM } from '../../data/starSystems';
+import { STAR_SYSTEMS, HR_TO_SYSTEM } from '../../data/starSystems';
 import { CONSTELLATION_NAMES_BG } from '../../data/constellationNames';
 import { SPACECRAFT } from '../../components/Satellites';
 import { getGalaxyTree, type SpaceNode } from '../../core/spaceTree';
@@ -29,13 +30,35 @@ const CHIP_ICONS: Record<string, string> = {
 const CHIP_TYPE_MAP: Record<string, 'planet' | 'star' | 'constellation' | 'dso'> = {
   star: 'star', system: 'star', planet: 'planet',
   nebula: 'dso', dso: 'dso', constellation: 'constellation',
+  info: 'dso', galaxy: 'dso',
+};
+
+const RGB_BACK: Record<string, [number, number, number]> = {
+  constellation: [232, 168, 64], system: [62, 218, 224], star: [232, 168, 64],
+  planet: [74, 222, 128], nebula: [224, 96, 85], dso: [224, 96, 85],
+  info: [62, 218, 224], galaxy: [170, 102, 255],
 };
 
 /** Check if an object can be flown to in 3D */
 function isFlyable(type: string, label: string): boolean {
   if (type === 'sun' || label === 'Слънце') return true;
+  if (label === 'Слънчева система') return true;
   if (type === 'planet' && PLANETS.some((p) => p.nameBg === label || p.name === label)) return true;
-  if (type === 'star' && BRIGHT_STARS.some((s) => s.nameBg === label || s.name === label)) return true;
+  // Stars: bright stars are always flyable, and any star with a system link
+  if (type === 'star') {
+    if (BRIGHT_STARS.some((s) => s.nameBg === label || s.name === label)) return true;
+    // Star systems (curated) — label matches system nameBg
+    for (const sys of Object.values(STAR_SYSTEMS)) {
+      if (sys.nameBg === label || sys.name === label) return true;
+    }
+    // Any star from SpaceTree constellation children — they have 3D positions, can fly
+    const node = findNodeByLabel(label);
+    if (node && (node.type === 'star' || node.type === 'system')) return true;
+    // NASA exoplanet systems (4500+)
+    const cached = getAllSystemsCached();
+    if (cached?.some((s) => s.nameBg === label || s.name === label)) return true;
+    return false;
+  }
   if (type === 'constellation') {
     return Object.values(CONSTELLATION_NAMES_BG).includes(label) || Object.keys(CONSTELLATION_NAMES_BG).includes(label);
   }
@@ -56,42 +79,36 @@ function findNodeByLabel(label: string): SpaceNode | null {
   return null;
 }
 
+/** Find the parent of a node in SpaceTree (DFS) */
+function findParentByLabel(label: string): SpaceNode | null {
+  const tree = getGalaxyTree();
+  const stack: [SpaceNode, SpaceNode | null][] = [[tree, null]];
+  while (stack.length > 0) {
+    const [node, parent] = stack.pop()!;
+    if (node.nameBg === label || node.name === label) return parent;
+    for (const child of node.children) stack.push([child, node]);
+  }
+  return null;
+}
+
 export function DetailPanel() {
   const selectedObject = usePanelStore((s) => s.selectedObject);
   const codexState = usePanelStore((s) => s.panels.codex);
   const [meta, setMeta] = useState<CodexMeta>({ thumbnail: null, subtitle: null });
   const handleMeta = useCallback((m: CodexMeta) => setMeta(m), []);
 
-  // History stack for chip navigation (back button)
-  const historyRef = useRef<typeof selectedObject[]>([]);
-  const prevLabelRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!selectedObject) {
-      historyRef.current = [];
-      prevLabelRef.current = null;
-      return;
-    }
-    // Push previous object to history when label changes (chip navigation)
-    if (prevLabelRef.current && prevLabelRef.current !== selectedObject.label) {
-      const prev = historyRef.current;
-      // Find the previous selectedObject in panel store history
-      const prevObj = { ...selectedObject, label: prevLabelRef.current };
-      // Only push if not already the same as top of stack
-      if (prev.length === 0 || prev[prev.length - 1]?.label !== prevLabelRef.current) {
-        historyRef.current = [...prev, prevObj].slice(-10); // max 10 deep
-      }
-    }
-    prevLabelRef.current = selectedObject.label;
-  }, [selectedObject]);
+  // Parent-based back navigation (tree hierarchy, not browser history)
+  const parentNode = useMemo(
+    () => selectedObject ? findParentByLabel(selectedObject.label) : null,
+    [selectedObject],
+  );
 
   const handleBack = useCallback(() => {
-    const stack = historyRef.current;
-    if (stack.length === 0) return;
-    const prev = stack[stack.length - 1];
-    historyRef.current = stack.slice(0, -1);
-    prevLabelRef.current = prev?.label ?? null; // prevent re-pushing
-    if (prev) usePanelStore.getState().selectObject(prev);
-  }, []);
+    if (!parentNode) return;
+    const type = CHIP_TYPE_MAP[parentNode.type] ?? 'dso';
+    const rgb = RGB_BACK[parentNode.type] ?? [62, 218, 224] as [number, number, number];
+    usePanelStore.getState().selectObject({ label: parentNode.nameBg, type, rgb });
+  }, [parentNode]);
 
   // Track whether the slide-in animation has already played (BUG #15).
   const hasAnimatedRef = useRef(false);
@@ -117,41 +134,77 @@ export function DetailPanel() {
     // - Constellation from star-detail: swapToGalaxy first
 
     if (objType === 'star') {
+      // 1. Try bright stars (have 3D position + HR)
       const star = BRIGHT_STARS.find((s) => s.nameBg === objLabel || s.name === objLabel);
       if (star) {
-        // Star-to-star: direct hop. Other detail views: swap first.
         if (!instant && (scene === 'constellation-detail' || (scene === 'star-detail' && !HR_TO_SYSTEM[star.hr]))) {
           store.swapToGalaxy();
         }
         flyToBrightStar(star.position, star.hr, instant);
         return;
       }
+      // 2. Try curated star systems by name
+      for (const [sysId, sys] of Object.entries(STAR_SYSTEMS)) {
+        if (sys.nameBg === objLabel || sys.name === objLabel) {
+          const hr = Object.entries(HR_TO_SYSTEM).find(([, id]) => id === sysId)?.[0];
+          if (hr) {
+            const bStar = BRIGHT_STARS.find((s) => s.hr === Number(hr));
+            if (bStar) {
+              if (!instant && scene !== 'galaxy' && scene !== 'star-detail') store.swapToGalaxy();
+              flyToBrightStar(bStar.position, bStar.hr, instant);
+              return;
+            }
+          }
+        }
+      }
+      // 3. NASA exoplanet systems (4500+)
+      const allSystems = getAllSystemsCached();
+      if (allSystems) {
+        const nasaSys = allSystems.find((s) => s.nameBg === objLabel || s.name === objLabel);
+        if (nasaSys) {
+          flyToSystem(nasaSys);
+          return;
+        }
+      }
+    }
+
+    // "Слънчева система" — fly to solar system overview
+    if (objLabel === 'Слънчева система') {
+      const needsReturn = scene !== 'galaxy';
+      if (needsReturn && instant) store.swapToGalaxy();
+      flyToTarget({ position: new THREE.Vector3(0, 60, 160), lookAt: new THREE.Vector3(0, 0, 0), label: 'Слънчева система', instant, returnToGalaxy: needsReturn && !instant });
+      return;
     }
 
     if (objType === 'constellation') {
-      if (!instant && scene !== 'galaxy') store.swapToGalaxy();
+      const needsReturn = scene !== 'galaxy';
+      if (needsReturn && instant) store.swapToGalaxy();
       flyToConstellation(objLabel, instant);
       return;
     }
 
     if (objType === 'planet') {
-      if (!instant && scene !== 'galaxy') store.swapToGalaxy();
       const planet = PLANETS.find((p) => p.nameBg === objLabel || p.name === objLabel);
       if (planet) {
+        const needsReturn = scene !== 'galaxy';
+        if (needsReturn && instant) store.swapToGalaxy();
         store.selectPlanet(planet);
         const realPos = planetPositions.get(planet.name);
+        // Set initial cameraTarget so Planet.tsx follow doesn't cancel (it checks cameraTarget != null)
+        if (realPos) store.setCameraTarget(realPos, planet.radius);
         const pos = realPos
           ? new THREE.Vector3(realPos.x, planet.radius * 2.5, realPos.z + planet.radius * 4)
           : new THREE.Vector3(0, planet.radius * 2, planet.distance + planet.radius * 3);
         const lookAt = realPos?.clone() ?? new THREE.Vector3(0, 0, planet.distance);
-        flyToTarget({ position: pos, lookAt, label: planet.nameBg ?? planet.name, instant });
+        flyToTarget({ position: pos, lookAt, label: planet.nameBg ?? planet.name, instant, returnToGalaxy: needsReturn && !instant });
         return;
       }
     }
 
     if (objType === 'sun' || objLabel === 'Слънце') {
-      if (!instant && scene !== 'galaxy') store.swapToGalaxy();
-      flyToTarget({ position: new THREE.Vector3(0, 5, 20), label: 'Слънце', instant });
+      const needsReturn = scene !== 'galaxy';
+      if (needsReturn && instant) store.swapToGalaxy();
+      flyToTarget({ position: new THREE.Vector3(0, 5, 20), label: 'Слънце', instant, returnToGalaxy: needsReturn && !instant });
       return;
     }
 
@@ -261,7 +314,7 @@ export function DetailPanel() {
       </div>
 
       {/* Related items chips — shows children of current node */}
-      <RelatedChips label={label} rgb={rgb} onBack={historyRef.current.length > 0 ? handleBack : undefined} backLabel={historyRef.current[historyRef.current.length - 1]?.label} />
+      <RelatedChips label={label} rgb={rgb} onBack={parentNode ? handleBack : undefined} backLabel={parentNode?.nameBg} />
 
       {/* Navigation buttons — fly / teleport (only for flyable objects) */}
       {isFlyable(selectedObject.type, label) && <div style={{ display: 'flex', gap: 8, padding: '0 20px 14px', flexShrink: 0 }}>

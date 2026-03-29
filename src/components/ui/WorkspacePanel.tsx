@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useRef } from 'react';
 import { usePanelStore } from '../../stores/usePanelStore';
 import { useAppStore } from '../../stores/useAppStore';
 import { flyToTarget } from '../../core/flyTo';
@@ -6,6 +6,8 @@ import { PLANETS, SUN_DATA, type PlanetData, type MoonData } from '../../data/pl
 import { NEBULAE } from '../../data/nebulae';
 import { MISSIONS, type Mission } from './MissionsContent';
 import { CONSTELLATION_NAMES_BG } from '../../data/constellationNames';
+import { STAR_SYSTEMS } from '../../data/starSystems';
+import { BRIGHT_NAMES_BG } from '../../data/brightStars';
 import { planetPositions } from '../../core/planetPositions';
 import * as THREE from 'three';
 
@@ -439,28 +441,33 @@ function buildTree(): TreeNode[] {
 
 // ── Tree node component ─────────────────────────────────────────────────────
 
-function TreeNodeRow({ node, depth, expanded, onToggle, onFillConverter }: {
+function TreeNodeRow({ node, depth, expanded, onToggle, onFillConverter, highlightedNode }: {
   node: TreeNode;
   depth: number;
   expanded: Set<string>;
   onToggle: (id: string) => void;
   onFillConverter: (conv: { value: number; unit: string; converter: ConverterType }) => void;
+  highlightedNode: string | null;
 }) {
   const hasChildren = node.children && node.children.length > 0;
   const isExpanded = expanded.has(node.id);
+  const isHighlighted = highlightedNode === node.id;
   const indent = depth * 20;
 
   return (
     <>
       {/* Node row */}
       <div
+        data-tree-id={node.id}
         style={{
           display: 'flex', alignItems: 'center', gap: 6,
           padding: '4px 8px 4px 0',
           paddingLeft: indent + 8,
+          background: isHighlighted ? 'rgba(62,218,224,0.12)' : undefined,
+          borderLeft: isHighlighted ? '3px solid rgba(62,218,224,0.6)' : '3px solid transparent',
           cursor: hasChildren || node.onSelect ? 'pointer' : 'default',
           borderRadius: 3,
-          transition: 'background 0.1s',
+          transition: 'background 0.3s, border-color 0.3s',
         }}
         onClick={() => {
           if (hasChildren) onToggle(node.id);
@@ -566,6 +573,7 @@ function TreeNodeRow({ node, depth, expanded, onToggle, onFillConverter }: {
           expanded={expanded}
           onToggle={onToggle}
           onFillConverter={onFillConverter}
+          highlightedNode={highlightedNode}
         />
       ))}
     </>
@@ -760,6 +768,195 @@ function ConverterWidget({ def, fromValue, fromUnit, toUnit, onFromValueChange, 
   );
 }
 
+// ── Autocomplete Search ─────────────────────────────────────────────────────
+
+interface SearchEntry {
+  label: string;
+  /** Secondary text (type, catalog, etc.) */
+  detail: string;
+  icon: string;
+  /** Category color */
+  color: string;
+  /** Tree node ID to expand + highlight */
+  treeId?: string;
+  /** Auto-fill converter with this value */
+  convertible?: { value: number; unit: string; converter: ConverterType };
+}
+
+function buildSearchIndex(): SearchEntry[] {
+  const entries: SearchEntry[] = [];
+
+  // Sun
+  entries.push({
+    label: SUN_DATA.nameBg, detail: 'Звезда', icon: '☀', color: '#3edae0',
+    treeId: 'sun',
+    convertible: { value: SUN_DATA.radiusKm, unit: 'km', converter: 'distance' },
+  });
+
+  // Planets + moons
+  for (const planet of PLANETS) {
+    entries.push({
+      label: planet.nameBg, detail: planet.info.type, icon: '●', color: '#3edae0',
+      treeId: `planet-${planet.name}`,
+      convertible: { value: planet.semiMajorAxisAU, unit: 'au', converter: 'distance' },
+    });
+    for (const moon of planet.moons) {
+      entries.push({
+        label: moon.nameBg, detail: `Луна на ${planet.nameBg}`, icon: '○', color: '#3edae0',
+        treeId: `moon-${planet.name}-${moon.name}`,
+        convertible: { value: moon.orbitRadiusKm, unit: 'km', converter: 'distance' },
+      });
+    }
+  }
+
+  // Constellations
+  for (const [abbr, nameBg] of Object.entries(CONSTELLATION_NAMES_BG)) {
+    if (/[12]$/.test(abbr)) continue;
+    entries.push({
+      label: nameBg, detail: 'Съзвездие', icon: '⋆', color: '#e8a840',
+      treeId: `const-${abbr}`,
+    });
+  }
+
+  // Nebulae
+  for (const neb of NEBULAE) {
+    entries.push({
+      label: neb.nameBg, detail: neb.catalog, icon: '◎', color: '#e06055',
+      treeId: `neb-${neb.id}`,
+      convertible: { value: neb.distancePc, unit: 'pc', converter: 'distance' },
+    });
+  }
+
+  // Missions
+  for (const m of MISSIONS) {
+    entries.push({
+      label: m.nameBg, detail: `${m.agency} · ${m.target}`, icon: '▸', color: '#4ade80',
+      treeId: `mission-${m.id}`,
+    });
+  }
+
+  // Star systems
+  for (const sys of Object.values(STAR_SYSTEMS)) {
+    entries.push({
+      label: sys.nameBg, detail: `${sys.distanceLy.toFixed(1)} св.г.`, icon: '✦', color: '#3edae0',
+      convertible: { value: sys.distance, unit: 'pc', converter: 'distance' },
+    });
+  }
+
+  // Bright stars
+  for (const [, nameBg] of Object.entries(BRIGHT_NAMES_BG)) {
+    if (entries.some(e => e.label === nameBg)) continue;
+    entries.push({
+      label: nameBg, detail: 'Ярка звезда', icon: '★', color: '#3edae0',
+    });
+  }
+
+  return entries;
+}
+
+function AutocompleteSearch({ onSelect }: {
+  onSelect: (entry: SearchEntry) => void;
+}) {
+  const index = useMemo(() => buildSearchIndex(), []);
+  const [query, setQuery] = useState('');
+  const [focused, setFocused] = useState(false);
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const results = useMemo(() => {
+    if (!query.trim()) return [];
+    const q = query.toLowerCase();
+    return index
+      .filter(e => e.label.toLowerCase().includes(q) || e.detail.toLowerCase().includes(q))
+      .slice(0, 8);
+  }, [query, index]);
+
+  const handleSelect = useCallback((entry: SearchEntry) => {
+    onSelect(entry);
+    setQuery('');
+    inputRef.current?.blur();
+  }, [onSelect]);
+
+  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedIdx(i => Math.min(i + 1, results.length - 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedIdx(i => Math.max(i - 1, 0));
+    } else if (e.key === 'Enter' && results[selectedIdx]) {
+      e.preventDefault();
+      handleSelect(results[selectedIdx]);
+    } else if (e.key === 'Escape') {
+      setQuery('');
+      inputRef.current?.blur();
+    }
+  }, [results, selectedIdx, handleSelect]);
+
+  const showDropdown = focused && results.length > 0;
+
+  return (
+    <div style={{ position: 'relative' }}>
+      <input
+        ref={inputRef}
+        type="text"
+        value={query}
+        onChange={(e) => { setQuery(e.target.value); setSelectedIdx(0); }}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setTimeout(() => setFocused(false), 150)}
+        onKeyDown={handleKeyDown}
+        placeholder="Търси планета, звезда, мисия..."
+        style={{
+          background: 'rgba(255,255,255,0.05)',
+          border: '1px solid rgba(255,255,255,0.08)',
+          borderRadius: 4, padding: '6px 12px',
+          color: '#ddd', fontSize: 13, width: 280,
+          fontFamily: "'Outfit', system-ui, sans-serif",
+          outline: 'none',
+        }}
+      />
+
+      {/* Dropdown results */}
+      {showDropdown && (
+        <div style={{
+          position: 'absolute', top: '100%', left: 0, right: 0,
+          marginTop: 4,
+          background: 'rgba(10,12,18,0.98)',
+          border: '1px solid rgba(255,255,255,0.1)',
+          borderRadius: 6,
+          boxShadow: '0 8px 32px rgba(0,0,0,0.6)',
+          zIndex: 100,
+          overflow: 'hidden',
+        }}>
+          {results.map((entry, i) => (
+            <div
+              key={`${entry.label}-${entry.detail}`}
+              onClick={() => handleSelect(entry)}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 10,
+                padding: '8px 14px',
+                cursor: 'pointer',
+                background: i === selectedIdx ? 'rgba(62,218,224,0.08)' : 'none',
+                borderBottom: i < results.length - 1 ? '1px solid rgba(255,255,255,0.04)' : 'none',
+                transition: 'background 0.1s',
+              }}
+              onMouseEnter={() => setSelectedIdx(i)}
+            >
+              <span style={{ fontSize: 14, width: 20, textAlign: 'center', color: entry.color, opacity: 0.7 }}>
+                {entry.icon}
+              </span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 13, color: '#eee', fontWeight: 500 }}>{entry.label}</div>
+                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{entry.detail}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Main WorkspacePanel ─────────────────────────────────────────────────────
 
 export function WorkspacePanel() {
@@ -825,8 +1022,51 @@ export function WorkspacePanel() {
     updateConverter(conv.converter, { fromValue: String(conv.value), fromUnit: conv.unit });
   }, [updateConverter]);
 
-  // Search
-  const [search, setSearch] = useState('');
+  // Highlighted node from search
+  const [highlightedNode, setHighlightedNode] = useState<string | null>(null);
+
+  // Search select → expand tree + highlight + fill converter
+  const handleSearchSelect = useCallback((entry: SearchEntry) => {
+    // 1. Expand tree path
+    if (entry.treeId) {
+      setExpanded(prev => {
+        const next = new Set(prev);
+        const id = entry.treeId!;
+        if (id.startsWith('planet-') || id === 'sun') next.add('solar-system');
+        if (id.startsWith('moon-')) {
+          next.add('solar-system');
+          const parts = id.split('-');
+          if (parts.length >= 2) next.add(`planet-${parts[1]}`);
+        }
+        if (id.startsWith('const-')) next.add('constellations');
+        if (id.startsWith('neb-')) next.add('deep-space');
+        if (id.startsWith('mission-')) {
+          next.add('missions');
+          next.add('missions-active');
+          next.add('missions-completed');
+          next.add('missions-planned');
+        }
+        return next;
+      });
+      // 2. Highlight
+      setHighlightedNode(entry.treeId);
+      // Clear highlight after 3s
+      setTimeout(() => setHighlightedNode(null), 3000);
+      // 3. Scroll to element
+      setTimeout(() => {
+        const el = document.querySelector(`[data-tree-id="${entry.treeId}"]`);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 50);
+    }
+    // 4. Fill converter
+    if (entry.convertible) {
+      setActiveConverter(entry.convertible.converter);
+      updateConverter(entry.convertible.converter, {
+        fromValue: String(entry.convertible.value),
+        fromUnit: entry.convertible.unit,
+      });
+    }
+  }, [updateConverter]);
 
   // Don't render when atlas is not open
   if (atlasState !== 'open') return null;
@@ -863,23 +1103,8 @@ export function WorkspacePanel() {
             fontFamily: "'JetBrains Mono', monospace",
           }}>РАБОТЕН ПЛОТ</span>
 
-          {/* Search */}
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Търси..."
-            style={{
-              background: 'rgba(255,255,255,0.05)',
-              border: '1px solid rgba(255,255,255,0.08)',
-              borderRadius: 3, padding: '4px 10px',
-              color: '#ddd', fontSize: 12, width: 180,
-              fontFamily: "'Outfit', system-ui, sans-serif",
-              outline: 'none',
-            }}
-            onFocus={(e) => { e.currentTarget.style.borderColor = 'rgba(62,218,224,0.3)'; }}
-            onBlur={(e) => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)'; }}
-          />
+          {/* Autocomplete search */}
+          <AutocompleteSearch onSelect={handleSearchSelect} />
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -922,6 +1147,7 @@ export function WorkspacePanel() {
               expanded={expanded}
               onToggle={handleToggle}
               onFillConverter={handleFillConverter}
+              highlightedNode={highlightedNode}
             />
           ))}
         </div>

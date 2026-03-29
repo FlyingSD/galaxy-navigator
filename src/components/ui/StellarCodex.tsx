@@ -14,6 +14,8 @@ import { STAR_SYSTEMS } from '../../data/starSystems';
 import { BRIGHT_NAMES_BG } from '../../data/brightStars';
 import { enrichMission, fetchSmallBody, fetchNasaImages, fetchExoplanetDetails, type NasaImage } from '../../services/nasaService';
 import { BG_TO_COSMIC_KEY } from '../../data/cosmicNamesBg';
+import { stars as HYG_STARS, starDistanceLy } from '../../core/starPositions';
+import { bvToTemperature, temperatureToSpectralFull, estimateRadius, estimateMass } from '../../lib/stellarPhysics';
 import { AnimatedDashedLine } from './HudAnimations';
 import { ImageLightbox } from './ImageLightbox';
 
@@ -67,7 +69,7 @@ export function StellarCodex({ title, onMeta }: { title?: string; onMeta?: (meta
     if (activeTab !== 'gallery' || galleryFetched.current || !label) return;
     galleryFetched.current = true;
     setGalleryLoading(true);
-    void fetchNasaImages(label, 12).then((imgs) => {
+    void fetchNasaImages(resolveNasaQuery(label), 12).then((imgs) => {
       setGalleryImages(imgs);
       setGalleryLoading(false);
     }).catch(() => setGalleryLoading(false));
@@ -155,7 +157,7 @@ export function StellarCodex({ title, onMeta }: { title?: string; onMeta?: (meta
 
         // NASA Image Library — fill thumbnail if still missing
         if (!current.thumbnail) {
-          const images = await fetchNasaImages(label, 1);
+          const images = await fetchNasaImages(resolveNasaQuery(label), 1);
           if (!cancelled && images.length > 0 && images[0].thumbnailUrl) {
             current = { ...current, thumbnail: images[0].thumbnailUrl };
             setData(current);
@@ -556,6 +558,37 @@ function resolveToId(label: string): string {
   return label.toLowerCase().replace(/\s+/g, '-');
 }
 
+/** Resolve a BG label to an English search query for NASA Image API */
+function resolveNasaQuery(label: string): string {
+  // Planets: BG → English name
+  const planet = PLANETS.find((p) => p.nameBg === label);
+  if (planet) return planet.name;
+
+  // Constellations: BG → Latin name
+  const abbr = Object.entries(CONSTELLATION_NAMES_BG).find(([, v]) => v === label)?.[0];
+  if (abbr) return abbr;
+
+  // Star systems: BG → system name
+  for (const sys of Object.values(STAR_SYSTEMS)) {
+    if (sys.nameBg === label) return sys.name;
+  }
+
+  // Bright stars: BG → use English label (most bright star names are Latin/Arabic)
+  for (const [, bgName] of Object.entries(BRIGHT_NAMES_BG)) {
+    if (bgName === label) return label; // names like "Бетелгейз" → pass through (NASA handles transliteration)
+  }
+
+  // Cosmic objects: BG → kebab ID → title case
+  const cosmicId = COSMIC_BG_TO_ID[label];
+  if (cosmicId) return cosmicId.replace(/-/g, ' ');
+
+  // Слънце → Sun
+  if (label === 'Слънце') return 'Sun';
+
+  // Already English or mixed — pass through
+  return label;
+}
+
 async function loadContent(label: string, type: string): Promise<CodexData | null> {
   try {
     if (type === 'planet' || type === 'sun' || type === 'moon') {
@@ -605,16 +638,33 @@ async function loadPlanetContent(label: string): Promise<CodexData> {
   const planetId = planet?.name.toLowerCase() ?? label.toLowerCase();
 
   const content = await getPlanetContent(planetId);
+  if (content?.intro) {
+    return {
+      intro: content.intro, characteristics: content.characteristics ?? null,
+      mythology: content.mythology ?? null, discovery: content.discovery ?? null,
+      observation: content.observation ?? null, features: content.features ?? null,
+      thumbnail: content.thumbnail ?? null, facts: [], planetInfo: planet?.info,
+    };
+  }
+
+  // Exoplanet fallback: "TRAPPIST-1 d" → system "trappist-1"
+  // Strip trailing designation (letter/number) to get system ID
+  const systemId = label.replace(/\s+[a-zA-Z\d]+$/, '').toLowerCase().replace(/\s+/g, '-');
+  if (systemId !== planetId) {
+    const sysContent = await getSystemContent(systemId);
+    if (sysContent?.intro) {
+      return {
+        intro: sysContent.intro, characteristics: sysContent.characteristics ?? null,
+        mythology: sysContent.mythology ?? null, discovery: sysContent.discovery ?? null,
+        observation: null, features: null,
+        thumbnail: sysContent.thumbnail ?? null, facts: sysContent.facts ?? [],
+      };
+    }
+  }
+
   return {
-    intro: content?.intro ?? null,
-    characteristics: content?.characteristics ?? null,
-    mythology: content?.mythology ?? null,
-    discovery: content?.discovery ?? null,
-    observation: content?.observation ?? null,
-    features: content?.features ?? null,
-    thumbnail: content?.thumbnail ?? null,
-    facts: [],
-    planetInfo: planet?.info,
+    intro: null, characteristics: null, mythology: null, discovery: null,
+    observation: null, features: null, thumbnail: null, facts: [], planetInfo: planet?.info,
   };
 }
 
@@ -665,18 +715,85 @@ async function loadDSOContent(label: string): Promise<CodexData> {
   };
 }
 
+/** Generate star info from HYG catalog data when no curated content exists */
+function generateStarFallback(label: string): CodexData | null {
+  // Find star by name, HR, or HD
+  const q = label.toLowerCase();
+  const star = HYG_STARS.find((s) => {
+    if (s.name && s.name.toLowerCase() === q) return true;
+    if (s.name && s.name.toLowerCase().includes(q)) return true;
+    if (q.startsWith('hr') && s.hr === Number(q.replace(/^hr\s*/, ''))) return true;
+    if (q.startsWith('hd') && s.hd === Number(q.replace(/^hd\s*/, ''))) return true;
+    return false;
+  });
+  if (!star) return null;
+
+  const distLy = starDistanceLy(star);
+  const temp = bvToTemperature(star.bv);
+  const spectral = temperatureToSpectralFull(temp);
+  const radius = estimateRadius(star.mag, distLy / 3.26156, temp);
+  const mass = estimateMass(temp);
+  const constellation = star.constellation
+    ? (CONSTELLATION_NAMES_BG[star.constellation] ?? star.constellation)
+    : null;
+
+  const catalogIds: string[] = [];
+  if (star.hr > 0) catalogIds.push(`HR ${star.hr}`);
+  if (star.hd > 0) catalogIds.push(`HD ${star.hd}`);
+
+  const facts: string[] = [];
+  facts.push(`Видима величина: ${star.mag.toFixed(2)}`);
+  facts.push(`Абсолютна величина: ${star.absMag.toFixed(2)}`);
+  facts.push(`Спектрален клас: ${spectral}`);
+  facts.push(`Температура: ${Math.round(temp).toLocaleString()} K`);
+  facts.push(`Разстояние: ${distLy < 100 ? distLy.toFixed(1) : Math.round(distLy)} светлинни години`);
+  facts.push(`Радиус: ${radius.toFixed(2)} R☉`);
+  facts.push(`Маса: ${mass.toFixed(2)} M☉`);
+  if (constellation) facts.push(`Съзвездие: ${constellation}`);
+  if (catalogIds.length > 0) facts.push(`Каталог: ${catalogIds.join(' / ')}`);
+
+  const intro = `${label} е звезда от спектрален клас ${spectral} в ${constellation ? `съзвездие ${constellation}` : 'Млечния път'}. Намира се на ${distLy < 100 ? distLy.toFixed(1) : Math.round(distLy)} светлинни години от Слънцето с видима величина ${star.mag.toFixed(2)}.`;
+
+  return {
+    intro,
+    characteristics: null,
+    mythology: null,
+    discovery: null,
+    observation: null,
+    features: null,
+    thumbnail: null,
+    facts,
+  };
+}
+
 async function loadStarContent(label: string): Promise<CodexData> {
   const id = resolveToId(label);
   const content = await getSystemContent(id);
+  if (content?.intro) {
+    return {
+      intro: content.intro,
+      characteristics: content.characteristics ?? null,
+      mythology: content.mythology ?? null,
+      discovery: content.discovery ?? null,
+      observation: null,
+      features: null,
+      thumbnail: content.thumbnail ?? null,
+      facts: content.facts ?? [],
+    };
+  }
+
+  // Fallback: generate from HYG catalog data
+  const fallback = generateStarFallback(label);
+  if (fallback) return fallback;
+
+  // Fallback: try cosmic content (overview pages)
+  const cosmicFallback = await loadCosmicContent(label);
+  if (cosmicFallback?.intro) return cosmicFallback;
+
   return {
-    intro: content?.intro ?? null,
-    characteristics: content?.characteristics ?? null,
-    mythology: content?.mythology ?? null,
-    discovery: content?.discovery ?? null,
-    observation: null,
-    features: null,
-    thumbnail: content?.thumbnail ?? null,
-    facts: content?.facts ?? [],
+    intro: null, characteristics: null, mythology: null,
+    discovery: null, observation: null, features: null,
+    thumbnail: null, facts: [],
   };
 }
 

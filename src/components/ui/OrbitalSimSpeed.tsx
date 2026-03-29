@@ -1,79 +1,104 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
-import { getSimSpeed, setSimSpeed, getSimDate, jumpToToday } from '../../core/simTime';
+import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import {
+  getSimSpeed, setSimSpeed, getSimDate, isLiveMode, enterLiveMode, enterSimMode,
+  jumpToDate, jumpToToday,
+} from '../../core/simTime';
+import { usePanelStore } from '../../stores/usePanelStore';
+import { MISSIONS, type Mission } from './MissionsContent';
 
-// Bulgarian month names
+// ── Date formatting ──
+
 const BG_MONTHS = [
-  'яну', 'фев', 'мар', 'апр', 'май', 'юни',
-  'юли', 'авг', 'сеп', 'окт', 'ное', 'дек',
+  'ЯНУ', 'ФЕВ', 'МАР', 'АПР', 'МАЙ', 'ЮНИ',
+  'ЮЛИ', 'АВГ', 'СЕП', 'ОКТ', 'НОЕ', 'ДЕК',
 ] as const;
 
-function formatBgDate(d: Date): string {
-  const day = d.getDate();
-  const month = BG_MONTHS[d.getMonth()];
-  const year = d.getFullYear();
-  return `${day} ${month} ${year}`;
+function formatDate(d: Date): string {
+  return `${d.getDate()}  ${BG_MONTHS[d.getMonth()]}  ${d.getFullYear()}`;
 }
 
-// Preset speed steps
-const SPEED_PRESETS = [
-  { label: '\u25C0\u25C0', value: -10, title: 'Обратно 10\u00D7' },
-  { label: '\u25C0', value: -1, title: 'Обратно 1\u00D7' },
-  { label: '\u23F8', value: 0, title: 'Пауза' },
-  { label: '\u25B6', value: 1, title: 'Нормално' },
-  { label: '\u25B6\u25B6', value: 5, title: '5\u00D7' },
-  { label: '\u25B6\u25B6\u25B6', value: 20, title: '20\u00D7' },
+function formatClock(d: Date): string {
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+// ── Speed presets ──
+
+const SPEEDS = [
+  { value: -10, label: '\u25C0\u25C0' },
+  { value: -1,  label: '\u25C0' },
+  { value: 0,   label: '\u23F8' },
+  { value: 1,   label: '\u25B6' },
+  { value: 5,   label: '\u25B6\u25B6' },
+  { value: 20,  label: '\u25B6\u25B6\u25B6' },
 ] as const;
 
-const btnBase: React.CSSProperties = {
-  padding: '4px 8px',
-  fontSize: 11,
-  borderRadius: 4,
-  cursor: 'pointer',
-  transition: 'all 0.15s',
-  border: '1px solid rgba(255, 255, 255, 0.1)',
-  background: 'rgba(255, 255, 255, 0.06)',
-  color: 'rgba(255,255,255,0.6)',
-};
+// ── Events sorted ──
 
-const btnActive: React.CSSProperties = {
-  ...btnBase,
-  fontWeight: 700,
-  background: 'rgba(100, 180, 255, 0.25)',
-  border: '1px solid rgba(100, 180, 255, 0.5)',
-  color: '#fff',
-};
+const EVENTS: (Mission & { dateStr: string })[] = [...MISSIONS]
+  .sort((a, b) => a.year - b.year)
+  .map((m) => ({ ...m, dateStr: String(m.year) }));
+
+const MISSION_RGB: [number, number, number] = [74, 222, 128];
+
+// ── Shared style helper ──
+
+function ctrlBtn(active: boolean, activeColor = 'rgba(100, 210, 255, 0.9)'): React.CSSProperties {
+  return {
+    background: 'none',
+    border: 'none',
+    color: active ? activeColor : 'rgba(255,255,255,0.45)',
+    fontSize: 13,
+    fontWeight: active ? 700 : 500,
+    cursor: 'pointer',
+    padding: '6px 10px',
+    transition: 'color 0.2s',
+    fontFamily: "'JetBrains Mono', 'Outfit', monospace",
+    letterSpacing: '0.04em',
+  };
+}
+
+// ── Component ──
 
 export function OrbitalSimSpeed() {
+  const [realMode, setRealMode] = useState(() => isLiveMode());
   const [speed, setLocalSpeed] = useState(() => getSimSpeed());
-  const [dateStr, setDateStr] = useState(() => formatBgDate(getSimDate()));
+  const [dateStr, setDateStr] = useState('');
+  const [clockStr, setClockStr] = useState('');
+  const [showEvents, setShowEvents] = useState(false);
+  const [simYear, setSimYear] = useState(2026);
   const rafRef = useRef(0);
 
-  const updateSpeed = useCallback((newSpeed: number) => {
-    setSimSpeed(newSpeed);
-    setLocalSpeed(newSpeed);
+  const toggleRealTime = useCallback(() => {
+    const next = !realMode;
+    if (next) enterLiveMode(); else enterSimMode();
+    setRealMode(next);
+    if (!next) { setSimSpeed(1); setLocalSpeed(1); }
+  }, [realMode]);
+
+  const updateSpeed = useCallback((v: number) => {
+    setSimSpeed(v); setLocalSpeed(v);
   }, []);
 
-  const handleSlider = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      updateSpeed(Number(e.target.value));
-    },
-    [updateSpeed],
-  );
+  const handleEventClick = useCallback((mission: Mission) => {
+    jumpToDate(new Date(Date.UTC(mission.year, 0, 1)));
+    usePanelStore.getState().selectObject({
+      label: mission.nameBg, type: 'mission', rgb: MISSION_RGB,
+    });
+  }, []);
 
-  const handleToday = useCallback(() => {
-    jumpToToday();
-    updateSpeed(1);
-  }, [updateSpeed]);
-
-  // Sync speed + date from module-level state at ~20fps (every 3 frames)
+  // Sync at ~15fps
   useEffect(() => {
     let frame = 0;
     const sync = () => {
       frame++;
-      if (frame % 3 === 0) {
-        const current = getSimSpeed();
-        setLocalSpeed((prev) => (prev !== current ? current : prev));
-        setDateStr(formatBgDate(getSimDate()));
+      if (frame % 4 === 0) {
+        const d = getSimDate();
+        setDateStr(formatDate(d));
+        setClockStr(formatClock(d));
+        setSimYear(d.getFullYear());
+        const rt = isLiveMode();
+        setRealMode(rt);
+        if (!rt) setLocalSpeed(getSimSpeed());
       }
       rafRef.current = requestAnimationFrame(sync);
     };
@@ -81,95 +106,189 @@ export function OrbitalSimSpeed() {
     return () => cancelAnimationFrame(rafRef.current);
   }, []);
 
-  const isPaused = speed === 0;
-  const isReverse = speed < 0;
+  const nearEvents = useMemo(() => {
+    const idx = EVENTS.findIndex((e) => e.year >= simYear);
+    const start = Math.max(0, (idx === -1 ? EVENTS.length : idx) - 3);
+    return EVENTS.slice(start, start + 10);
+  }, [simYear]);
 
   return (
     <div
       data-ui-panel="sim-speed"
-      className="glass glass-glow hud-animate-in"
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: 8,
-        padding: '10px 16px',
+        alignItems: 'center',
+        gap: 4,
         pointerEvents: 'auto',
-        minWidth: 300,
+        fontFamily: "'JetBrains Mono', 'Outfit', monospace",
       }}
     >
-      {/* Row 1: Calendar date + Today button */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div
-          style={{
-            fontSize: 14,
-            fontWeight: 600,
-            color: '#f0f0f5',
-            letterSpacing: '0.02em',
-            fontFamily: "'JetBrains Mono', monospace",
-          }}
-        >
-          {dateStr}
-        </div>
+      {/* ── Date ── */}
+      <div style={{
+        fontSize: 20,
+        fontWeight: 700,
+        letterSpacing: '0.1em',
+        color: realMode ? 'rgba(64, 224, 128, 0.9)' : '#f0f0f5',
+        transition: 'color 0.5s',
+        textShadow: '0 2px 12px rgba(0,0,0,0.6)',
+        display: 'flex',
+        alignItems: 'baseline',
+        gap: 12,
+      }}>
+        <span>{dateStr}</span>
+        {realMode && (
+          <span style={{ fontSize: 14, color: 'rgba(255,255,255,0.3)' }}>
+            {clockStr}
+          </span>
+        )}
+      </div>
+
+      {/* ── Controls bar ── */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 0,
+        background: 'radial-gradient(ellipse at 50% 50%, rgba(8,12,20,0.6) 0%, transparent 100%)',
+        backdropFilter: 'blur(8px)',
+        WebkitBackdropFilter: 'blur(8px)',
+        padding: '2px 6px',
+        borderRadius: 4,
+      }}>
+        {/* LIVE toggle */}
         <button
-          onClick={handleToday}
-          title="Върни на днешна дата"
-          style={{
-            ...btnBase,
-            fontSize: 10,
-            padding: '3px 8px',
-            letterSpacing: '0.05em',
-            textTransform: 'uppercase' as const,
-          }}
+          onClick={toggleRealTime}
+          style={ctrlBtn(realMode, 'rgba(64, 224, 128, 0.9)')}
+          onMouseEnter={(e) => { if (!realMode) e.currentTarget.style.color = 'rgba(255,255,255,0.7)'; }}
+          onMouseLeave={(e) => { if (!realMode) e.currentTarget.style.color = 'rgba(255,255,255,0.45)'; }}
         >
-          Днес
+          {realMode ? '\u25C9 LIVE' : '\u25CB LIVE'}
+        </button>
+
+        {/* Speed controls (normal mode only) */}
+        {!realMode && (
+          <>
+            <Dot />
+            {SPEEDS.map((s) => (
+              <button
+                key={s.value}
+                onClick={() => updateSpeed(s.value)}
+                style={ctrlBtn(speed === s.value)}
+                onMouseEnter={(e) => { if (speed !== s.value) e.currentTarget.style.color = 'rgba(255,255,255,0.7)'; }}
+                onMouseLeave={(e) => { if (speed !== s.value) e.currentTarget.style.color = 'rgba(255,255,255,0.45)'; }}
+              >
+                {s.label}
+              </button>
+            ))}
+          </>
+        )}
+
+        {/* ДНЕС (normal mode) */}
+        {!realMode && (
+          <>
+            <Dot />
+            <button
+              onClick={jumpToToday}
+              style={ctrlBtn(false)}
+              onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.7)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.45)'; }}
+            >
+              ДНЕС
+            </button>
+          </>
+        )}
+
+        {/* СЪБИТИЯ toggle */}
+        <Dot />
+        <button
+          onClick={() => setShowEvents((v) => !v)}
+          style={ctrlBtn(showEvents)}
+          onMouseEnter={(e) => { if (!showEvents) e.currentTarget.style.color = 'rgba(255,255,255,0.7)'; }}
+          onMouseLeave={(e) => { if (!showEvents) e.currentTarget.style.color = 'rgba(255,255,255,0.45)'; }}
+        >
+          СЪБИТИЯ {showEvents ? '\u25B4' : '\u25BE'}
         </button>
       </div>
 
-      {/* Row 2: Speed presets + slider + readout */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        {/* Preset buttons */}
-        <div style={{ display: 'flex', gap: 3 }}>
-          {SPEED_PRESETS.map((preset) => (
-            <button
-              key={preset.value}
-              title={preset.title}
-              onClick={() => updateSpeed(preset.value)}
-              style={speed === preset.value ? btnActive : btnBase}
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Fine slider */}
-        <div style={{ flex: 1, minWidth: 80 }}>
-          <input
-            type="range"
-            min={-20}
-            max={50}
-            step={1}
-            value={speed}
-            onChange={handleSlider}
-            style={{
-              width: '100%',
-              accentColor: isReverse ? '#ff6b6b' : isPaused ? '#888' : '#64b4ff',
-            }}
-          />
-        </div>
-
-        {/* Speed readout */}
+      {/* ── Events panel ── */}
+      {showEvents && (
         <div
-          className="hud-label"
+          className="glass glass-glow hud-animate-in"
           style={{
-            fontSize: 11,
-            minWidth: 50,
-            textAlign: 'right',
-            color: isReverse ? '#ff6b6b' : isPaused ? '#888' : 'rgba(255,255,255,0.6)',
+            width: 380,
+            maxHeight: 260,
+            overflowY: 'auto',
+            padding: '10px 8px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+            marginTop: 4,
           }}
         >
-          {isPaused ? 'ПАУЗА' : `${speed}\u00D7`}
+          <div className="hud-label" style={{ padding: '2px 10px 8px' }}>
+            КОСМИЧЕСКИ МИСИИ
+          </div>
+          {nearEvents.map((ev) => {
+            const isCurrent = ev.year === simYear;
+            const isPast = ev.year < simYear;
+            return (
+              <button
+                key={ev.id}
+                onClick={() => handleEventClick(ev)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: '7px 10px',
+                  textAlign: 'left',
+                  width: '100%',
+                  opacity: isPast ? 0.4 : 1,
+                  background: isCurrent ? 'rgba(100, 180, 255, 0.08)' : 'transparent',
+                  border: 'none',
+                  borderLeft: isCurrent ? '2px solid rgba(100, 180, 255, 0.5)' : '2px solid transparent',
+                  borderRadius: 3,
+                  fontFamily: 'inherit',
+                  cursor: 'pointer',
+                  transition: 'background 0.15s',
+                  color: 'inherit',
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.05)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = isCurrent ? 'rgba(100, 180, 255, 0.08)' : 'transparent'; }}
+              >
+                <span style={{
+                  fontSize: 12,
+                  fontWeight: 700,
+                  minWidth: 38,
+                  color: ev.status === 'active' ? 'rgba(74, 222, 128, 0.8)'
+                    : ev.status === 'planned' ? 'rgba(100, 180, 255, 0.8)'
+                    : 'rgba(255,255,255,0.4)',
+                }}>
+                  {ev.dateStr}
+                </span>
+                <span style={{
+                  fontSize: 13,
+                  color: isCurrent ? '#f0f0f5' : 'rgba(255,255,255,0.7)',
+                  flex: 1,
+                }}>
+                  {ev.nameBg}
+                </span>
+                <span style={{
+                  fontSize: 10,
+                  color: 'rgba(255,255,255,0.25)',
+                  letterSpacing: '0.06em',
+                }}>
+                  {ev.agency}
+                </span>
+              </button>
+            );
+          })}
         </div>
-      </div>
+      )}
     </div>
   );
+}
+
+/** Tiny dot separator */
+function Dot() {
+  return <span style={{ color: 'rgba(255,255,255,0.12)', fontSize: 8, padding: '0 2px' }}>{'\u00B7'}</span>;
 }

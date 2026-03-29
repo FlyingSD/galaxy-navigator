@@ -4,11 +4,17 @@ import type { CanvasScene } from './types';
 
 const SAVE_KEY = 'galactic-navigator:save';
 
-/** Module-level flag: set when camera was restored from save, consumed by CameraController */
-export let restoredFromSave = false;
+/**
+ * Pending restore offset — CameraController consumes on first intro frame.
+ * Fly-in animates around this position instead of origin.
+ */
+let _pendingOffset: [number, number, number] | null = null;
 
-export function clearRestoredFlag(): void {
-  restoredFromSave = false;
+export function consumePendingRestore(): [number, number, number] | null {
+  if (!_pendingOffset) return null;
+  const result = _pendingOffset;
+  _pendingOffset = null;
+  return result;
 }
 
 /** Serializable snapshot of session state */
@@ -76,11 +82,9 @@ export function hasSavedSession(): boolean {
   return localStorage.getItem(SAVE_KEY) != null;
 }
 
-/** Restore camera position from saved state */
+/** Stage camera restore — consumed by CameraController intro animation */
 export function restoreCameraFromSave(save: SavedState): void {
-  worldOffset.set(save.offset[0], save.offset[1], save.offset[2]);
-  cameraQuat.set(save.quat[0], save.quat[1], save.quat[2], save.quat[3]);
-  restoredFromSave = true;
+  _pendingOffset = [...save.offset];
 }
 
 /** Force immediate save from current store + camera state */

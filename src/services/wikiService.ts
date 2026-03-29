@@ -108,7 +108,10 @@ async function fetchSafe<T>(
       ? AbortSignal.any([signal, timeoutSignal])
       : timeoutSignal
 
-    const res = await fetch(url, { signal: combined })
+    const res = await fetch(url, {
+      signal: combined,
+      headers: { 'Api-User-Agent': 'StellarAtlas/1.0 (educational; kristiantimnevski@gmail.com)' },
+    })
     if (!res.ok) {
       console.warn(`[wikiService] HTTP ${res.status} for ${url.slice(0, 100)}`)
       return null
@@ -360,6 +363,7 @@ const WIKIDATA_API = 'https://www.wikidata.org/w/api.php'
 /** Property IDs we care about */
 const WD_PROPS = {
   instanceOf: 'P31',
+  occupation: 'P106',
   coordinates: 'P625',
   population: 'P1082',
   area: 'P2046',
@@ -475,12 +479,25 @@ export async function fetchWikidata(
     }
   }
 
+  // Parse occupation (P106) — QIDs for content filtering
+  const occupations: string[] = []
+  const occupationClaims = claims[WD_PROPS.occupation]
+  if (occupationClaims) {
+    for (const claim of occupationClaims.slice(0, 5)) {
+      const val = claim.mainsnak?.datavalue?.value
+      if (val && typeof val === 'object' && 'id' in val) {
+        occupations.push(String((val as { id: string }).id))
+      }
+    }
+  }
+
   // Parse image (P18)
   const imageFilename = wdString(claims[WD_PROPS.image])
 
   return {
     qid: entity.id,
     instanceOf,
+    occupations,
     coordinates,
     population: wdQuantity(claims[WD_PROPS.population]),
     area: wdQuantity(claims[WD_PROPS.area]),

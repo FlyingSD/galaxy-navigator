@@ -9,9 +9,11 @@ import {
   saveGalaxyCamera,
   restoreGalaxyCamera,
   isGalaxyCameraSaved,
+  discardGalaxySave,
   lastFlightDirection,
   flightState,
 } from '../core/floatingOrigin';
+import { useEngagementStore } from './useEngagementStore';
 
 interface CameraTarget {
   position: THREE.Vector3;
@@ -91,6 +93,8 @@ interface AppState {
   swapToConstellation: (abbr: string) => void;
   swapToSpacecraft: (spacecraftId: string) => void;
   swapToGalaxy: () => void;
+  /** Lightweight galaxy return during active flight — no camera restore, no flightState guard */
+  returnToGalaxyMidFlight: () => void;
 }
 
 // Module-level scratch vector — reused in setCameraTarget to avoid allocations
@@ -135,10 +139,20 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   selectPlanet: (planet) => {
     set({ selectedPlanet: planet, selectedExoplanet: null });
+    if (planet) {
+      const eng = useEngagementStore.getState();
+      eng.startViewing(planet.name, 'planet', planet.nameBg);
+      eng.recordInfoRead(planet.name); // Click = engagement
+    }
   },
 
   selectExoplanet: (exo) => {
     set({ selectedExoplanet: exo, selectedPlanet: null });
+    if (exo) {
+      const eng = useEngagementStore.getState();
+      eng.startViewing(exo.name, 'planet', exo.name);
+      eng.recordInfoRead(exo.name);
+    }
   },
 
   setCameraTarget: (position, radius) => {
@@ -244,6 +258,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       previewLock: false,
       sceneFading: false,
     });
+    const eng = useEngagementStore.getState();
+    eng.startViewing(abbr, 'constellation', abbr);
+    eng.recordInfoRead(abbr);
   },
 
   swapToStarSystem: (systemId, galaxyPosition) => {
@@ -346,6 +363,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       previewLock: false,
       sceneFading: false,
     });
+    const eng = useEngagementStore.getState();
+    eng.startViewing(systemId, 'system', systemId);
+    eng.recordInfoRead(systemId);
   },
 
   swapToSpacecraft: (spacecraftId) => {
@@ -385,5 +405,28 @@ export const useAppStore = create<AppState>((set, get) => ({
       pendingStarGalaxyPos: null,
       sceneFading: false,
     });
+  },
+
+  returnToGalaxyMidFlight: () => {
+    // Lightweight galaxy return — called by cameraPhases during active flight.
+    // No flightState guard, no camera restore (flight interpolation continues).
+    discardGalaxySave(); // consume stale save so next star-detail entry saves fresh
+    set({
+      activeScene: { type: 'galaxy' },
+      selectedExoplanet: null,
+      cameraTarget: null,
+      highlightedObject3D: null,
+      previewTarget: null,
+      previewLock: false,
+      viewingStar: null,
+      viewingStarGalaxyPos: null,
+      viewingConstellation: null,
+      viewingSpacecraft: null,
+      returnToConstellation: null,
+      pendingStarSystem: null,
+      pendingStarGalaxyPos: null,
+      sceneFading: false,
+    });
+    // Note: selectedPlanet is NOT cleared — DetailPanel sets it before flight
   },
 }));

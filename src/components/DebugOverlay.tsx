@@ -12,10 +12,12 @@ export function DebugOverlay() {
   const frameCount = useRef(0);
   const lastFpsTime = useRef(performance.now());
 
-  // Toggle with ~ (Backquote)
+  // Toggle with ~ (Backquote) — skip when typing in input fields
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Backquote') {
+        const tag = (e.target as HTMLElement)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
         e.preventDefault();
         setVisible((v) => !v);
       }

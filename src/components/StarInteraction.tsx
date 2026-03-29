@@ -12,6 +12,7 @@ import { starHoverState } from '../core/starHoverState';
 import { useAppStore } from '../stores/useAppStore';
 import { isPointerOverGlobe } from '../stores/useMinimapStore';
 import { usePanelStore } from '../stores/usePanelStore';
+import { useEngagementStore } from '../stores/useEngagementStore';
 import {
   bvToTemperature,
   temperatureToSpectralFull,
@@ -268,6 +269,9 @@ export function StarInteraction() {
   const handleMore = useCallback(() => {
     if (!selectedInfo) return;
     usePanelStore.getState().selectObject({ label: selectedInfo.name, type: 'star', rgb: [62, 218, 224] });
+    const eng = useEngagementStore.getState();
+    eng.startViewing(selectedInfo.name, 'star', selectedInfo.name);
+    eng.recordInfoRead(selectedInfo.name);
   }, [selectedInfo]);
 
   // Hover sprite material
@@ -383,8 +387,9 @@ export function StarInteraction() {
         const distLy = starDistanceLy(star);
         const hasExo = (star.hr ? HR_TO_SYSTEM[star.hr] != null : false) ||
           (star.hd ? _hdToSystem[String(star.hd)] != null : false);
+        const starName = star.name ?? (star.hr ? `HR ${star.hr}` : star.hd ? `HD ${star.hd}` : 'Звезда');
         setSelectedInfo({
-          name: star.name ?? (star.hr ? `HR ${star.hr}` : star.hd ? `HD ${star.hd}` : 'Звезда'),
+          name: starName,
           mag: `m${star.mag.toFixed(1)}`,
           dist: distLy < 100 ? `${distLy.toFixed(1)} св.г.` : `${Math.round(distLy)} св.г.`,
           constellation: star.constellation ?? '',
@@ -392,6 +397,7 @@ export function StarInteraction() {
           pos: [star.x, star.y, star.z],
           connector: generateConnector(),
         });
+        useEngagementStore.getState().startViewing(starName, 'star', starName);
       } else if (starHoverState.selected) {
         starHoverState.selected = null;
         starHoverState.selectVersion++;

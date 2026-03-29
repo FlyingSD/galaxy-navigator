@@ -53,7 +53,9 @@ export function systemGalaxyPosition(sys: UnifiedSystem): [number, number, numbe
 export function flyToConstellation(abbr: string, instant?: boolean): void {
   const store = useAppStore.getState();
   if (store.viewingConstellation === abbr) return;
-  if (!instant && store.activeScene.type !== 'galaxy') store.swapToGalaxy();
+  // constellation-detail → swap immediately (lightweight, no coordinate issue)
+  // star-detail → DON'T swap (constellationAbbr mid-flight swap handles it)
+  if (!instant && store.activeScene.type === 'constellation-detail') store.swapToGalaxy();
 
   const centers = getConstellationCenters();
   const entry = centers.find((c) => c.abbr === abbr);
@@ -75,14 +77,17 @@ export function flyToBrightStar(position: [number, number, number], hr: number, 
   const store = useAppStore.getState();
   const systemId = HR_TO_SYSTEM[hr];
 
-  if (!instant && (store.activeScene.type === 'constellation-detail' || (store.activeScene.type === 'star-detail' && !systemId))) {
+  if (!instant && store.activeScene.type === 'constellation-detail') {
     store.swapToGalaxy();
   }
+  // star-detail without system: flight will handle returnToGalaxy mid-flight
+  // (don't swapToGalaxy here — it causes instant scene flash)
 
   _pos.set(position[0], position[1], position[2]);
   const starPos = _pos.clone();
   const offset = starPos.clone().normalize().multiplyScalar(-40);
 
+  const needsReturn = !systemId && store.activeScene.type === 'star-detail';
   flyToTarget({
     position: starPos.clone().add(offset),
     lookAt: starPos,
@@ -90,6 +95,7 @@ export function flyToBrightStar(position: [number, number, number], hr: number, 
     systemId: systemId ?? undefined,
     galaxyPosition: position,
     instant,
+    returnToGalaxy: needsReturn && !instant ? true : undefined,
   });
 }
 

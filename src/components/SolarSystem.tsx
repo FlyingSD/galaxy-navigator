@@ -38,6 +38,7 @@ import { saveSessionNow } from '../core/saveState';
 import { textureManager } from '../lib/TextureManager';
 import { worldOffset, loadingGate } from '../core/floatingOrigin';
 import { getQuality, subscribeQuality } from '../core/gpuTier';
+import { getUserSettings, subscribeSettings } from '../core/userSettings';
 
 const GL_CONFIG = {
   powerPreference: 'high-performance' as const,
@@ -153,8 +154,10 @@ function ConstellationViewGate() {
 function ConstellationLinesGate() {
   const showConstellations = useAppStore((s) => s.showConstellations);
   const sceneType = useAppStore((s) => s.activeScene.type);
+  const userConst = useSyncExternalStore(subscribeSettings, getUserSettings).constellationLines;
   if (
     !showConstellations ||
+    !userConst ||
     sceneType === 'constellation-detail' ||
     sceneType === 'spacecraft-detail'
   )
@@ -181,6 +184,7 @@ function SceneContent() {
   const viewingStarGalaxyPos = useAppStore((s) => s.viewingStarGalaxyPos);
   const pendingStarSystem = useAppStore((s) => s.pendingStarSystem);
   const pendingStarGalaxyPos = useAppStore((s) => s.pendingStarGalaxyPos);
+  const showStarLabels = useSyncExternalStore(subscribeSettings, getUserSettings).starLabels;
   const isConstellation = activeScene.type === 'constellation-detail';
   const isSpacecraft = activeScene.type === 'spacecraft-detail';
 
@@ -196,7 +200,7 @@ function SceneContent() {
 
       <WorldGroup>
         {!isConstellation && !isSpacecraft && (
-          <SpaceBackdrop showSunBeacon={true} showStarLabels={true} />
+          <SpaceBackdrop showSunBeacon={true} showStarLabels={showStarLabels} />
         )}
 
         {/* Galaxy content — Sun, planets, orbits. Hidden in spacecraft detail. */}
@@ -350,6 +354,7 @@ function ShaderWarmup({ onReady }: { onReady: () => void }) {
 /** Single Canvas — one WebGL context, seamless transitions */
 export function SolarSystem() {
   const quality = useSyncExternalStore(subscribeQuality, getQuality);
+  const userS = useSyncExternalStore(subscribeSettings, getUserSettings);
 
   // Start with frameloop="never" — Canvas mounts, scene populates,
   // but ZERO frames render (no GPU stall). ShaderWarmup compiles all
@@ -380,15 +385,17 @@ export function SolarSystem() {
       <SensorProjector />
       <PreviewSphere />
       <HoloMinimap />
-      <EffectComposer multisampling={0}>
-        <Bloom
-          intensity={quality.bloomIntensity}
-          luminanceThreshold={quality.bloomThreshold}
-          luminanceSmoothing={0.3}
-          mipmapBlur
-          height={300}
-        />
-      </EffectComposer>
+      {userS.postProcessing && userS.bloom && (
+        <EffectComposer multisampling={0}>
+          <Bloom
+            intensity={quality.bloomIntensity}
+            luminanceThreshold={quality.bloomThreshold}
+            luminanceSmoothing={0.3}
+            mipmapBlur
+            height={300}
+          />
+        </EffectComposer>
+      )}
     </Canvas>
   );
 }

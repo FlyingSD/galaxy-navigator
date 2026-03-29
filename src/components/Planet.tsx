@@ -9,7 +9,7 @@ import { useManagedTexture } from '../hooks/useTexture';
 import { useDispose } from '../hooks/useDispose';
 import { dragState, DRAG_THRESHOLD, worldOffset } from '../core/floatingOrigin';
 import { planetPositions } from '../core/planetPositions';
-import { getSimTime } from '../core/simTime';
+import { getSimTime, isLiveMode } from '../core/simTime';
 import atmosphereVert from '../shaders/atmosphere.vert.glsl';
 import atmosphereFrag from '../shaders/atmosphere.frag.glsl';
 import gasGiantVert from '../shaders/gasGiant.vert.glsl';
@@ -161,7 +161,13 @@ function MoonMesh({ moon }: { moon: MoonData }) {
   );
   const mat = useMemo(() => {
     if (texture) {
-      return new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9 });
+      return new THREE.MeshStandardMaterial({
+        map: texture,
+        roughness: 0.9,
+        emissiveMap: texture,
+        emissive: new THREE.Color(0xffffff),
+        emissiveIntensity: 0.35,
+      });
     }
     return new THREE.MeshLambertMaterial({ color: MOON_COLOR });
   }, [texture]);
@@ -465,10 +471,13 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
     }
 
     // Planet self-rotation + gas giant time uniform + emissive reset (BUG #7)
+    // In real-time mode: slow gentle rotation (cosmetic, not physical)
+    // In normal mode: visual rotation at rotSpeed
     if (meshRef.current) {
-      meshRef.current.rotation.y += rotSpeed * delta;
+      const rotMultiplier = isLiveMode() ? 0.02 : 1;
+      meshRef.current.rotation.y += rotSpeed * delta * rotMultiplier;
       // Cloud layer rotates slower than surface (atmospheric drag)
-      if (cloudRef.current) cloudRef.current.rotation.y += rotSpeed * delta * 0.4;
+      if (cloudRef.current) cloudRef.current.rotation.y += rotSpeed * delta * rotMultiplier * 0.4;
       // Update gas planet shader time
       if (isGasGiant) {
         const mat = meshRef.current.material as THREE.ShaderMaterial;

@@ -159,6 +159,16 @@ export function handleFlightInit(refs: CameraRefs): void {
 
   // Instant teleport: jump directly, skip animation
   if (flyTarget.instant) {
+    // Trigger DOM flash overlay (CSS animation, no React re-render)
+    const flash = document.getElementById('teleport-flash');
+    if (flash) {
+      flash.classList.remove('active');
+      // Force reflow so re-adding the class restarts the animation
+      void flash.offsetWidth;
+      flash.classList.add('active');
+      flash.addEventListener('animationend', () => flash.classList.remove('active'), { once: true });
+    }
+
     worldOffset.copy(refs.flightEndPos.current);
     cameraQuat.copy(refs.flightEndQuat.current);
     flightState.intensity = 0;
@@ -174,6 +184,8 @@ export function handleFlightInit(refs: CameraRefs): void {
       store.swapToStarSystem(flyTarget.systemId, gp);
     } else if (flyTarget.constellationAbbr) {
       store.swapToConstellation(flyTarget.constellationAbbr);
+    } else if (flyTarget.returnToGalaxy) {
+      store.returnToGalaxyMidFlight();
     }
 
     store.setFlyTarget(null);
@@ -291,11 +303,12 @@ export function handleFlying(refs: CameraRefs, dt: number, camera: THREE.Camera)
   if (instantSpeed > flightState.peakSpeed) flightState.peakSpeed = instantSpeed;
   flightState.destinationLabel = flyTarget.label || flyTarget.systemId || '';
 
-  // Interpolate rotation (slerp) — only if NOT dragging
-  if (!refs.isPointerDown.current) {
+  // Interpolate rotation — only in the last 20% of flight (keep facing forward during warp)
+  if (!refs.isPointerDown.current && t > 0.8) {
+    const rotT = sCurve((t - 0.8) / 0.2); // 0→1 over last 20%
     _lookStart.copy(refs.flightStartQuat.current);
     _lookEnd.copy(refs.flightEndQuat.current);
-    cameraQuat.slerpQuaternions(_lookStart, _lookEnd, eased);
+    cameraQuat.slerpQuaternions(_lookStart, _lookEnd, rotT);
   }
 
   // Star system swap
@@ -319,6 +332,16 @@ export function handleFlying(refs: CameraRefs, dt: number, camera: THREE.Camera)
       return;
     }
     refs.swapDone.current = true;
+  }
+
+  // Galaxy return swap (from star-detail → solar system planet/sun)
+  if (flyTarget.returnToGalaxy && !refs.swapDone.current && t >= swapFrac) {
+    lastFlightDirection.copy(flyTarget.position).sub(refs.flightStartPos.current).normalize();
+    const store = useAppStore.getState();
+    debugLog(`swap → galaxy (return mid-flight)`);
+    store.returnToGalaxyMidFlight();
+    refs.swapDone.current = true;
+    // Continue flight — don't return, don't set idle (unlike star-detail swap)
   }
 
   // Constellation swap

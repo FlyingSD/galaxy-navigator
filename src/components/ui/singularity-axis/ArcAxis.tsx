@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import type { AxisNode, AxisCallbacks, ArcConfig } from './types';
 import { ARC_DEFAULTS, col } from './arc-config';
 import { ArcCanvas } from './ArcCanvas';
@@ -28,6 +28,22 @@ export function ArcAxis({
   const [path, setPath] = useState<AxisNode[]>([root]);
   const [activeIdx, setActiveIdx] = useState(0);
   const [selectedNode, setSelectedNode] = useState<AxisNode | null>(null);
+
+  // Sync path root when tree rebuilds (e.g., exoplanet async injection)
+  useEffect(() => {
+    setPath((prev) => {
+      if (prev[0] === root) return prev;
+      // Replace root, keep drill depth if children still match
+      const newPath: AxisNode[] = [root];
+      for (let i = 1; i < prev.length; i++) {
+        const parent = newPath[i - 1];
+        const match = parent.children?.find((c) => c.id === prev[i].id);
+        if (!match) break;
+        newPath.push(match);
+      }
+      return newPath;
+    });
+  }, [root]);
 
   const drill = useCallback((node: AxisNode) => {
     if (!node.children || node.children.length === 0) return;

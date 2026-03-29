@@ -48,6 +48,11 @@ export function isGalaxyCameraSaved(): boolean {
   return hasGalaxySave;
 }
 
+/** Discard galaxy save without restoring — used when returning to galaxy mid-flight. */
+export function discardGalaxySave(): void {
+  hasGalaxySave = false;
+}
+
 // --- Flight direction at swap moment ---
 export const lastFlightDirection = new THREE.Vector3(0, 0, -1);
 

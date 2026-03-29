@@ -32,16 +32,19 @@ export interface QuizRecord {
 const MIN_VIEW_DURATION = 5_000;
 
 /** How many engaged objects before first quiz notification */
-const OBJECTS_FOR_FIRST_QUIZ = 3;
+const OBJECTS_FOR_FIRST_QUIZ = 5;
 
-/** How many NEW engaged objects between quiz notifications */
+/** How many NEW engaged objects between quiz notifications (time-gated) */
 const OBJECTS_BETWEEN_QUIZZES = 3;
 
-/** Cooldown after dismiss (ms) — don't re-notify for 2 minutes */
-const DISMISS_COOLDOWN = 120_000;
+/** Minimum time between quiz notifications (ms) — 10 minutes */
+const MIN_TIME_BETWEEN_QUIZZES = 10 * 60_000;
+
+/** Cooldown after dismiss (ms) — 5 minutes */
+const DISMISS_COOLDOWN = 5 * 60_000;
 
 /** Max consecutive dismisses before stopping notifications */
-const MAX_CONSECUTIVE_DISMISSES = 2;
+const MAX_CONSECUTIVE_DISMISSES = 3;
 
 // ─── Store ─────────────────────────────────────────────────────
 
@@ -70,6 +73,9 @@ interface EngagementState {
 
   /** Number of engaged objects at last quiz/notification */
   engagedCountAtLastQuiz: number;
+
+  /** Timestamp of last quiz completion */
+  lastQuizAt: number;
 
   /** Whether the user is currently in the quiz */
   quizActive: boolean;
@@ -128,6 +134,7 @@ export const useEngagementStore = create<EngagementState>((set, get) => ({
   lastDismissAt: 0,
   consecutiveDismisses: 0,
   engagedCountAtLastQuiz: 0,
+  lastQuizAt: 0,
   quizActive: false,
 
   // ─── Tracking ──────────────────────────────────────────────
@@ -241,6 +248,11 @@ export const useEngagementStore = create<EngagementState>((set, get) => ({
       return false;
     }
 
+    // Time gate: minimum time since last quiz
+    if (state.lastQuizAt > 0 && performance.now() - state.lastQuizAt < MIN_TIME_BETWEEN_QUIZZES) {
+      return false;
+    }
+
     const engagedCount = state.engaged.size;
 
     // Not enough objects viewed yet
@@ -297,7 +309,7 @@ export const useEngagementStore = create<EngagementState>((set, get) => ({
   },
 
   closeQuiz: () => {
-    set({ quizActive: false });
+    set({ quizActive: false, lastQuizAt: performance.now() });
   },
 
   forceQuiz: () => {

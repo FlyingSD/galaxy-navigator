@@ -57,6 +57,25 @@
   to   { opacity: 0; transform: translateX(40px); filter: blur(1px); }
 }
 
+/* --- Teleport flash overlay --- */
+#teleport-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, rgba(62,218,224,0.15) 0%, rgba(6,10,18,0.95) 70%);
+}
+#teleport-flash.active {
+  animation: teleport-flash 600ms ease-out forwards;
+}
+@keyframes teleport-flash {
+  0%   { opacity: 0; }
+  15%  { opacity: 1; }
+  40%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+
 /* --- Star hover reticle (targeting circle) --- */
 
 /* Focus spin: scale down from 2.5× + full rotation in 1s */
@@ -107,5 +126,22 @@
     opacity: 1;
     transform: translateX(0);
   }
+}
+
+/* ── Quiz animations ── */
+@keyframes quiz-slide-in {
+  from {
+    transform: translateX(120%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes quiz-pulse {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
 }
 

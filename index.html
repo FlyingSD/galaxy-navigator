@@ -175,6 +175,11 @@
 
         function tryStart() {
           if (!dismissed || !buffer || source) return;
+          // Respect user's music setting
+          try {
+            var saved = JSON.parse(localStorage.getItem('galactic-navigator:user-settings') || '{}');
+            if (saved.musicEnabled === false) return;
+          } catch(e) {}
           source = ctx.createBufferSource();
           source.buffer = buffer;
           source.loop = true;
@@ -210,8 +215,10 @@
           ctx: ctx, gainNode: gainNode,
           fadeOut: function() {
             if (!source) return;
-            gainNode.gain.linearRampToValueAtTime(0, ctx.currentTime + 1.2);
-            setTimeout(function() { source.stop(); ctx.close(); }, 1300);
+            // Exponential fade over 4s — smooth, natural decay (not chopped)
+            gainNode.gain.setValueAtTime(gainNode.gain.value, ctx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 4);
+            setTimeout(function() { source.stop(); }, 4200);
           }
         };
       })();

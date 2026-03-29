@@ -7,7 +7,9 @@
 import { useRef, useMemo, useEffect, useState } from 'react';
 import { usePanelStore, type SelectedObject } from '../../stores/usePanelStore';
 import { useMinimapStore } from '../../stores/useMinimapStore';
-import { getGalaxyTree, type SpaceNode } from '../../core/spaceTree';
+import { getGalaxyTree, injectTopLevelChild, getTreeVersion, type SpaceNode } from '../../core/spaceTree';
+import { loadAllSystems } from '../../data/exoplanetLoader';
+import { buildExoplanetNode } from '../../data/exoplanetCategories';
 import { ArcAxis, type AxisNode, type AxisCallbacks } from './singularity-axis';
 
 // ── SpaceNode → AxisNode mapping ──────────────────────────────────────────
@@ -78,6 +80,12 @@ function buildAxisTree(): AxisNode {
     rootChildren.push(toAxisNode(cosmos));
   }
 
+  // Dynamically injected nodes (e.g., exoplanets loaded async)
+  const exo = tree.children.find((c) => c.id === 'exoplanets');
+  if (exo) {
+    rootChildren.push(toAxisNode(exo));
+  }
+
   return {
     id: 'galaxy',
     label: 'МЛЕЧЕН ПЪТ',
@@ -96,7 +104,17 @@ export function SingularityAxis() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [viewH, setViewH] = useState(600);
 
-  const axisTree = useMemo(() => buildAxisTree(), []);
+  const [treeVer, setTreeVer] = useState(0);
+  const axisTree = useMemo(() => buildAxisTree(), [treeVer]);
+
+  // Async: load exoplanet systems → inject into tree → trigger rebuild
+  useEffect(() => {
+    void loadAllSystems().then((systems) => {
+      const exoNode = buildExoplanetNode(systems);
+      injectTopLevelChild(exoNode);
+      setTreeVer(getTreeVersion());
+    });
+  }, []);
 
   useEffect(() => {
     const measure = () => {
