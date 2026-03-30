@@ -256,26 +256,53 @@ export function LandingPage({ onEnter, onContinue, onContinueStart, onShowHelp, 
             </motion.div>
           </div>
 
-          {/* Mute toggle — bottom right */}
-          <motion.button
+          {/* Bottom right — mute + facebook */}
+          <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 3.5, duration: 0.5 }}
-            onClick={toggleMute}
             style={{
               position: 'absolute', bottom: 40, right: 40, zIndex: 20,
-              background: 'none', border: '1px solid rgba(255,255,255,0.12)',
-              borderRadius: 8, padding: '8px 12px',
-              color: 'rgba(255,255,255,0.5)', cursor: 'pointer',
-              fontFamily: "'Outfit', system-ui, sans-serif",
-              fontSize: 18, lineHeight: 1,
-              backdropFilter: 'blur(8px)',
-              transition: 'color 0.2s, border-color 0.2s',
+              display: 'flex', gap: 8, alignItems: 'center',
             }}
-            title={muted ? 'Включи звука' : 'Изключи звука'}
           >
-            {muted ? '🔇' : '🔊'}
-          </motion.button>
+            <a
+              href="https://www.facebook.com/svetlinkiMA"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                background: 'none', border: '1px solid rgba(255,255,255,0.12)',
+                borderRadius: 8, padding: '8px 12px',
+                color: 'rgba(255,255,255,0.5)', cursor: 'pointer',
+                backdropFilter: 'blur(8px)',
+                transition: 'color 0.2s, border-color 0.2s',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                textDecoration: 'none',
+              }}
+              title="Светлинки във Facebook"
+              onMouseEnter={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.8)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.25)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.5)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.12)'; }}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+              </svg>
+            </a>
+            <button
+              onClick={toggleMute}
+              style={{
+                background: 'none', border: '1px solid rgba(255,255,255,0.12)',
+                borderRadius: 8, padding: '8px 12px',
+                color: 'rgba(255,255,255,0.5)', cursor: 'pointer',
+                fontFamily: "'Outfit', system-ui, sans-serif",
+                fontSize: 18, lineHeight: 1,
+                backdropFilter: 'blur(8px)',
+                transition: 'color 0.2s, border-color 0.2s',
+              }}
+              title={muted ? 'Включи звука' : 'Изключи звука'}
+            >
+              {muted ? '🔇' : '🔊'}
+            </button>
+          </motion.div>
 
           {/* Settings modal — white glass, galaxy visible through */}
           <AnimatePresence>
@@ -311,48 +338,29 @@ export function LandingPage({ onEnter, onContinue, onContinueStart, onShowHelp, 
               ] as const;
               return (
               <motion.div
+                className="help-overlay-backdrop"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.3 }}
+                transition={{ duration: 0.25 }}
                 onClick={() => setShowSettings(false)}
-                style={{
-                  position: 'absolute', inset: 0, zIndex: 100,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  background: 'rgba(0,0,0,0.3)',
-                }}
               >
                 <motion.div
-                  initial={{ opacity: 0, y: 30, scale: 0.95 }}
+                  className="help-overlay-panel glass glass-glow"
+                  initial={{ opacity: 0, y: 24, scale: 0.97 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 15, scale: 0.97 }}
-                  transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                  exit={{ opacity: 0, y: 16, scale: 0.98 }}
+                  transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
                   onClick={e => e.stopPropagation()}
-                  style={{
-                    maxWidth: 520, width: '92%', maxHeight: '80vh',
-                    overflowY: 'auto',
-                    background: 'rgba(255,255,255,0.06)',
-                    backdropFilter: 'blur(16px) saturate(1.2)',
-                    WebkitBackdropFilter: 'blur(16px) saturate(1.2)',
-                    border: '1px solid rgba(255,255,255,0.12)',
-                    borderRadius: 12,
-                    color: 'rgba(255,255,255,0.85)',
-                    fontFamily: "'Outfit', system-ui, sans-serif",
-                    boxShadow: '0 32px 64px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08)',
-                  }}
+                  style={{ maxWidth: 520 }}
                 >
                   {/* Header */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '24px 32px 0' }}>
-                    <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.2em', color: 'rgba(255,255,255,0.4)' }}>
+                  <div className="help-header">
+                    <span style={{ fontSize: 13, fontWeight: 700, letterSpacing: '0.08em', color: 'rgba(255,255,255,0.85)' }}>
                       НАСТРОЙКИ
                     </span>
-                    <button
-                      onClick={() => setShowSettings(false)}
-                      style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.3)', fontSize: 20, cursor: 'pointer', padding: '0 4px', transition: 'color 0.15s', fontFamily: "'Outfit', system-ui, sans-serif", lineHeight: 1 }}
-                      onMouseEnter={e => { e.currentTarget.style.color = 'rgba(255,255,255,0.7)'; }}
-                      onMouseLeave={e => { e.currentTarget.style.color = 'rgba(255,255,255,0.3)'; }}
-                    >
-                      ×
+                    <button className="help-close" onClick={() => setShowSettings(false)} title="Затвори (ESC)">
+                      ✕
                     </button>
                   </div>
 
@@ -490,118 +498,137 @@ export function LandingPage({ onEnter, onContinue, onContinueStart, onShowHelp, 
           <AnimatePresence>
             {showAbout && (
               <motion.div
+                className="help-overlay-backdrop"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.25 }}
                 onClick={() => setShowAbout(false)}
-                style={{
-                  position: 'absolute', inset: 0, zIndex: 100,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  background: 'rgba(0,0,0,0.7)',
-                  backdropFilter: 'blur(8px)',
-                }}
               >
                 <motion.div
-                  initial={{ opacity: 0, y: 20, scale: 0.97 }}
+                  className="help-overlay-panel glass glass-glow"
+                  initial={{ opacity: 0, y: 24, scale: 0.97 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 10, scale: 0.98 }}
+                  exit={{ opacity: 0, y: 16, scale: 0.98 }}
                   transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
                   onClick={e => e.stopPropagation()}
-                  style={{
-                    background: 'rgba(12,10,18,0.92)',
-                    border: '1px solid rgba(255,255,255,0.08)',
-                    borderRadius: 16, padding: '36px 40px',
-                    maxWidth: 560, width: '90%',
-                    maxHeight: '80vh', overflowY: 'auto',
-                    color: 'rgba(255,255,255,0.7)',
-                    fontFamily: "'Outfit', system-ui, sans-serif",
-                    backdropFilter: 'blur(20px)',
-                  }}
+                  style={{ maxWidth: 560 }}
                 >
-                  <h2 style={{
-                    fontSize: 20, fontWeight: 700, color: '#f0f2f8',
-                    marginBottom: 20, letterSpacing: '0.04em',
+                  {/* Header */}
+                  <div className="help-header">
+                    <h2 style={{
+                      fontSize: 15, fontWeight: 700, color: 'rgba(255,255,255,0.85)',
+                      margin: 0, letterSpacing: '0.08em',
+                    }}>
+                      ЗА ПРОЕКТА
+                    </h2>
+                    <button className="help-close" onClick={() => setShowAbout(false)} title="Затвори (ESC)">
+                      ✕
+                    </button>
+                  </div>
+
+                  <h3 style={{
+                    fontSize: 16, fontWeight: 700, color: '#f0f2f8',
+                    marginBottom: 4, letterSpacing: '0.04em',
                   }}>
                     ГАЛАКТИЧЕСКИ НАВИГАТОР
-                  </h2>
-
-                  {/* Mission */}
-                  <p style={{ fontSize: 14, lineHeight: 1.75, marginBottom: 14 }}>
-                    Безплатен интерактивен 3D атлас на Вселената. Летиш свободно
-                    между 120 000 реални звезди, 88 съзвездия, планети с истински
-                    орбити и процедурно генерирани екзопланети.
+                  </h3>
+                  <p style={{
+                    fontSize: 11, color: 'rgba(255,255,255,0.3)',
+                    letterSpacing: '0.12em', marginBottom: 20,
+                  }}>
+                    от Учебен център Светлинки
                   </p>
 
-                  {/* Education */}
+                  {/* What */}
+                  <p style={{ fontSize: 14, lineHeight: 1.75, marginBottom: 14 }}>
+                    Безплатен интерактивен 3D атлас на Вселената. От Млечния път
+                    до повърхността на планетите: 120 000 реални звезди, 88 съзвездия,
+                    8 планети с истински орбити и над 4 500 екзопланетни системи
+                    по данни от NASA.
+                  </p>
+
+                  {/* Why */}
                   <h3 style={{
                     fontSize: 13, fontWeight: 600, color: '#3edae0',
                     letterSpacing: '0.08em', marginBottom: 8, marginTop: 20,
                   }}>
-                    ЗАЩО ГО ПРАВИМ
+                    ЗАЩО
                   </h3>
                   <p style={{ fontSize: 13, lineHeight: 1.75, marginBottom: 14 }}>
                     В българските училища астрономията се учи от учебник и плоски
-                    картинки. Децата заучават имена, но не усещат мащаба. Навигаторът
-                    дава на учителя инструмент, с който да покаже на живо какво
-                    означава „светлинна година", защо Сатурн има пръстени и колко
-                    малка е Земята в сравнение дори с най-близките звезди. Когато
+                    картинки. Децата заучават имена, но не усещат мащаба. Когато
                     ученикът сам лети до Юпитер и вижда колко е голям, урокът остава.
                   </p>
 
-                  {/* Procedural planets */}
+                  {/* For whom */}
                   <h3 style={{
                     fontSize: 13, fontWeight: 600, color: '#a78bfa',
                     letterSpacing: '0.08em', marginBottom: 8, marginTop: 20,
                   }}>
-                    ПРОЦЕДУРНИ ПЛАНЕТИ
+                    ЗА КОГО
                   </h3>
                   <p style={{ fontSize: 13, lineHeight: 1.75, marginBottom: 14 }}>
-                    Екзопланетите не са статични модели. Всяка се генерира в реално
-                    време по данни от NASA Exoplanet Archive: маса, радиус,
-                    температура и тип на звездата определят дали ще видиш скалиста
-                    пустиня, газов гигант с бури или ледена топка. 4 553 системи,
-                    всяка различна.
+                    От първокласници до професори. Целият интерфейс е на български.
                   </p>
 
-                  {/* Made with AI */}
+                  {/* Who */}
                   <h3 style={{
                     fontSize: 13, fontWeight: 600, color: '#e8a840',
                     letterSpacing: '0.08em', marginBottom: 8, marginTop: 20,
                   }}>
-                    НАПРАВЕН С AI
+                    КОЙ
                   </h3>
                   <p style={{ fontSize: 13, lineHeight: 1.75, marginBottom: 14 }}>
-                    Целият проект е създаден с помощта на изкуствен интелект. Claude
-                    написа кода. Gemini помогна с визуалните концепции и генерирането
-                    на изображения. Suno създаде музиката. Човекът зад проекта е
-                    от{' '}<span style={{ color: '#e8a840' }}>Учебен център Светлинки</span>,
-                    София, и основната му работа беше да задава правилните въпроси
-                    и да не спи.
+                    <span style={{ color: '#e8a840' }}>Кристиан Тимневски</span>{' '}
+                    няма нито ден формално обучение по програмиране. Целият код
+                    е написан с помощта на AI (Claude), от архитектурата до
+                    последния шейдър.
+                  </p>
+                  <p style={{ fontSize: 13, lineHeight: 1.75, marginBottom: 14 }}>
+                    <span style={{ color: '#e8a840' }}>Деница Илчева</span>{' '}
+                    е инструктор по ментална аритметика и човекът, заради който този
+                    проект съществува. Заедно водят{' '}
+                    <span style={{ color: '#e8a840' }}>Учебен център Светлинки</span>{' '}
+                    в София, където деца от 4 до 12 години учат математика с абакус
+                    и очевидно понякога летят до Юпитер.
                   </p>
 
-                  {/* Sources */}
-                  <div style={{
-                    fontSize: 11, lineHeight: 1.6, color: 'rgba(255,255,255,0.3)',
-                    marginTop: 20, paddingTop: 16,
-                    borderTop: '1px solid rgba(255,255,255,0.06)',
+                  {/* How */}
+                  <h3 style={{
+                    fontSize: 13, fontWeight: 600, color: '#60a5fa',
+                    letterSpacing: '0.08em', marginBottom: 8, marginTop: 20,
                   }}>
-                    <p>Източници: NASA · ESA · Wikipedia</p>
+                    НАПРАВЕН С
+                  </h3>
+                  <div style={{ fontSize: 12, lineHeight: 2, marginBottom: 14, color: 'rgba(255,255,255,0.55)' }}>
+                    <span style={{ color: 'rgba(255,255,255,0.7)' }}>Код:</span> Claude (Anthropic) ·{' '}
+                    <span style={{ color: 'rgba(255,255,255,0.7)' }}>Визуали:</span> Gemini (Google) ·{' '}
+                    <span style={{ color: 'rgba(255,255,255,0.7)' }}>Музика:</span> Suno<br />
+                    <span style={{ color: 'rgba(255,255,255,0.7)' }}>Данни:</span> NASA Exoplanet Archive · HYG Star Catalog · Wikipedia<br />
+                    <span style={{ color: 'rgba(255,255,255,0.7)' }}>Стак:</span> React · Three.js · TypeScript · Vite
                   </div>
 
-                  <button
-                    onClick={() => setShowAbout(false)}
-                    style={{
-                      marginTop: 24,
-                      background: 'none', border: '1px solid rgba(255,255,255,0.12)',
-                      borderRadius: 8, padding: '8px 24px',
-                      color: 'rgba(255,255,255,0.6)', cursor: 'pointer',
-                      fontFamily: "'Outfit', system-ui, sans-serif",
-                      fontSize: 13, letterSpacing: '0.06em',
-                    }}
-                  >
-                    ЗАТВОРИ
-                  </button>
+                  {/* Contact + links */}
+                  <div style={{
+                    fontSize: 12, lineHeight: 1.8, color: 'rgba(255,255,255,0.4)',
+                    marginTop: 20, paddingTop: 16,
+                    borderTop: '1px solid rgba(255,255,255,0.06)',
+                    display: 'flex', gap: 20, flexWrap: 'wrap',
+                  }}>
+                    <a href="https://www.facebook.com/svetlinkiMA" target="_blank" rel="noopener noreferrer"
+                      style={{ color: 'rgba(255,255,255,0.5)', textDecoration: 'none', transition: 'color 0.2s' }}
+                      onMouseEnter={e => { e.currentTarget.style.color = '#e8a840'; }}
+                      onMouseLeave={e => { e.currentTarget.style.color = 'rgba(255,255,255,0.5)'; }}
+                    >Светлинки във Facebook</a>
+                    <a href="https://www.facebook.com/profile.php?id=100076733018531" target="_blank" rel="noopener noreferrer"
+                      style={{ color: 'rgba(255,255,255,0.5)', textDecoration: 'none', transition: 'color 0.2s' }}
+                      onMouseEnter={e => { e.currentTarget.style.color = '#60a5fa'; }}
+                      onMouseLeave={e => { e.currentTarget.style.color = 'rgba(255,255,255,0.5)'; }}
+                    >Бъгове и обратна връзка</a>
+                  </div>
+
+
                 </motion.div>
               </motion.div>
             )}

@@ -82,7 +82,165 @@ function Kbd({ children }: { children: string }) {
   return <span className="help-kbd">{children}</span>;
 }
 
-/* ── Settings tab content ── */
+/* ── Interface guide data ── */
+
+interface GuideItem {
+  id: string;
+  title: string;
+  shortcut?: string;
+  description: string;
+  image: string;
+}
+
+const GUIDE_ITEMS: GuideItem[] = [
+  {
+    id: 'axis',
+    title: 'Навигатор',
+    description: 'Кръгът от имена около екрана. Показва ти къде си в космоса — Млечен път, Слънчева система, съзвездия. Кликни на име, за да отидеш там.',
+    image: '/textures/guide/axis.jpg',
+  },
+  {
+    id: 'catalog',
+    title: 'Каталог',
+    shortcut: 'Tab',
+    description: 'Пълен списък на всичко — планети, звезди, съзвездия, мисии. Има търсачка и конвертори за единици (км ↔ светлинни години и др.).',
+    image: '/textures/guide/catalog.jpg',
+  },
+  {
+    id: 'codex',
+    title: 'Панел с информация',
+    description: 'Кликни на обект и вдясно се отваря панел с факти, галерия със снимки и митове за съзвездията.',
+    image: '/textures/guide/codex.jpg',
+  },
+  {
+    id: 'internet',
+    title: 'Галактически интернет',
+    description: 'Вграден Wikipedia браузър. Отвори го от иконката горе-вляво. Търси каквото те интересува — от черни дупки до историята на Марс.',
+    image: '/textures/guide/internet.jpg',
+  },
+  {
+    id: 'notebook',
+    title: 'Бележник',
+    description: 'Личен бележник с 3D граф. Записвай си бележки за обекти и виж връзките между тях. Иконката е горе-вляво, под Галактическия интернет.',
+    image: '/textures/guide/notebook.jpg',
+  },
+  {
+    id: 'planet-bar',
+    title: 'Лента с планети',
+    description: 'Когато обикаляш около планета, долу се появяват стрелки за предишна и следваща планета.',
+    image: '/textures/guide/planet-bar.jpg',
+  },
+  {
+    id: 'quiz',
+    title: 'Куиз',
+    description: 'Появява се от време на време долу-вдясно. Отговаряй на въпроси за космоса и тествай знанията си!',
+    image: '/textures/guide/quiz.jpg',
+  },
+  {
+    id: 'timeline',
+    title: 'Часовник',
+    description: 'В Слънчевата система показва текущата дата. Можеш да ускориш или забавиш времето и да гледаш как планетите се движат.',
+    image: '/textures/guide/timeline.jpg',
+  },
+  {
+    id: 'compass',
+    title: 'Компас',
+    description: 'Горе на екрана — показва посоката, в която гледаш. Помага за ориентация в космоса.',
+    image: '/textures/guide/compass.jpg',
+  },
+  {
+    id: 'minimap',
+    title: 'Холографска карта',
+    shortcut: 'M',
+    description: 'Триизмерна карта на целия космос. Виж къде си спрямо звездите и навигирай с клик.',
+    image: '/textures/guide/minimap.jpg',
+  },
+];
+
+/* ── Interface tab content ── */
+
+function InterfaceTab() {
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  return (
+    <div style={{ padding: '20px 24px' }}>
+      <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.12em', color: 'rgba(255,255,255,0.3)', marginBottom: 14 }}>
+        ЕЛЕМЕНТИ НА ЕКРАНА
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {GUIDE_ITEMS.map(item => {
+          const isOpen = expanded === item.id;
+          return (
+            <div
+              key={item.id}
+              onClick={() => setExpanded(isOpen ? null : item.id)}
+              style={{
+                borderRadius: 6, cursor: 'pointer', overflow: 'hidden',
+                background: isOpen ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.02)',
+                border: `1px solid ${isOpen ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.04)'}`,
+                transition: 'all 0.2s ease',
+              }}
+            >
+              {/* Header row */}
+              <div
+                style={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                  padding: '10px 14px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: 'rgba(255,255,255,0.8)' }}>
+                    {item.title}
+                  </div>
+                  {item.shortcut && (
+                    <span className="help-kbd" style={{ fontSize: 9 }}>{item.shortcut}</span>
+                  )}
+                </div>
+                <div style={{
+                  fontSize: 11, color: 'rgba(255,255,255,0.25)',
+                  transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                  transition: 'transform 0.2s ease',
+                }}>
+                  ▾
+                </div>
+              </div>
+
+              {/* Expandable content */}
+              {isOpen && (
+                <div style={{ padding: '0 14px 14px' }}>
+                  <div style={{
+                    fontSize: 12, lineHeight: 1.6, color: 'rgba(255,255,255,0.55)',
+                    marginBottom: 12,
+                  }}>
+                    {item.description}
+                  </div>
+                  <img
+                    src={item.image}
+                    alt={item.title}
+                    style={{
+                      width: '100%', borderRadius: 6,
+                      border: '1px solid rgba(255,255,255,0.08)',
+                      background: 'rgba(0,0,0,0.3)',
+                      minHeight: 80,
+                      objectFit: 'cover',
+                    }}
+                    onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ── Main component ── */
+
+type HelpTab = 'controls' | 'interface' | 'settings';
+
+/* ── Settings tab ── */
 
 const GFX_PRESETS = [
   { value: null, label: 'АВТО' },
@@ -103,7 +261,6 @@ function SettingsTab() {
   const [gfx, setGfx] = useState<number | null>(getGraphicsOverride);
   const [music, setMusic] = useState(isMusicEnabled);
   const [ambientMuted, setAmbientMuted] = useState(isAmbientMuted);
-  // Force re-render when fine toggles change
   const [, setTick] = useState(0);
 
   const toggleStyle = (on: boolean) => ({
@@ -122,7 +279,7 @@ function SettingsTab() {
   });
 
   return (
-    <div className="help-settings-tab">
+    <div style={{ padding: '20px 24px' }}>
       {/* GPU info */}
       <div style={{ padding: '0 0 16px', marginBottom: 16, borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
         <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.12em', color: 'rgba(255,255,255,0.3)', marginBottom: 10 }}>ХАРДУЕР</div>
@@ -141,11 +298,8 @@ function SettingsTab() {
           </div>
           <div>
             <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.25)', letterSpacing: '0.05em' }}>СИСТЕМА</div>
-            <div style={{ fontSize: 12, fontWeight: 500, color: 'rgba(255,255,255,0.75)', marginTop: 1 }}>{hw.ram ? `${hw.ram}+ GB` : '—'}{hw.cores ? ` · ${hw.cores} ядра` : ''}</div>
+            <div style={{ fontSize: 12, fontWeight: 500, color: 'rgba(255,255,255,0.75)', marginTop: 1 }}>{hw.ram ? `${hw.ram}+ GB` : '\u2014'}{hw.cores ? ` \u00b7 ${hw.cores} \u044f\u0434\u0440\u0430` : ''}</div>
           </div>
-        </div>
-        <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.15)', marginTop: 8 }}>
-          RAM стойността е приблизителна — браузърите ограничават достъпа до хардуерна информация.
         </div>
       </div>
 
@@ -223,7 +377,7 @@ function SettingsTab() {
           >
             <div>
               <div style={{ fontSize: 12, fontWeight: 500, color: 'rgba(255,255,255,0.65)' }}>Музика</div>
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.2)', marginTop: 1 }}>Landing + ambient фонова музика</div>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.2)', marginTop: 1 }}>Фонова музика</div>
             </div>
             <div style={toggleStyle(music)}><div style={knobStyle(music)} /></div>
           </div>
@@ -252,14 +406,13 @@ function SettingsTab() {
 
 /* ── Main component ── */
 
-type HelpTab = 'controls' | 'settings';
-
 interface HelpOverlayProps {
   open: boolean;
   onClose: () => void;
+  showSettings?: boolean;
 }
 
-export function HelpOverlay({ open, onClose }: HelpOverlayProps) {
+export function HelpOverlay({ open, onClose, showSettings = false }: HelpOverlayProps) {
   const [tab, setTab] = useState<HelpTab>('controls');
 
   // ESC / ? to close
@@ -318,20 +471,37 @@ export function HelpOverlay({ open, onClose }: HelpOverlayProps) {
                   УПРАВЛЕНИЕ
                 </button>
                 <button
-                  onClick={() => setTab('settings')}
+                  onClick={() => setTab('interface')}
                   style={{
                     background: 'none', border: 'none', cursor: 'pointer',
                     fontFamily: "'Outfit', system-ui, sans-serif",
                     fontSize: 13, fontWeight: 700, letterSpacing: '0.08em',
-                    color: tab === 'settings' ? '#f0f0f5' : 'rgba(255,255,255,0.3)',
+                    color: tab === 'interface' ? '#f0f0f5' : 'rgba(255,255,255,0.3)',
                     padding: '0 16px',
                     transition: 'color 0.2s',
-                    borderBottom: tab === 'settings' ? '2px solid rgba(62,218,224,0.6)' : '2px solid transparent',
+                    borderBottom: tab === 'interface' ? '2px solid rgba(62,218,224,0.6)' : '2px solid transparent',
                     paddingBottom: 2,
                   }}
                 >
-                  НАСТРОЙКИ
+                  ИНТЕРФЕЙС
                 </button>
+                {showSettings && (
+                  <button
+                    onClick={() => setTab('settings')}
+                    style={{
+                      background: 'none', border: 'none', cursor: 'pointer',
+                      fontFamily: "'Outfit', system-ui, sans-serif",
+                      fontSize: 13, fontWeight: 700, letterSpacing: '0.08em',
+                      color: tab === 'settings' ? '#f0f0f5' : 'rgba(255,255,255,0.3)',
+                      padding: '0 16px',
+                      transition: 'color 0.2s',
+                      borderBottom: tab === 'settings' ? '2px solid rgba(62,218,224,0.6)' : '2px solid transparent',
+                      paddingBottom: 2,
+                    }}
+                  >
+                    НАСТРОЙКИ
+                  </button>
+                )}
               </div>
               <button className="help-close" onClick={onClose} title="Затвори (ESC)">
                 ✕
@@ -339,7 +509,7 @@ export function HelpOverlay({ open, onClose }: HelpOverlayProps) {
             </div>
 
             {/* Tab content */}
-            {tab === 'controls' ? (
+            {tab === 'controls' && (
               <>
                 <div className="help-grid">
                   {GROUPS.map((group) => (
@@ -377,8 +547,10 @@ export function HelpOverlay({ open, onClose }: HelpOverlayProps) {
                   Натисни <Kbd>?</Kbd> или <Kbd>ESC</Kbd> за да затвориш
                 </div>
               </>
-            ) : (
-              <div style={{ padding: '20px 24px' }}>
+            )}
+            {tab === 'interface' && <InterfaceTab />}
+            {tab === 'settings' && showSettings && (
+              <div style={{ maxHeight: '60vh', overflowY: 'auto' }}>
                 <SettingsTab />
               </div>
             )}

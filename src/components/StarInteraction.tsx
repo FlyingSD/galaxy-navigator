@@ -5,75 +5,16 @@ import * as THREE from 'three';
 import { octree, starDistanceLy, PARSEC_TO_UNIT, type StarPosition } from '../core/starPositions';
 import { HR_TO_SYSTEM } from '../data/starSystems';
 import hdToSystem from '../data/hdToSystem.json';
-import { registerDynamicSystem } from '../data/exoplanetLoader';
 import { flyToTarget } from '../core/flyTo';
+import { getOrCreateSoloSystem } from '../core/soloStarSystem';
 import { dragState, DRAG_THRESHOLD, worldOffset, flightState } from '../core/floatingOrigin';
 import { starHoverState } from '../core/starHoverState';
 import { useAppStore } from '../stores/useAppStore';
 import { isPointerOverGlobe } from '../stores/useMinimapStore';
 import { usePanelStore } from '../stores/usePanelStore';
 import { useEngagementStore } from '../stores/useEngagementStore';
-import {
-  bvToTemperature,
-  temperatureToSpectralFull,
-  estimateRadius,
-  estimateMass,
-} from '../lib/stellarPhysics';
 
 const _hdToSystem = hdToSystem as Record<string, string>;
-
-/** Create a solo star system from HYG data and register it for StarDetail. */
-function getOrCreateSoloSystem(star: StarPosition): string {
-  // Deterministic ID from catalog numbers or position
-  const id = star.hr
-    ? `star-hr-${star.hr}`
-    : star.hd
-      ? `star-hd-${star.hd}`
-      : `star-${Math.round(star.x * 10)}-${Math.round(star.y * 10)}-${Math.round(star.z * 10)}`;
-
-  const temp = bvToTemperature(star.bv);
-  const spectral = temperatureToSpectralFull(temp);
-  const distLy = starDistanceLy(star);
-  const distPc = distLy / 3.26156;
-  const radius = estimateRadius(star.mag, distPc, temp);
-  const mass = estimateMass(temp);
-  const name = star.name ?? (star.hr ? `HR ${star.hr}` : star.hd ? `HD ${star.hd}` : 'Звезда');
-
-  registerDynamicSystem({
-    id,
-    name,
-    nameBg: null,
-    ra: null,
-    dec: null,
-    distance: distPc,
-    distanceLy: Math.round(distLy * 100) / 100,
-    hd: star.hd || null,
-    hip: null,
-    tic: null,
-    gaia: null,
-    starCount: 1,
-    moonCount: null,
-    nasaStar: null,
-    stars: [
-      {
-        name,
-        nameBg: name,
-        type: spectral,
-        temperature: temp,
-        mass: Math.round(mass * 1000) / 1000,
-        radius: Math.round(radius * 1000) / 1000,
-        bv: star.bv,
-      },
-    ],
-    planets: [],
-    description: null,
-    planetCount: 0,
-    hasHabitable: false,
-    source: 'nasa',
-  });
-
-  return id;
-}
 
 // Angular threshold for hover detection (~1.3 degrees)
 const ANGULAR_THRESHOLD = 0.023;

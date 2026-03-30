@@ -118,45 +118,9 @@ export function MainHUD() {
 
   // ── Minimized ─────────────────────────────────────────────────────────
 
+  // Minimized — hide completely, Tab key opens the full panel
   if (atlasState === 'minimized') {
-    return (
-      <div
-        data-ui-panel="navigator-mini"
-        style={{
-          position: 'absolute', top: 6, left: '50%', transform: 'translateX(-50%)',
-          zIndex: 35, display: 'flex', alignItems: 'center', gap: 2,
-          pointerEvents: 'auto', borderRadius: 8,
-          background: 'rgba(6,10,18,0.75)',
-          border: '1px solid rgba(255,255,255,0.06)',
-          padding: '4px 6px',
-          backdropFilter: 'blur(12px)',
-        }}
-      >
-        {CATEGORIES.map((cat) => (
-          <button
-            ref={cat.id === 'solar-system' ? pulseRef : undefined}
-            key={cat.id}
-            onClick={() => usePanelStore.getState().open('atlas')}
-            style={{
-              width: 30, height: 30, display: 'flex', alignItems: 'center',
-              justifyContent: 'center', fontSize: 14, borderRadius: 6,
-              background: 'none', border: 'none',
-              color: 'rgba(255,255,255,0.3)', cursor: 'pointer',
-              transition: 'all 0.2s',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.color = `rgb(${cat.rgb[0]},${cat.rgb[1]},${cat.rgb[2]})`;
-              e.currentTarget.style.background = `rgba(${cat.rgb[0]},${cat.rgb[1]},${cat.rgb[2]},0.08)`;
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.color = 'rgba(255,255,255,0.3)';
-              e.currentTarget.style.background = 'none';
-            }}
-            title={cat.label}
-          >{cat.icon}</button>
-        ))}
-      </div>
-    );
+    return null;
   }
 
   // ── Open — Dropdown ────────────────────────────────────────────────────

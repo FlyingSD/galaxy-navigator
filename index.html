@@ -1,10 +1,71 @@
 <!doctype html>
-<html lang="en">
+<html lang="bg">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>solar-system</title>
+    <title>Галактически Навигатор | Светлинки</title>
+    <meta name="description" content="Безплатен интерактивен 3D атлас на Вселената. 120 000 реални звезди, 88 съзвездия, 8 планети и над 4 500 екзопланетни системи по данни от NASA." />
+    <meta name="author" content="Кристиан Тимневски / Учебен център Светлинки" />
+    <meta name="copyright" content="© 2024-2026 Кристиан Тимневски. All rights reserved." />
+    <meta name="generator" content="MilkyWay Explorer v1.0" />
+
+    <!-- Open Graph -->
+    <meta property="og:title" content="Галактически Навигатор" />
+    <meta property="og:description" content="Интерактивен атлас на Вселената. От Млечния път до повърхността на планетите." />
+    <meta property="og:image" content="https://svetlinki.com/galaxy-navigator/images/og-image.jpg?v=2" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:url" content="https://svetlinki.com/galaxy-navigator/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="bg_BG" />
+    <meta property="og:site_name" content="Учебен център Светлинки" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Галактически Навигатор" />
+    <meta name="twitter:description" content="Интерактивен атлас на Вселената. От Млечния път до повърхността на планетите." />
+    <meta name="twitter:image" content="https://svetlinki.com/galaxy-navigator/images/og-image.jpg?v=2" />
+
+    <!-- Structured Data — Google разбира кой е авторът и кога е публикувано -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Галактически Навигатор",
+      "description": "Интерактивен 3D атлас на Млечния път, Слънчевата система и съзвездията",
+      "applicationCategory": "EducationalApplication",
+      "operatingSystem": "Web",
+      "author": {
+        "@type": "Person",
+        "name": "Кристиан Тимневски",
+        "email": "kristiantimnevski@gmail.com"
+      },
+      "publisher": {
+        "@type": "EducationalOrganization",
+        "name": "Учебен център Светлинки"
+      },
+      "dateCreated": "2024-11-01",
+      "datePublished": "2025-03-01",
+      "license": "https://choosealicense.com/no-permission/",
+      "inLanguage": "bg",
+      "isAccessibleForFree": true
+    }
+    </script>
+
+    <!--
+      ╔══════════════════════════════════════════════════════════╗
+      ║  OWNERSHIP FINGERPRINT — DO NOT REMOVE                  ║
+      ║  Project: MilkyWay 3D Atlas                             ║
+      ║  Author: Кристиан Тимневски (kristiantimnevski@gmail.com) ║
+      ║  Org: Учебен център Светлинки, София, България          ║
+      ║  First commit: 2024-11 (git SHA chain is proof)         ║
+      ║  License: Proprietary — All rights reserved              ║
+      ║  ID: S3Z-MW-7f3a9b2e4d1c                                ║
+      ╚══════════════════════════════════════════════════════════╝
+    -->
     <!-- Preload heavy assets in parallel with JS bundle -->
     <link rel="preload" href="/data/hyg_stars.bin" as="fetch" crossorigin />
     <link rel="preload" href="/data/hyg_stars_strings.json" as="fetch" crossorigin />
@@ -83,7 +144,42 @@
         animation: title-glow 3.2s ease-out forwards;
       }
 
-      /* ── Hint: appears after bulb lights up ── */
+      /* ── Loading bar: appears after bulb settles ── */
+      #splash-loader-wrap {
+        margin-top: 48px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        opacity: 0;
+        animation: loader-appear 0.6s ease 2.4s forwards;
+      }
+      #splash-loader {
+        width: 220px;
+        height: 4px;
+        background: rgba(255, 255, 255, 0.08);
+        border-radius: 2px;
+        overflow: hidden;
+      }
+      #splash-loader-fill {
+        width: 0%;
+        height: 100%;
+        background: linear-gradient(90deg, rgba(250,186,41,0.5), rgba(250,195,60,0.95));
+        border-radius: 2px;
+        box-shadow: 0 0 10px rgba(250,186,41,0.5), 0 0 24px rgba(250,186,41,0.15);
+      }
+      #splash-percent {
+        font-family: 'JetBrains Mono', 'Outfit', monospace;
+        font-size: 11px;
+        font-weight: 400;
+        letter-spacing: 0.15em;
+        color: rgba(250,186,41,0.5);
+      }
+      @keyframes loader-appear {
+        to { opacity: 1; }
+      }
+
+      /* ── Hint: hidden until loading complete ── */
       #splash-hint {
         position: absolute;
         bottom: 120px;
@@ -92,7 +188,26 @@
         font-weight: 400;
         letter-spacing: 0.18em;
         color: rgba(255, 255, 255, 0);
-        animation: hint-appear 1s ease 3.2s forwards, hint-pulse 2.5s ease-in-out 4.2s infinite;
+        transition: color 0.8s ease;
+      }
+      #splash-hint.visible {
+        color: rgba(255, 255, 255, 0.7);
+        animation: hint-pulse 2.5s ease-in-out 0.8s infinite;
+      }
+
+      /* ── F11 hint: appears with main hint, subtler ── */
+      #splash-f11 {
+        position: absolute;
+        bottom: 85px;
+        font-family: 'Outfit', system-ui, sans-serif;
+        font-size: 11px;
+        font-weight: 400;
+        letter-spacing: 0.12em;
+        color: rgba(255, 255, 255, 0);
+        transition: color 0.8s ease 0.4s;
+      }
+      #splash-f11.visible {
+        color: rgba(255, 255, 255, 0.25);
       }
 
       /* ── Bulb sequence: dark → gentle flicker + soft sway → yellow glow ── */
@@ -149,16 +264,76 @@
     <div id="splash">
       <img id="splash-logo" src="/images/svetlinki-logo.png" alt="Светлинки" />
       <div id="splash-title">Учебен център Светлинки</div>
+      <div id="splash-loader-wrap">
+        <div id="splash-loader"><div id="splash-loader-fill"></div></div>
+        <div id="splash-percent">0%</div>
+      </div>
       <div id="splash-hint">натисни произволен клавиш за да продължиш</div>
+      <div id="splash-f11">За най-добро изживяване натисни F11 (цял екран)</div>
     </div>
 
     <div id="root"></div>
 
     <script>
-      // ── Splash + Audio — single script, splash click unlocks audio ──
+      // ── Splash + Audio — loading gate with fake progress bar ──
       (function() {
         var splash = document.getElementById('splash');
+        var hint = document.getElementById('splash-hint');
+        var f11hint = document.getElementById('splash-f11');
+        var fill = document.getElementById('splash-loader-fill');
+        var pctEl = document.getElementById('splash-percent');
         var dismissed = false;
+        var unlocked = false; // true after loading bar finishes
+
+        // Fake loading — JS-driven for percent display + organic stalling
+        // Phases: fast ramp → slow crawl → stall at 97-98% → snap to 100%
+        var LOADER_DELAY = 2400; // wait for bulb animation
+        var progress = 0;
+        var loaderStarted = false;
+        var startTime = 0;
+
+        // Eased progress curve: fast start, slows down, stalls near end
+        function getTargetProgress(elapsed) {
+          // 0-1.5s: ramp to ~70%
+          if (elapsed < 1500) return (elapsed / 1500) * 70;
+          // 1.5-3s: crawl to ~92%
+          if (elapsed < 3000) return 70 + ((elapsed - 1500) / 1500) * 22;
+          // 3-4.5s: stall at 96-98% (the "almost done" tension)
+          if (elapsed < 4500) return 92 + ((elapsed - 3000) / 1500) * 6;
+          // 4.5-5s: snap to 100%
+          if (elapsed < 5000) return 98 + ((elapsed - 4500) / 500) * 2;
+          return 100;
+        }
+
+        function tickLoader() {
+          if (!loaderStarted || dismissed) return;
+          var elapsed = Date.now() - startTime;
+          var target = getTargetProgress(elapsed);
+          // Smooth approach — don't jump instantly
+          progress += (target - progress) * 0.15;
+          if (target >= 100) progress = 100;
+
+          var display = Math.min(Math.floor(progress), 100);
+          if (fill) fill.style.width = progress.toFixed(1) + '%';
+          if (pctEl) pctEl.textContent = display + '%';
+
+          if (display >= 100) {
+            // Done — unlock after a tiny beat
+            setTimeout(function() {
+              unlocked = true;
+              if (hint) hint.classList.add('visible');
+              if (f11hint) f11hint.classList.add('visible');
+            }, 300);
+            return;
+          }
+          requestAnimationFrame(tickLoader);
+        }
+
+        setTimeout(function() {
+          loaderStarted = true;
+          startTime = Date.now();
+          requestAnimationFrame(tickLoader);
+        }, LOADER_DELAY);
 
         // Pre-fetch audio while splash animates
         var ctx = new AudioContext();
@@ -189,7 +364,7 @@
         }
 
         function dismissSplash() {
-          if (dismissed) return;
+          if (dismissed || !unlocked) return;
           dismissed = true;
           // User gesture — resume AudioContext + start music
           ctx.resume().then(tryStart);
@@ -199,17 +374,20 @@
 
         splash.addEventListener('click', dismissSplash);
         splash.addEventListener('touchend', dismissSplash);
-        document.addEventListener('keydown', function handler() {
+        document.addEventListener('keydown', function handler(e) {
+          if (!unlocked) return; // ignore input while loading
           dismissSplash();
           document.removeEventListener('keydown', handler);
         });
 
-        // Fallback: if app hasn't loaded after 15s, show refresh hint
+        // Fallback: if app hasn't loaded after 20s, show refresh hint
         setTimeout(function() {
           if (dismissed) return;
-          var hint = document.getElementById('splash-hint');
-          if (hint) hint.textContent = 'Страницата не отговаря — опресни с F5';
-        }, 15000);
+          if (hint) {
+            hint.textContent = 'Страницата не отговаря — опресни с F5';
+            hint.classList.add('visible');
+          }
+        }, 20000);
 
         window.__landingAudio = {
           ctx: ctx, gainNode: gainNode,

@@ -6,7 +6,7 @@ import {
   getSystemContent, getConceptContent, getCosmicObjectContent,
   getCosmicExtraContent,
 } from '../../data/contentAccess';
-import { wikiSmartFetch, translateArticle } from '../../services/wikiService';
+import { wikiSmartFetch } from '../../services/wikiService';
 import { getWikiTitle, hasWikiMapping } from '../../services/wikiMappings';
 import { PLANETS } from '../../data/planets';
 import { CONSTELLATION_NAMES_BG } from '../../data/constellationNames';
@@ -96,8 +96,11 @@ export function StellarCodex({ title, onMeta }: { title?: string; onMeta?: (meta
       onMeta?.({ thumbnail: staticData?.thumbnail ?? null, subtitle });
 
       // Step 2: Enrich from Wikipedia + NASA APIs (async, updates UI when done)
-      if (staticData) {
-        let current = staticData;
+      {
+        let current = staticData ?? {
+          intro: null, characteristics: null, mythology: null, discovery: null,
+          observation: null, features: null, thumbnail: null, facts: [],
+        } as CodexData;
 
         // Wikipedia enrichment for empty fields
         if (needsWikiEnrichment(current)) {
@@ -184,8 +187,9 @@ export function StellarCodex({ title, onMeta }: { title?: string; onMeta?: (meta
 
   if (!data) {
     return (
-      <div style={{ padding: '40px 20px', textAlign: 'center', color: '#555', fontSize: 12 }}>
-        Няма данни за {label}
+      <div style={{ padding: '40px 20px', textAlign: 'center', color: '#555', fontSize: 12, lineHeight: 1.8 }}>
+        Няма данни за {label}<br />
+        <span style={{ color: 'rgba(62,218,224,0.6)', fontSize: 11 }}>Потърсете в Галактическия интернет (горе вляво)</span>
       </div>
     );
   }
@@ -254,7 +258,7 @@ export function StellarCodex({ title, onMeta }: { title?: string; onMeta?: (meta
           )}
           {activeTab === 'observation' && (
             <motion.div key="observation" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-              <TextSection text={data.observation ?? data.features} fallback="Няма данни за наблюдение." />
+              <TextSection text={data.observation ?? data.features} fallback="Няма данни за наблюдение. Потърсете в Галактическия интернет." />
             </motion.div>
           )}
           {activeTab === 'gallery' && (
@@ -388,7 +392,7 @@ function CultureGlyph({ culture }: { culture: string }) {
 function MythologyTab({ mythology, culturalMythology }: { mythology: string | null; culturalMythology?: Record<string, { name: string; nameBg?: string; descriptionBg?: string; constellationName?: string }> }) {
   const cultures = culturalMythology ? Object.values(culturalMythology).filter((c) => c.descriptionBg) : [];
   if (!mythology && cultures.length === 0) {
-    return <div style={{ color: '#555', fontSize: 12, fontStyle: 'italic', padding: '20px 0' }}>Няма митологични данни за този обект.</div>;
+    return <div style={{ color: '#555', fontSize: 12, fontStyle: 'italic', padding: '20px 0', lineHeight: 1.8 }}>Няма митологични данни за този обект.<br /><span style={{ color: 'rgba(62,218,224,0.5)', fontStyle: 'normal', fontSize: 11 }}>Потърсете в Галактическия интернет</span></div>;
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -451,7 +455,7 @@ function GalleryTab({ images, loading, onOpenLightbox }: { images: NasaImage[]; 
   }
 
   if (images.length === 0) {
-    return <div style={{ color: '#555', fontSize: 12, fontStyle: 'italic', padding: '20px 0' }}>Няма налични изображения.</div>;
+    return <div style={{ color: '#555', fontSize: 12, fontStyle: 'italic', padding: '20px 0', lineHeight: 1.8 }}>Няма налични изображения.<br /><span style={{ color: 'rgba(62,218,224,0.5)', fontStyle: 'normal', fontSize: 11 }}>Потърсете в Галактическия интернет</span></div>;
   }
 
   return (
@@ -554,8 +558,8 @@ function resolveToId(label: string): string {
     if (bgName === label) return `star-hr-${hr}`;
   }
 
-  // Default: kebab-case the label
-  return label.toLowerCase().replace(/\s+/g, '-');
+  // Default: kebab-case the label, normalize special chars (BD+15 → bd-15)
+  return label.toLowerCase().replace(/[+]/g, '-').replace(/\s+/g, '-');
 }
 
 /** Resolve a BG label to an English search query for NASA Image API */
@@ -635,7 +639,7 @@ async function loadPlanetContent(label: string): Promise<CodexData> {
     return { intro: content?.intro ?? null, characteristics: content?.characteristics ?? null, mythology: content?.mythology ?? null, discovery: content?.discovery ?? null, observation: content?.observation ?? null, features: content?.features ?? null, thumbnail: content?.thumbnail ?? null, facts: [], planetInfo: undefined };
   }
   const planet = PLANETS.find((p) => p.nameBg === label || p.name === label);
-  const planetId = planet?.name.toLowerCase() ?? label.toLowerCase();
+  const planetId = planet?.name.toLowerCase() ?? resolveToId(label);
 
   const content = await getPlanetContent(planetId);
   if (content?.intro) {
@@ -975,8 +979,9 @@ async function enrichFromWiki(staticData: CodexData, label: string, objType: str
 
     if (!article || article.isDisambiguation) return null;
 
-    // Translate if needed
-    const finalArticle = article.lang === 'en' ? await translateArticle(article) : article;
+    // Use article as-is — MyMemory translation disabled (CORS issues in production)
+    // EN articles will show in English, which is acceptable (99.6% of static data is BG)
+    const finalArticle = article;
 
     // Parse sections from the full extract
     const wikiSections = parseWikiSections(finalArticle.extract);

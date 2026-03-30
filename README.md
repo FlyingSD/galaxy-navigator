@@ -1,73 +1,99 @@
-# React + TypeScript + Vite
+# Galactic Navigator
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Interactive 3D atlas of the universe — from the Milky Way and constellations down to the Solar System, planet surfaces, and Earth's countries. Built for education, powered by real NASA data.
 
-Currently, two official plugins are available:
+**Live:** [svetlinki.com/galaxy-navigator](https://svetlinki.com/galaxy-navigator/)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Features
 
-## React Compiler
+**Stars & Constellations**
+- 119,600 real stars from the HYG catalog at true 3D positions
+- 88 constellations with interactive labels and mythology
+- Constellation detail view with projected star maps
+- B-V color temperature rendering via custom GLSL shaders
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+**Solar System**
+- 8 planets + 5 dwarf planets with JPL Horizons orbital elements
+- 22 moons with NASA/USGS textures
+- Procedural rings (Saturn, Uranus) via custom shaders
+- Asteroid belt and Kuiper belt
+- Sun with procedural surface and lens flare
 
-## Expanding the ESLint configuration
+**Exoplanets**
+- 4,553 systems from the NASA Exoplanet Archive
+- Habitable zone indicators and Sudarsky classification
+- Live data enrichment from NASA TAP API
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+**Educational**
+- Wikipedia integration (Bulgarian-first, English fallback)
+- Interactive quiz system
+- Onboard computer with live article browser
+- Timeline console for space mission history
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+**Navigation**
+- Free-flight camera (scroll to fly, drag to look)
+- Click → info panel, double-click → fly to orbit
+- Warp transitions between galaxy, star systems, and constellations
+- Solar compass and HUD minimap
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## Tech Stack
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+| Layer | Technology |
+|-------|-----------|
+| UI | React 19 + TypeScript 5.9 (strict) |
+| 3D | Three.js r183 + React Three Fiber 9 + drei 10 |
+| Build | Vite 7 |
+| Styling | Tailwind CSS 4 + custom glassmorphism |
+| State | Zustand 5 |
+| Shaders | Custom GLSL (sun, nebula, gas giants, rings, atmosphere, lens flare) |
+| Post-processing | Bloom via @react-three/postprocessing |
+
+## Quick Start
+
+```bash
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Scripts
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+| Command | What it does |
+|---------|-------------|
+| `npm run dev` | Vite dev server with HMR |
+| `npm run build` | Production build |
+| `npm run check` | Full QA: typecheck + lint + format + dead code + tests |
+| `npm run lint` | ESLint |
+| `npm run format` | Prettier |
+| `npm run test` | Vitest |
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+## Data Sources
+
+| Source | Data |
+|--------|------|
+| [HYG Catalog](https://github.com/astronexus/HYG-Database) | 119,600 stars with positions, magnitudes, spectral types |
+| [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/) | 4,553 confirmed exoplanet systems |
+| [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) | Planetary orbital elements |
+| [ESA Gaia DR3](https://gea.esac.esa.int/) | Stellar parallax and photometry |
+| [Wikipedia](https://bg.wikipedia.org/) | Educational content (BG + EN) |
+| [Stellarium](https://stellarium.org/) | Constellation mythology and sky cultures |
+| [NASA Image Library](https://images.nasa.gov/) | Mission images and descriptions |
+
+## Performance
+
+- LOD system — texture and geometry detail scale with zoom level
+- TextureManager — LRU cache (max 40), automatic GPU disposal
+- GPU tier detection — auto-adjusts quality for low-end hardware
+- Octree spatial index for raycasting across 119K stars
+- Single draw calls — `THREE.Points` for stars, `THREE.LineSegments` for constellations
+
+## Third-Party Licenses
+
+Some GLSL shaders are adapted from [Cosmos Journeyer](https://github.com/BarthPaleologue/CosmosJourneyer) by Barthélemy Paléologue (AGPL-3.0). See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+
+## Author
+
+**Кристиан Тимневски** — [Учебен център Светлинки](https://svetlinki.com), София, България
+
+## License
+
+Copyright © 2024–2026 Кристиан Тимневски. All rights reserved.

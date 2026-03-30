@@ -10,9 +10,11 @@ import { PLANETS } from '../../data/planets';
 import { planetPositions } from '../../core/planetPositions';
 import { BRIGHT_STARS } from '../../data/brightStars';
 import { STAR_SYSTEMS, HR_TO_SYSTEM } from '../../data/starSystems';
-import { CONSTELLATION_NAMES_BG } from '../../data/constellationNames';
 import { SPACECRAFT } from '../../components/Satellites';
-import { getGalaxyTree, type SpaceNode } from '../../core/spaceTree';
+import { type SpaceNode } from '../../core/spaceTree';
+import { stars as HYG_STARS } from '../../core/starPositions';
+import { getOrCreateSoloSystem } from '../../core/soloStarSystem';
+import { isFlyable, findNodeByLabel, findParentByLabel } from '../../core/flyability';
 
 // ── Chip colors by node type ───────────────────────────────────────────────
 
@@ -39,57 +41,7 @@ const RGB_BACK: Record<string, [number, number, number]> = {
   info: [62, 218, 224], galaxy: [170, 102, 255],
 };
 
-/** Check if an object can be flown to in 3D */
-function isFlyable(type: string, label: string): boolean {
-  if (type === 'sun' || label === 'Слънце') return true;
-  if (label === 'Слънчева система') return true;
-  if (type === 'planet' && PLANETS.some((p) => p.nameBg === label || p.name === label)) return true;
-  // Stars: bright stars are always flyable, and any star with a system link
-  if (type === 'star') {
-    if (BRIGHT_STARS.some((s) => s.nameBg === label || s.name === label)) return true;
-    // Star systems (curated) — label matches system nameBg
-    for (const sys of Object.values(STAR_SYSTEMS)) {
-      if (sys.nameBg === label || sys.name === label) return true;
-    }
-    // Any star from SpaceTree constellation children — they have 3D positions, can fly
-    const node = findNodeByLabel(label);
-    if (node && (node.type === 'star' || node.type === 'system')) return true;
-    // NASA exoplanet systems (4500+)
-    const cached = getAllSystemsCached();
-    if (cached?.some((s) => s.nameBg === label || s.name === label)) return true;
-    return false;
-  }
-  if (type === 'constellation') {
-    return Object.values(CONSTELLATION_NAMES_BG).includes(label) || Object.keys(CONSTELLATION_NAMES_BG).includes(label);
-  }
-  // Missions with 3D spacecraft model
-  if (type === 'mission' && SPACECRAFT.some((s) => s.nameBg === label)) return true;
-  return false;
-}
-
-/** Find a SpaceNode by nameBg anywhere in the tree (BFS) */
-function findNodeByLabel(label: string): SpaceNode | null {
-  const tree = getGalaxyTree();
-  const queue: SpaceNode[] = [tree];
-  while (queue.length > 0) {
-    const node = queue.shift()!;
-    if (node.nameBg === label || node.name === label) return node;
-    for (const child of node.children) queue.push(child);
-  }
-  return null;
-}
-
-/** Find the parent of a node in SpaceTree (DFS) */
-function findParentByLabel(label: string): SpaceNode | null {
-  const tree = getGalaxyTree();
-  const stack: [SpaceNode, SpaceNode | null][] = [[tree, null]];
-  while (stack.length > 0) {
-    const [node, parent] = stack.pop()!;
-    if (node.nameBg === label || node.name === label) return parent;
-    for (const child of node.children) stack.push([child, node]);
-  }
-  return null;
-}
+// isFlyable, findNodeByLabel, findParentByLabel imported from core/flyability.ts
 
 export function DetailPanel() {
   const selectedObject = usePanelStore((s) => s.selectedObject);
@@ -162,8 +114,39 @@ export function DetailPanel() {
       if (allSystems) {
         const nasaSys = allSystems.find((s) => s.nameBg === objLabel || s.name === objLabel);
         if (nasaSys) {
-          flyToSystem(nasaSys);
+          flyToSystem(nasaSys, instant);
           return;
+        }
+      }
+      // 4. HYG catalog — create solo system and fly with StarDetail
+      const hygStar = HYG_STARS.find((s) => s.name === objLabel);
+      if (hygStar) {
+        const sysId = getOrCreateSoloSystem(hygStar);
+        const gp: [number, number, number] = [hygStar.x, hygStar.y, hygStar.z];
+        if (!instant && scene === 'constellation-detail') store.swapToGalaxy();
+        const starPos = new THREE.Vector3(gp[0], gp[1], gp[2]);
+        const offset = starPos.clone().normalize().multiplyScalar(-40);
+        flyToTarget({
+          position: starPos.clone().add(offset),
+          lookAt: starPos,
+          label: objLabel,
+          systemId: sysId,
+          galaxyPosition: gp,
+          instant,
+        });
+        return;
+      }
+      // 5. Star within a system — fly to parent system
+      const starParent = findParentByLabel(objLabel);
+      if (starParent?.type === 'system') {
+        const hrEntry = Object.entries(HR_TO_SYSTEM).find(([, id]) => id === starParent.id);
+        if (hrEntry) {
+          const bStar = BRIGHT_STARS.find((s) => s.hr === Number(hrEntry[0]));
+          if (bStar) {
+            if (!instant && scene !== 'galaxy' && scene !== 'star-detail') store.swapToGalaxy();
+            flyToBrightStar(bStar.position, bStar.hr, instant);
+            return;
+          }
         }
       }
     }
@@ -184,7 +167,9 @@ export function DetailPanel() {
     }
 
     if (objType === 'planet') {
-      const planet = PLANETS.find((p) => p.nameBg === objLabel || p.name === objLabel);
+      // Solar system planet or moon → fly to the planet (moons fly to parent planet)
+      const planet = PLANETS.find((p) => p.nameBg === objLabel || p.name === objLabel)
+        ?? PLANETS.find((p) => p.moons.some((m) => (m.nameBg ?? m.name) === objLabel || m.name === objLabel));
       if (planet) {
         const needsReturn = scene !== 'galaxy';
         if (needsReturn && instant) store.swapToGalaxy();
@@ -198,6 +183,19 @@ export function DetailPanel() {
         const lookAt = realPos?.clone() ?? new THREE.Vector3(0, 0, planet.distance);
         flyToTarget({ position: pos, lookAt, label: planet.nameBg ?? planet.name, instant, returnToGalaxy: needsReturn && !instant });
         return;
+      }
+      // Exoplanet within a star system — fly to parent system
+      const planetParent = findParentByLabel(objLabel);
+      if (planetParent?.type === 'system') {
+        const hrEntry = Object.entries(HR_TO_SYSTEM).find(([, id]) => id === planetParent.id);
+        if (hrEntry) {
+          const bStar = BRIGHT_STARS.find((s) => s.hr === Number(hrEntry[0]));
+          if (bStar) {
+            if (!instant && scene !== 'galaxy' && scene !== 'star-detail') store.swapToGalaxy();
+            flyToBrightStar(bStar.position, bStar.hr, instant);
+            return;
+          }
+        }
       }
     }
 

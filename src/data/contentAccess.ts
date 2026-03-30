@@ -4,6 +4,27 @@
 //
 // NOT connected to any UI yet — just the data plumbing.
 
+import { BG_TO_COSMIC_KEY } from './cosmicNamesBg';
+import { STAR_SYSTEMS } from './starSystems';
+import { PLANETS as PLANET_DATA } from './planets';
+
+/** Resolve an ID that might be Bulgarian to an English key */
+function resolveKey(id: string): string {
+  // Already English (ASCII) — pass through
+  if (/^[a-z0-9\-_]+$/i.test(id)) return id;
+  // Planets: БГ → EN name
+  const planet = PLANET_DATA.find(p => p.nameBg === id);
+  if (planet) return planet.name.toLowerCase();
+  // Cosmic objects: БГ → EN key
+  if (BG_TO_COSMIC_KEY[id]) return BG_TO_COSMIC_KEY[id];
+  // Star systems: БГ → system id
+  for (const sys of Object.values(STAR_SYSTEMS)) {
+    if (sys.nameBg === id) return sys.id;
+  }
+  // Default kebab-case
+  return id.toLowerCase().replace(/[+]/g, '-').replace(/\s+/g, '-');
+}
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -400,8 +421,9 @@ export async function getConstellationContent(abbr: string): Promise<Constellati
  * Falls back to cosmic-objects for dwarf planets / moons not in edu.solarSystem.
  */
 export async function getPlanetContent(planetId: string): Promise<PlanetContent | null> {
+  const id = resolveKey(planetId);
   const edu = await getEducationalContent();
-  const entry = edu.solarSystem[planetId] ?? null;
+  const entry = edu.solarSystem[id] ?? null;
   if (entry) {
     return {
       id: planetId, nameBg: '', nameEn: '',
@@ -454,8 +476,9 @@ export async function getDSOContent(dsoId: string): Promise<DSOContent | null> {
  * Get content for an astronomical concept.
  */
 export async function getConceptContent(conceptId: string): Promise<ConceptContent | null> {
+  const id = resolveKey(conceptId);
   const edu = await getEducationalContent();
-  const entry = edu.concepts[conceptId] ?? null;
+  const entry = edu.concepts[id] ?? null;
   if (!entry) return null;
 
   return {
@@ -571,19 +594,20 @@ export async function searchContent(query: string): Promise<{
  * Searches all categories of cosmic-objects.json.
  */
 export async function getCosmicObjectContent(objectId: string): Promise<ConceptContent | null> {
+  const id = resolveKey(objectId);
   const data = await getCosmicObjectsData();
   const entry =
-    data.asteroids[objectId] ??
-    data.comets[objectId] ??
-    data.beltsAndRegions[objectId] ??
-    data.meteors[objectId] ??
-    data.darkUniverse[objectId] ??
-    data.phenomena[objectId] ??
-    data.structures[objectId] ??
-    data.spacecraft[objectId] ??
-    data.dwarfPlanets[objectId] ??
-    data.moons[objectId] ??
-    data.deepSky?.[objectId] ??
+    data.asteroids[id] ??
+    data.comets[id] ??
+    data.beltsAndRegions[id] ??
+    data.meteors[id] ??
+    data.darkUniverse[id] ??
+    data.phenomena[id] ??
+    data.structures[id] ??
+    data.spacecraft[id] ??
+    data.dwarfPlanets[id] ??
+    data.moons[id] ??
+    data.deepSky?.[id] ??
     null;
   if (!entry) return null;
 
@@ -604,16 +628,17 @@ export async function getCosmicObjectContent(objectId: string): Promise<ConceptC
  * theoretical concept, earth astronomy, or space hazard).
  */
 export async function getCosmicExtraContent(conceptId: string): Promise<ConceptContent | null> {
+  const id = resolveKey(conceptId);
   const data = await getCosmicExtrasData();
   const entry =
-    data.starTypes[conceptId] ??
-    data.galaxyTypes[conceptId] ??
-    data.nebulaeAndClusters[conceptId] ??
-    data.solarActivity[conceptId] ??
-    data.orbitalMechanics[conceptId] ??
-    data.theoretical[conceptId] ??
-    data.earthAstronomy[conceptId] ??
-    data.hazards[conceptId] ??
+    data.starTypes[id] ??
+    data.galaxyTypes[id] ??
+    data.nebulaeAndClusters[id] ??
+    data.solarActivity[id] ??
+    data.orbitalMechanics[id] ??
+    data.theoretical[id] ??
+    data.earthAstronomy[id] ??
+    data.hazards[id] ??
     null;
   if (!entry) return null;
 

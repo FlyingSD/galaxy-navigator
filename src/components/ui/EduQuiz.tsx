@@ -23,11 +23,9 @@ const TYPE_TO_PANEL: Record<string, SelectedObject['type']> = {
 };
 
 function openCodexForQuestion(q: QuizQuestion): void {
-  const engaged = useEngagementStore.getState().viewed.get(q.sourceObject);
-  const label = engaged?.nameBg ?? q.sourceObject;
   const panelType = TYPE_TO_PANEL[q.sourceType] ?? 'star';
   const rgb = TYPE_RGB[q.sourceType] ?? [232, 168, 64];
-  usePanelStore.getState().selectObject({ label, type: panelType, rgb });
+  usePanelStore.getState().selectObject({ label: q.sourceLabel, type: panelType, rgb });
 }
 
 // ─── Public types ──────────────────────────────────────────────
@@ -39,6 +37,8 @@ export interface QuizOption {
 
 export interface QuizQuestion {
   sourceObject: string;
+  /** Bulgarian label for Codex routing — must match what selectObject expects */
+  sourceLabel: string;
   sourceType: ViewedObjectType;
   context: string;
   question: string;
@@ -69,6 +69,9 @@ export function EduQuiz({ onGenerateQuestion }: EduQuizProps) {
   const [question, setQuestion] = useState<QuizQuestion | null>(null);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [answered, setAnswered] = useState(false);
+  const [showResult, setShowResult] = useState(false);
+  const [sessionCorrect, setSessionCorrect] = useState(0);
+  const [sessionTotal, setSessionTotal] = useState(0);
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ─── Compute effective visual: store state + local minimized ──
@@ -131,8 +134,11 @@ export function EduQuiz({ onGenerateQuestion }: EduQuizProps) {
       if (answered || !question) return;
       setSelectedIndex(index);
       setAnswered(true);
+      const correct = index === question.correctIndex;
+      setSessionTotal(t => t + 1);
+      if (correct) setSessionCorrect(c => c + 1);
       useEngagementStore.getState().recordQuizAnswer(
-        question.sourceObject, question.sourceType, index === question.correctIndex,
+        question.sourceObject, question.sourceType, correct,
       );
     },
     [answered, question],
@@ -143,6 +149,9 @@ export function EduQuiz({ onGenerateQuestion }: EduQuizProps) {
     setQuestion(null);
     setAnswered(false);
     setSelectedIndex(null);
+    setShowResult(false);
+    setSessionCorrect(0);
+    setSessionTotal(0);
     useEngagementStore.getState().closeQuiz();
     setVisual('hidden');
   }, []);
@@ -170,7 +179,7 @@ export function EduQuiz({ onGenerateQuestion }: EduQuizProps) {
     }
   }, [question, onGenerateQuestion]);
 
-  // ─── Next question ───────────────────────────────────────────
+  // ─── Next question (or show result if none left) ────────────
   const handleNext = useCallback(() => {
     const q = onGenerateQuestion();
     if (q) {
@@ -179,9 +188,9 @@ export function EduQuiz({ onGenerateQuestion }: EduQuizProps) {
       setAnswered(false);
       openCodexForQuestion(q);
     } else {
-      handleClose();
+      setShowResult(true);
     }
-  }, [onGenerateQuestion, handleClose]);
+  }, [onGenerateQuestion]);
 
   // ─── Dismiss notification ────────────────────────────────────
   const handleDismissNotification = useCallback(() => {
@@ -306,7 +315,67 @@ export function EduQuiz({ onGenerateQuestion }: EduQuizProps) {
     );
   }
 
-  // ═══ RENDER: Expanding + Expanded — quiz panel (left of Codex) ═
+  // ═══ RENDER: Result screen — session complete ═════════════════
+  if (showResult) {
+    const pct = sessionTotal > 0 ? Math.round((sessionCorrect / sessionTotal) * 100) : 0;
+    const message = pct === 100 ? 'Перфектен навигатор!'
+      : pct >= 80 ? 'Отличен резултат, капитане!'
+      : pct >= 60 ? 'Добра работа, продължавай!'
+      : pct >= 40 ? 'Добро начало, изследвай повече!'
+      : 'Не се отказвай, космосът чака!';
+
+    return (
+      <div
+        data-ui-panel="quiz"
+        className="glass glass-glow"
+        style={{
+          position: 'fixed', top: '50%', left: '50%',
+          transform: 'translate(-50%, -50%)',
+          width: 340, padding: '28px 32px', zIndex: 26,
+          pointerEvents: 'auto', textAlign: 'center',
+          border: '1px solid rgba(255,190,60,0.15)',
+          borderRadius: 12,
+        }}
+      >
+        <div style={{ fontSize: 32, marginBottom: 12 }}>
+          {pct >= 80 ? '✦' : pct >= 40 ? '◈' : '○'}
+        </div>
+        <div style={{
+          fontSize: 16, fontWeight: 600, color: 'rgba(255,190,60,0.9)',
+          marginBottom: 8, fontFamily: "'Outfit', system-ui, sans-serif",
+        }}>
+          {message}
+        </div>
+        <div style={{
+          fontSize: 28, fontWeight: 700, color: '#f0f2f8',
+          marginBottom: 4, fontFamily: "'Outfit', system-ui, sans-serif",
+        }}>
+          {sessionCorrect}/{sessionTotal}
+        </div>
+        <div style={{
+          fontSize: 12, color: 'rgba(255,255,255,0.4)',
+          marginBottom: 20, fontFamily: "'Outfit', system-ui, sans-serif",
+        }}>
+          правилни отговора
+        </div>
+        <button
+          onClick={handleClose}
+          style={{
+            padding: '10px 28px', fontSize: 12, fontWeight: 600,
+            letterSpacing: '0.06em',
+            background: 'rgba(255,190,60,0.08)',
+            border: '1px solid rgba(255,190,60,0.2)',
+            borderRadius: 8, color: 'rgba(255,190,60,0.85)',
+            cursor: 'pointer', fontFamily: "'Outfit', system-ui, sans-serif",
+          }}
+        >
+          ЗАТВОРИ
+        </button>
+      </div>
+    );
+  }
+
+  // ═══ RENDER: Expanding + Expanded — quiz panel ════════════════
   if (!question) return null;
 
   const isExpanding = effectiveVisual === 'expanding';
@@ -317,11 +386,11 @@ export function EduQuiz({ onGenerateQuestion }: EduQuizProps) {
         className="glass glass-glow"
         style={{
           position: 'fixed',
-          top: '50%', left: '40%',
+          top: '50%', left: '50%',
           transform: isExpanding
             ? 'translate(-50%, -50%) scale(0.01)'
             : 'translate(-50%, -50%) scale(1)',
-          width: 380, maxWidth: '55vw',
+          width: 380, maxWidth: '90vw',
           maxHeight: '80vh', overflowY: 'auto',
           padding: '20px 24px',
           zIndex: 26,

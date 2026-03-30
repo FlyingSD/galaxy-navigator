@@ -1,0 +1,6 @@
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://upload.wikimedia.org https://commons.wikimedia.org https://images-assets.nasa.gov https://*.nasa.gov; connect-src 'self' https://api.nasa.gov https://*.wikipedia.org https://www.wikidata.org https://commons.wikimedia.org https://api.mymemory.translated.net https://lldev.thespacedevs.com https://ssd-api.jpl.nasa.gov https://exoplanetarchive.ipac.caltech.edu; font-src 'self'; media-src 'self'; worker-src 'self' blob:; frame-src 'none'

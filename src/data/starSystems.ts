@@ -44,7 +44,7 @@ export const STAR_SYSTEMS: Record<string, StarSystem> = {
   'alpha-centauri': {
     id: 'alpha-centauri',
     name: 'Alpha Centauri',
-    nameBg: 'Алфа Центавър',
+    nameBg: 'Алфа Кентавър',
     distance: 1.332,
     distanceLy: 4.344,
     stars: [
@@ -70,7 +70,7 @@ export const STAR_SYSTEMS: Record<string, StarSystem> = {
       },
       {
         name: 'Proxima Centauri',
-        nameBg: 'Проксима Центавър (C)',
+        nameBg: 'Проксима Кентавър (C)',
         type: 'M5.5V',
         temperature: 3050,
         mass: 0.122,
@@ -380,7 +380,7 @@ export const STAR_SYSTEMS: Record<string, StarSystem> = {
     ],
     planets: [],
     description:
-      'Тройна система от горещи сини звезди в Центавър, втората най-ярка в съзвездието. Основната двойка (Aa и Ab) обикаля на всеки 357 дни с голям ексцентрицитет. И трите звезди са кандидати за свръхнова.',
+      'Тройна система от горещи сини звезди в Кентавър, втората най-ярка в съзвездието. Основната двойка (Aa и Ab) обикаля на всеки 357 дни с голям ексцентрицитет. И трите звезди са кандидати за свръхнова.',
   },
 
   acrux: {

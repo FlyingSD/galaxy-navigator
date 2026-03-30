@@ -298,7 +298,13 @@ export function handleFlying(refs: CameraRefs, dt: number, camera: THREE.Camera)
   }
   flightState.totalDistance = totalDist;
   flightState.remainingDistance = totalDist * (1 - eased);
-  const instantSpeed = dt > 0 ? _flightCurrent.distanceTo(_flightEnd) / ((1 - t) * refs.flightDuration.current + 0.001) : 0;
+  // True instantaneous speed: distance moved this frame / dt
+  const frameDist = _flightCurrent.distanceTo(worldOffset.lengthSq() > 0 ? worldOffset : _flightCurrent);
+  // We already copied _flightCurrent → worldOffset above, so compute from previous frame
+  // Use derivative of eased position: totalDist * d(eased)/dt
+  const prevEased = sCurve(Math.max(0, t - dt / refs.flightDuration.current));
+  const deltaEased = eased - prevEased;
+  const instantSpeed = dt > 0 ? (totalDist * deltaEased) / dt : 0;
   flightState.speed = instantSpeed;
   if (instantSpeed > flightState.peakSpeed) flightState.peakSpeed = instantSpeed;
   flightState.destinationLabel = flyTarget.label || flyTarget.systemId || '';
@@ -443,6 +449,13 @@ export function handleFollow(refs: CameraRefs, dt: number): void {
 
 // ── WASD + Space/Shift ──
 export function handleWASD(refs: CameraRefs, dt: number): void {
+  // Skip movement when typing in input fields
+  const active = document.activeElement;
+  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) {
+    refs.keysDown.current.clear();
+    return;
+  }
+
   const { cameraTarget } = useAppStore.getState();
   const keys = refs.keysDown.current;
   const isFollowing = cameraTarget && refs.followInitialized.current;
@@ -491,6 +504,9 @@ export function handleWASD(refs: CameraRefs, dt: number): void {
 // ── Q/E Roll ──
 export function handleRoll(refs: CameraRefs, dt: number): void {
   const keys = refs.keysDown.current;
+  // Skip when typing
+  const active = document.activeElement;
+  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) return;
   if (!keys.has('KeyQ') && !keys.has('KeyE')) return;
 
   const rollDir = keys.has('KeyQ') ? -1 : 1;

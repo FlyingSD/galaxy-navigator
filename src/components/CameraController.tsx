@@ -212,6 +212,10 @@ export function CameraController() {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      // Skip game controls when typing in input fields
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
       stopIntro();
       refs.keysDown.current.add(e.code);
 
@@ -269,6 +273,11 @@ export function CameraController() {
 
     const onKeyUp = (e: KeyboardEvent) => {
       refs.keysDown.current.delete(e.code);
+      // Clear all keys when releasing from input (prevent stuck keys)
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+        refs.keysDown.current.clear();
+      }
     };
 
     canvas.addEventListener('pointerdown', onPointerDown);

@@ -20,7 +20,9 @@ import { WarpTelemetry } from './components/ui/WarpTelemetry';
 import { EscIndicator } from './components/ui/EscIndicator';
 import { TimelineConsole } from './components/ui/TimelineConsole';
 import { OnboardComputer } from './components/ui/OnboardComputer';
+import { NoteGraph } from './components/ui/NoteGraph';
 import { EduQuiz } from './components/ui/EduQuiz';
+import { EduQuest } from './components/ui/EduQuest';
 import { generateQuestion } from './core/quizGenerator';
 import { useEngagementStore } from './stores/useEngagementStore';
 import { useZoomLevel } from './hooks/useZoomLevel';
@@ -40,11 +42,9 @@ const WorkspacePanel = lazy(() => import('./components/ui/WorkspacePanel').then(
 const SingularityAxis = lazy(() => import('./components/ui/SingularityAxis').then(m => ({ default: m.SingularityAxis })));
 const DetailPanel = lazy(() => import('./components/ui/DetailPanel').then(m => ({ default: m.DetailPanel })));
 const Breadcrumb = lazy(() => import('./components/ui/Breadcrumb').then(m => ({ default: m.Breadcrumb })));
-const POIPanel = lazy(() => import('./components/POIPanel').then(m => ({ default: m.POIPanel })));
+// POIPanel disabled — replaced by SingularityAxis navigation
 
 function App() {
-  const showOctree = useAppStore((s) => s.showOctree);
-  const showConstellations = useAppStore((s) => s.showConstellations);
   const webglLost = useAppStore((s) => s.webglLost);
   const sceneError = useAppStore((s) => s.sceneError);
   const viewingConstellation = useAppStore((s) => s.viewingConstellation);
@@ -322,43 +322,17 @@ function App() {
         </div>
       )}
 
-      {/* ═══ Solar Compass — top center (hidden in DETAIL or when dropdown open) ═══ */}
+      {/* ═══ Solar Compass — top center (hidden when dropdown open) ═══ */}
       <div
         className={`absolute top-2 left-1/2 -translate-x-1/2 z-10 pointer-events-none zoom-hud-element ${
-          isDetail || atlasOpen ? 'zoom-hud-hidden' : 'zoom-hud-visible'
+          atlasOpen ? 'zoom-hud-hidden' : 'zoom-hud-visible'
         }`}
       >
-        <SolarCompass compact={isSystem} />
+        <SolarCompass compact={isSystem || isDetail} />
       </div>
 
       {/* ═══ Debug toggles — bottom left, subtle ═══ */}
-      <div
-        className={`fixed bottom-4 left-4 z-5 flex items-center gap-2 zoom-hud-element ${
-          isGalaxy ? 'zoom-hud-visible' : 'zoom-hud-hidden'
-        }`}
-        style={{ pointerEvents: 'auto' }}
-      >
-        <button
-          onClick={() => useAppStore.getState().toggleConstellations()}
-          className={`px-2 py-0.5 rounded text-[9px] font-medium transition-colors cursor-pointer border ${
-            showConstellations
-              ? 'bg-blue-500/15 border-blue-500/30 text-blue-400/70'
-              : 'bg-white/3 border-white/6 text-white/25'
-          }`}
-        >
-          Съзвездия
-        </button>
-        <button
-          onClick={() => useAppStore.getState().toggleOctree()}
-          className={`px-2 py-0.5 rounded text-[9px] font-medium transition-colors cursor-pointer border ${
-            showOctree
-              ? 'bg-green-500/15 border-green-500/30 text-green-400/70'
-              : 'bg-white/3 border-white/6 text-white/25'
-          }`}
-        >
-          Octree
-        </button>
-      </div>
+      {/* Debug toggles — hidden for production */}
 
       {/* ═══ MAIN HUD — minimized bar + workspace overlay ═══ */}
       <Suspense fallback={null}>
@@ -380,22 +354,7 @@ function App() {
       {/* ═══ SYSTEM LEVEL: Planet/Exoplanet context bar — bottom center ═══ */}
       {(selectedPlanet || selectedExoplanet) && <PlanetContextBar />}
 
-      {/* ═══ SYSTEM LEVEL: Scale reference — bottom right ═══ */}
-      <div
-        className={`fixed bottom-4 right-4 z-5 zoom-hud-element ${
-          isSystem && !selectedPlanet ? 'zoom-hud-visible' : 'zoom-hud-hidden'
-        }`}
-        style={{
-          fontSize: 11,
-          fontWeight: 500,
-          letterSpacing: '0.04em',
-          textTransform: 'uppercase' as const,
-          color: 'rgba(255, 255, 255, 0.25)',
-          fontFamily: "'JetBrains Mono', monospace",
-        }}
-      >
-        Орбита на Нептун = 30 AU
-      </div>
+      {/* Scale reference — hidden */}
 
       </div>{/* end hud-warping wrapper */}
 
@@ -410,9 +369,7 @@ function App() {
         </Suspense>
         <StarTooltip />
         <DebugOverlay />
-        <Suspense fallback={null}>
-          {!viewingConstellation && <POIPanel />}
-        </Suspense>
+        {/* POIPanel — hidden, replaced by SingularityAxis navigation */}
         <SensorReadout />
         <PreviewCard />
 
@@ -499,11 +456,17 @@ function App() {
       {/* Onboard Computer — Wikipedia browser, top-left icon */}
       {appEntered && <OnboardComputer />}
 
+      {/* Note Graph — 3D mind-map notepad, top-left below OnboardComputer */}
+      {appEntered && <NoteGraph />}
+
       {/* Edu Quiz — self-positioning: notification bottom-right, expanded center, minimized under codex */}
       {appEntered && <EduQuiz onGenerateQuestion={handleGenerateQuestion} />}
 
+      {/* Edu Quest — exploration missions: notification bottom-center, tracker top-right */}
+      {appEntered && <EduQuest />}
+
       {/* Help overlay — keyboard shortcuts & controls reference */}
-      <HelpOverlay open={showHelp} onClose={closeHelp} />
+      <HelpOverlay open={showHelp} onClose={closeHelp} showSettings={appEntered} />
 
       {/* Help button — visible when app is entered */}
       {appEntered && (

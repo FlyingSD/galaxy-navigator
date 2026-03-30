@@ -166,8 +166,8 @@ export function SolarCompass({ compact = false }: SolarCompassProps) {
         <path
           d={arcPath}
           fill="none"
-          stroke="rgba(255,255,255,0.08)"
-          strokeWidth={1}
+          stroke="rgba(255,255,255,0.25)"
+          strokeWidth={1.5}
         />
 
         {/* Tick marks */}
@@ -178,8 +178,8 @@ export function SolarCompass({ compact = false }: SolarCompassProps) {
             y1={tick.y}
             x2={tick.x}
             y2={tick.y + (tick.major ? 6 : 3)}
-            stroke={tick.major ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.1)'}
-            strokeWidth={tick.major ? 1.5 : 0.5}
+            stroke={tick.major ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.2)'}
+            strokeWidth={tick.major ? 1.5 : 0.75}
           />
         ))}
 
@@ -189,12 +189,12 @@ export function SolarCompass({ compact = false }: SolarCompassProps) {
           y1={arcY + 6}
           x2={cx}
           y2={arcY + 12}
-          stroke="rgba(255,255,255,0.2)"
+          stroke="rgba(255,255,255,0.4)"
           strokeWidth={1}
         />
         <polygon
           points={`${cx - 3},${arcY + 14} ${cx + 3},${arcY + 14} ${cx},${arcY + 10}`}
-          fill="rgba(255,255,255,0.15)"
+          fill="rgba(255,255,255,0.35)"
         />
 
         {/* Sun marker group — positioned by rAF */}
@@ -245,7 +245,7 @@ export function SolarCompass({ compact = false }: SolarCompassProps) {
             fontWeight={600}
             fontFamily="'JetBrains Mono',monospace"
             letterSpacing="0.06em"
-            fill="rgba(255,255,255,0.35)"
+            fill="rgba(255,255,255,0.55)"
           >
             ☉ —
           </text>

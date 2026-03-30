@@ -81,6 +81,7 @@ export function NavigationSelector({ target, rgb, onClose }: Props) {
     _targetPos.copy(target.position);
     if (target.lookAt) _lookAtPos.copy(target.lookAt);
 
+    const instant = mode === 'teleport';
     flyToTarget({
       position: _targetPos.clone(),
       lookAt: target.lookAt ? _lookAtPos.clone() : undefined,
@@ -88,6 +89,7 @@ export function NavigationSelector({ target, rgb, onClose }: Props) {
       constellationAbbr: target.constellationAbbr,
       systemId: target.systemId,
       galaxyPosition: target.galaxyPosition,
+      instant,
     });
 
     if (target.planetName) {

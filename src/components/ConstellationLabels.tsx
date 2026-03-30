@@ -29,14 +29,21 @@ export function ConstellationLabels() {
 
   const centers = useMemo(() => computeConstellationCenters(), []);
   const billboardRefs = useRef<(THREE.Group | null)[]>([]);
+  const opacityRef = useRef(0.5);
 
   // Projected positions buffer (reused per frame, zero alloc)
   const projected = useMemo(() => centers.map(() => new THREE.Vector3()), [centers]);
 
   // Per-frame: project label positions onto sky sphere from camera (same as line shader)
   // Then apply simple repulsion to prevent overlap
-  useFrame(() => {
+  useFrame((_, delta) => {
     const ox = worldOffset.x, oy = worldOffset.y, oz = worldOffset.z;
+
+    // Fade out beyond solar system — same curve as ConstellationLines
+    const dist = worldOffset.length();
+    const target = dist < 100 ? 0.5 : dist > 300 ? 0 : 0.5 * (1 - (dist - 100) / 200);
+    const speed = 1 - Math.pow(0.001, delta);
+    opacityRef.current += (target - opacityRef.current) * speed;
 
     // Step 1: project all positions
     for (let i = 0; i < centers.length; i++) {
@@ -69,10 +76,18 @@ export function ConstellationLabels() {
       }
     }
 
-    // Step 3: apply to billboards
+    // Step 3: apply to billboards + opacity
+    const opacity = opacityRef.current;
     for (let i = 0; i < centers.length; i++) {
       const group = billboardRefs.current[i];
-      if (group) group.position.copy(projected[i]);
+      if (!group) continue;
+      group.position.copy(projected[i]);
+      group.visible = opacity > 0.01;
+      // Text mesh is first child of Billboard group
+      const text = group.children[0] as THREE.Mesh | undefined;
+      if (text?.material) {
+        (text.material as THREE.MeshBasicMaterial).opacity = opacity;
+      }
     }
   });
 

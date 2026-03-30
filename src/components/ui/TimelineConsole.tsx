@@ -172,14 +172,15 @@ export function TimelineConsole() {
         onClick={toggle}
         style={{
           position: 'fixed', bottom: open ? 220 : 0, left: '50%', transform: 'translateX(-50%)',
-          width: 64, height: 22, zIndex: 46,
-          background: 'rgba(10, 12, 18, 0.65)', backdropFilter: 'blur(16px)',
-          border: '1px solid rgba(255,255,255,0.08)', borderBottom: 'none',
-          borderRadius: '6px 6px 0 0', cursor: 'pointer',
-          color: open ? 'rgba(100,210,255,0.7)' : 'rgba(255,255,255,0.3)',
-          fontSize: 10, display: 'flex', alignItems: 'center', justifyContent: 'center',
-          transition: 'bottom 0.4s cubic-bezier(0.4,0,0.15,1), color 0.2s',
+          width: 80, height: 26, zIndex: 46,
+          background: 'rgba(10, 8, 4, 0.7)', backdropFilter: 'blur(16px)',
+          border: `2px solid ${open ? 'rgba(232, 168, 64, 0.5)' : 'rgba(232, 168, 64, 0.35)'}`, borderBottom: 'none',
+          borderRadius: '8px 8px 0 0', cursor: 'pointer',
+          color: open ? '#e8a840' : 'rgba(232, 168, 64, 0.7)',
+          fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center',
+          transition: 'bottom 0.4s cubic-bezier(0.4,0,0.15,1), color 0.2s, box-shadow 0.2s',
           fontFamily: "'JetBrains Mono', monospace",
+          boxShadow: `0 0 10px rgba(232, 168, 64, 0.15), 0 0 25px rgba(232, 168, 64, 0.06)`,
         }}
       >
         {open ? '\u25BC' : '\u25B2'}

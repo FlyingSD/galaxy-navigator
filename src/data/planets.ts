@@ -682,7 +682,7 @@ export interface DwarfPlanetData {
 export const DWARF_PLANETS: DwarfPlanetData[] = [
   {
     name: 'Ceres',
-    nameBg: 'Церес',
+    nameBg: 'Церера',
     semiMajorAxisAU: 2.7664,
     eccentricity: 0.0793,
     inclinationDeg: 10.59,
@@ -731,7 +731,7 @@ export const DWARF_PLANETS: DwarfPlanetData[] = [
   },
   {
     name: 'Haumea',
-    nameBg: 'Хаумеа',
+    nameBg: 'Хаумея',
     semiMajorAxisAU: 42.9319,
     eccentricity: 0.1979,
     inclinationDeg: 28.19,

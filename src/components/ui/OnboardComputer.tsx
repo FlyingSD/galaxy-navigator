@@ -61,7 +61,7 @@ function LangBadge({ lang }: { lang: WikiLang }) {
   return (
     <span style={{
       display: 'inline-block', borderRadius: 3, padding: '2px 6px',
-      fontSize: 9, fontWeight: 700, letterSpacing: '0.1em',
+      fontSize: 11, fontWeight: 700, letterSpacing: '0.1em',
       background: s.bg, color: s.color, fontFamily: "'JetBrains Mono', monospace",
     }}>
       {s.label}
@@ -96,7 +96,7 @@ function WikidataCard({ data }: { data: WikidataInfo }) {
       border: '1px solid rgba(255,255,255,0.06)',
       background: 'rgba(255,255,255,0.02)', padding: 12,
     }}>
-      <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.12em', color: 'rgba(255,255,255,0.2)', marginBottom: 8, fontFamily: "'JetBrains Mono', monospace" }}>
+      <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.12em', color: 'rgba(255,255,255,0.2)', marginBottom: 8, fontFamily: "'JetBrains Mono', monospace" }}>
         WIKIDATA · {data.qid}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 16px', fontSize: 12 }}>
@@ -369,7 +369,7 @@ export function OnboardComputer() {
         onMouseLeave={() => setHovered(false)}
         style={{
           position: 'fixed',
-          top: 20,
+          top: 16,
           left: 16,
           zIndex: 55,
           height: 40,
@@ -377,16 +377,18 @@ export function OnboardComputer() {
           alignItems: 'center',
           gap: hovered ? 10 : 0,
           padding: hovered ? '0 16px 0 12px' : '0 10px',
-          background: hovered ? 'rgba(10, 14, 22, 0.85)' : 'rgba(10, 14, 22, 0.7)',
+          background: hovered ? 'rgba(10, 6, 20, 0.85)' : 'rgba(6, 4, 14, 0.6)',
           backdropFilter: 'blur(12px)',
           WebkitBackdropFilter: 'blur(12px)',
-          border: `1px solid ${hovered ? 'rgba(170, 130, 255, 0.3)' : 'rgba(255, 255, 255, 0.08)'}`,
+          border: `1px solid ${hovered ? 'rgba(140, 80, 255, 0.6)' : 'rgba(140, 80, 255, 0.3)'}`,
           borderRadius: 20,
-          color: hovered ? 'rgba(170, 130, 255, 0.9)' : 'rgba(255, 255, 255, 0.35)',
+          color: hovered ? '#c084fc' : '#a855f7',
           cursor: 'pointer',
           transition: 'all 0.35s cubic-bezier(0.16, 1, 0.3, 1)',
           pointerEvents: 'auto',
-          boxShadow: hovered ? '0 0 20px rgba(170, 130, 255, 0.12)' : 'none',
+          boxShadow: hovered
+            ? '0 0 12px rgba(140, 80, 255, 0.4), 0 0 30px rgba(140, 80, 255, 0.15), inset 0 0 8px rgba(140, 80, 255, 0.1)'
+            : '0 0 8px rgba(140, 80, 255, 0.2), 0 0 20px rgba(140, 80, 255, 0.06)',
           overflow: 'hidden',
           whiteSpace: 'nowrap',
         }}
@@ -468,7 +470,7 @@ export function OnboardComputer() {
           }}
         >
           <div style={{
-            fontSize: 9, fontWeight: 700, letterSpacing: '0.15em',
+            fontSize: 11, fontWeight: 700, letterSpacing: '0.12em',
             color: 'rgba(255,255,255,0.25)',
             fontFamily: "'JetBrains Mono', monospace",
           }}>
@@ -564,7 +566,7 @@ export function OnboardComputer() {
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.title}</span>
                     </div>
                     {s.desc && (
-                      <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {s.desc}
                       </div>
                     )}
@@ -597,7 +599,7 @@ export function OnboardComputer() {
               <>
                 {article.related.filter(filterRelatedNoise).length > 0 && (
                   <div>
-                    <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.15em', color: 'rgba(255,255,255,0.2)', marginBottom: 8, fontFamily: "'JetBrains Mono', monospace" }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.12em', color: 'rgba(255,255,255,0.2)', marginBottom: 8, fontFamily: "'JetBrains Mono', monospace" }}>
                       СВЪРЗАНИ СТАТИИ
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -607,7 +609,7 @@ export function OnboardComputer() {
                           onClick={() => handleRelatedClick(title)}
                           style={{
                             textAlign: 'left', padding: '5px 8px', borderRadius: 4,
-                            fontSize: 11, color: 'rgba(255,255,255,0.45)', background: 'transparent',
+                            fontSize: 13, color: 'rgba(255,255,255,0.5)', background: 'transparent',
                             border: 'none', cursor: 'pointer', fontFamily: 'inherit',
                             transition: 'background 0.15s',
                           }}
@@ -624,7 +626,7 @@ export function OnboardComputer() {
             ) : (
               /* Discovery keywords — when no article loaded */
               <div>
-                <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.15em', color: 'rgba(255,255,255,0.2)', marginBottom: 8, fontFamily: "'JetBrains Mono', monospace" }}>
+                <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.12em', color: 'rgba(255,255,255,0.2)', marginBottom: 8, fontFamily: "'JetBrains Mono', monospace" }}>
                   РАЗГЛЕДАЙ
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -633,16 +635,16 @@ export function OnboardComputer() {
                       key={kw.label}
                       onClick={() => handleRelatedClick(kw.label)}
                       style={{
-                        display: 'flex', alignItems: 'center', gap: 4,
+                        display: 'flex', alignItems: 'center', gap: 6,
                         borderRadius: 8, border: '1px solid rgba(255,255,255,0.06)',
-                        background: 'rgba(255,255,255,0.02)', padding: '6px 10px',
-                        fontSize: 11, color: 'rgba(255,255,255,0.45)', cursor: 'pointer',
+                        background: 'rgba(255,255,255,0.02)', padding: '8px 12px',
+                        fontSize: 13, color: 'rgba(255,255,255,0.5)', cursor: 'pointer',
                         fontFamily: 'inherit', transition: 'all 0.15s',
                       }}
                       onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'rgba(170,130,255,0.15)'; e.currentTarget.style.background = 'rgba(170,130,255,0.06)'; e.currentTarget.style.color = 'rgba(255,255,255,0.7)'; }}
                       onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.06)'; e.currentTarget.style.background = 'rgba(255,255,255,0.02)'; e.currentTarget.style.color = 'rgba(255,255,255,0.45)'; }}
                     >
-                      <span style={{ fontSize: 12, opacity: 0.5 }}>{kw.icon}</span>
+                      <span style={{ fontSize: 14, opacity: 0.6 }}>{kw.icon}</span>
                       {kw.label}
                     </button>
                   ))}
@@ -775,7 +777,7 @@ export function OnboardComputer() {
           overflowY: 'auto', padding: 12,
           borderLeft: '1px solid rgba(255,255,255,0.08)',
         }}>
-          <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.15em', color: 'rgba(255,255,255,0.2)', marginBottom: 4, fontFamily: "'JetBrains Mono', monospace" }}>
+          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.12em', color: 'rgba(255,255,255,0.2)', marginBottom: 4, fontFamily: "'JetBrains Mono', monospace" }}>
             ИЗОБРАЖЕНИЯ
           </div>
 

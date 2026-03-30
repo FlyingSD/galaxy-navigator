@@ -49,17 +49,19 @@ export function systemGalaxyPosition(sys: UnifiedSystem): [number, number, numbe
   return null;
 }
 
-/** Fly to constellation (mid-flight scene swap) */
-export function flyToConstellation(abbr: string, instant?: boolean): void {
+/** Fly to constellation (mid-flight scene swap). Accepts abbreviation OR Bulgarian name. */
+export function flyToConstellation(abbrOrName: string, instant?: boolean): void {
   const store = useAppStore.getState();
+  const centers = getConstellationCenters();
+  // Resolve: accept both abbreviation ("Ori") and BG name ("Орион")
+  const entry = centers.find((c) => c.abbr === abbrOrName || c.nameBg === abbrOrName);
+  if (!entry) return;
+  const abbr = entry.abbr;
+
   if (store.viewingConstellation === abbr) return;
   // constellation-detail → swap immediately (lightweight, no coordinate issue)
   // star-detail → DON'T swap (constellationAbbr mid-flight swap handles it)
   if (!instant && store.activeScene.type === 'constellation-detail') store.swapToGalaxy();
-
-  const centers = getConstellationCenters();
-  const entry = centers.find((c) => c.abbr === abbr);
-  if (!entry) return;
 
   _pos.set(entry.center[0] * 0.55, entry.center[1] * 0.55, entry.center[2] * 0.55);
   _lookAt.set(entry.center[0], entry.center[1], entry.center[2]);
@@ -100,7 +102,7 @@ export function flyToBrightStar(position: [number, number, number], hr: number, 
 }
 
 /** Fly to exoplanet system */
-export function flyToSystem(system: UnifiedSystem): void {
+export function flyToSystem(system: UnifiedSystem, instant?: boolean): void {
   const store = useAppStore.getState();
   if (store.activeScene.type === 'constellation-detail') store.swapToGalaxy();
 
@@ -116,5 +118,6 @@ export function flyToSystem(system: UnifiedSystem): void {
     label: system.nameBg ?? system.name,
     systemId: system.id,
     galaxyPosition: gp,
+    instant,
   });
 }

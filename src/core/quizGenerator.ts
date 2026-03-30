@@ -155,7 +155,7 @@ function genPlanetComparison(viewed: ViewedObject): QuizQuestion {
   const wrong = pickRandom(sorted.slice(1), 3);
   const all = shuffled([correct, ...wrong]);
   return {
-    sourceObject: viewed.id, sourceType: viewed.type,
+    sourceObject: viewed.id, sourceLabel: viewed.nameBg, sourceType: viewed.type,
     context: `Изследваш ${viewed.nameBg}.`,
     question: tmpl.question,
     options: all.map((p, i) => ({ label: String.fromCharCode(65 + i), text: p.nameBg })),
@@ -171,7 +171,7 @@ function genPlanetFact(viewed: ViewedObject): QuizQuestion | null {
   const wrong = pickRandom(PLANETS.filter(p => p.name !== planet.name), 3);
   const { options, correctIndex } = makeOptions(planet.nameBg, wrong.map(p => p.nameBg));
   return {
-    sourceObject: viewed.id, sourceType: 'planet',
+    sourceObject: viewed.id, sourceLabel: viewed.nameBg, sourceType: 'planet',
     context: `"${fact}"`,
     question: 'За коя планета е този факт?',
     options, correctIndex,
@@ -214,7 +214,7 @@ function genPlanetProperty(viewed: ViewedObject): QuizQuestion | null {
   const tmpl = templates[Math.floor(Math.random() * templates.length)];
   const { options, correctIndex } = makeOptions(tmpl.correct, tmpl.wrong);
   return {
-    sourceObject: viewed.id, sourceType: 'planet',
+    sourceObject: viewed.id, sourceLabel: viewed.nameBg, sourceType: 'planet',
     context: `Изследваш ${planet.nameBg}.`,
     question: tmpl.q, options, correctIndex, explanation: tmpl.expl,
   };
@@ -245,7 +245,7 @@ function genStarSystemSpecific(viewed: ViewedObject): QuizQuestion | null {
       [`${(sys.distanceLy * 2.3).toFixed(1)} св.г.`, `${(sys.distanceLy * 0.3).toFixed(1)} св.г.`, `${(sys.distanceLy * 5.1).toFixed(1)} св.г.`],
     );
     return {
-      sourceObject: viewed.id, sourceType: viewed.type,
+      sourceObject: viewed.id, sourceLabel: viewed.nameBg, sourceType: viewed.type,
       context: `Посещаваш системата ${sys.nameBg}.`,
       question: `На колко светлинни години от нас е ${sys.nameBg}?`,
       options, correctIndex,
@@ -261,7 +261,7 @@ function genStarSystemSpecific(viewed: ViewedObject): QuizQuestion | null {
         shuffled(['1', '2', '3', '4', '5', '7', '8'].filter(n => n !== String(sys.planets.length))).slice(0, 3),
       );
       return {
-        sourceObject: viewed.id, sourceType: viewed.type,
+        sourceObject: viewed.id, sourceLabel: viewed.nameBg, sourceType: viewed.type,
         context: `Разглеждаш ${sys.nameBg}.`,
         question: `Колко известни планети има системата ${sys.nameBg}?`,
         options, correctIndex,
@@ -279,7 +279,7 @@ function genStarSystemSpecific(viewed: ViewedObject): QuizQuestion | null {
         shuffled(['G2V', 'M5.5V', 'K1V', 'A1V', 'B8Ia', 'F5III', 'M8V'].filter(t => t !== star.type)).slice(0, 3),
       );
       return {
-        sourceObject: viewed.id, sourceType: viewed.type,
+        sourceObject: viewed.id, sourceLabel: viewed.nameBg, sourceType: viewed.type,
         context: `Звездата ${star.nameBg} е главната звезда в ${sys.nameBg}.`,
         question: `Какъв е спектралният клас на ${star.nameBg}?`,
         options, correctIndex,
@@ -294,7 +294,7 @@ function genStarSystemSpecific(viewed: ViewedObject): QuizQuestion | null {
         [`${fmtNum(Math.round(star.temperature * 1.5))} K`, `${fmtNum(Math.round(star.temperature * 0.5))} K`, `${fmtNum(Math.round(star.temperature * 2.2))} K`],
       );
       return {
-        sourceObject: viewed.id, sourceType: viewed.type,
+        sourceObject: viewed.id, sourceLabel: viewed.nameBg, sourceType: viewed.type,
         context: `${star.nameBg} е главната звезда в ${sys.nameBg}.`,
         question: `Каква е температурата на ${star.nameBg}?`,
         options, correctIndex,
@@ -310,7 +310,7 @@ function genStarSystemSpecific(viewed: ViewedObject): QuizQuestion | null {
           shuffled(['1', '2', '3', '4', '5'].filter(n => n !== String(sys.stars.length))).slice(0, 3),
         );
         return {
-          sourceObject: viewed.id, sourceType: viewed.type,
+          sourceObject: viewed.id, sourceLabel: viewed.nameBg, sourceType: viewed.type,
           context: `${sys.nameBg} не е като нашата Слънчева система.`,
           question: `Колко звезди има в системата ${sys.nameBg}?`,
           options, correctIndex,
@@ -345,7 +345,7 @@ function genExoplanetMass(viewed: ViewedObject, exo: Exoplanet, sys: StarSystem)
   const type = exo.mass < 2 ? 'земеподобна' : exo.mass < 10 ? 'суперземя' : 'газов гигант';
   const { options, correctIndex } = makeOptions(type, shuffled(['земеподобна', 'суперземя', 'газов гигант', 'мини-Нептун'].filter(t => t !== type)).slice(0, 3));
   return {
-    sourceObject: viewed.id, sourceType: viewed.type,
+    sourceObject: viewed.id, sourceLabel: viewed.nameBg, sourceType: viewed.type,
     context: `${exo.nameBg} в ${sys.nameBg} има маса ${massStr}.`,
     question: `Какъв тип планета е ${exo.nameBg}?`,
     options, correctIndex,
@@ -364,7 +364,7 @@ function genExoplanetOrbit(viewed: ViewedObject, exo: Exoplanet, sys: StarSystem
     [`${(exo.orbitPeriod * 3.2).toFixed(1)} дни`, `${(exo.orbitPeriod * 0.2).toFixed(1)} дни`, `${(exo.orbitPeriod * 7).toFixed(1)} дни`],
   );
   return {
-    sourceObject: viewed.id, sourceType: viewed.type,
+    sourceObject: viewed.id, sourceLabel: viewed.nameBg, sourceType: viewed.type,
     context: `${exo.nameBg} обикаля на ${exo.orbitRadius.toFixed(3)} AU от звездата в ${sys.nameBg}.`,
     question: `Колко е дълга годината на ${exo.nameBg}?`,
     options, correctIndex,
@@ -378,7 +378,7 @@ function genExoplanetHabitable(viewed: ViewedObject, exo: Exoplanet, sys: StarSy
     ['Не, твърде близо до звездата', 'Не, твърде далеч', 'Няма достатъчно данни'],
   );
   return {
-    sourceObject: viewed.id, sourceType: viewed.type,
+    sourceObject: viewed.id, sourceLabel: viewed.nameBg, sourceType: viewed.type,
     context: `${exo.nameBg} обикаля на ${exo.orbitRadius.toFixed(3)} AU от ${sys.stars[0]?.nameBg ?? sys.nameBg}.`,
     question: `${exo.nameBg} в обитаемата зона ли е?`,
     options, correctIndex,
@@ -402,7 +402,7 @@ function genSystemFact(viewed: ViewedObject): QuizQuestion | null {
   });
   const { options, correctIndex } = makeOptions(viewed.nameBg, wrongNames);
   return {
-    sourceObject: viewed.id, sourceType: viewed.type,
+    sourceObject: viewed.id, sourceLabel: viewed.nameBg, sourceType: viewed.type,
     context: `"${fact}"`,
     question: 'За коя звездна система е този факт?',
     options, correctIndex,
@@ -412,7 +412,7 @@ function genSystemFact(viewed: ViewedObject): QuizQuestion | null {
 
 // ─── SUN questions ──────────────────────────────────────────────
 
-const SUN_QUESTIONS: Omit<QuizQuestion, 'sourceObject' | 'sourceType'>[] = [
+const SUN_QUESTIONS: Omit<QuizQuestion, 'sourceObject' | 'sourceLabel' | 'sourceType'>[] = [
   {
     context: 'Слънцето е звездата в центъра на нашата система.',
     question: 'Какъв тип звезда е Слънцето?',
@@ -457,7 +457,7 @@ const SUN_QUESTIONS: Omit<QuizQuestion, 'sourceObject' | 'sourceType'>[] = [
 // ─── CONSTELLATION questions ────────────────────────────────────
 
 function genConstellationQ(viewed: ViewedObject): QuizQuestion {
-  const pool: Omit<QuizQuestion, 'sourceObject' | 'sourceType'>[] = [
+  const pool: Omit<QuizQuestion, 'sourceObject' | 'sourceLabel' | 'sourceType'>[] = [
     {
       context: `Разглеждаш съзвездието ${viewed.nameBg}.`,
       question: 'Колко официални съзвездия има на небето?',
@@ -504,13 +504,13 @@ function genConstellationQ(viewed: ViewedObject): QuizQuestion {
     },
   ];
   const q = pool[Math.floor(Math.random() * pool.length)];
-  return { ...q, sourceObject: viewed.id, sourceType: 'constellation' };
+  return { ...q, sourceObject: viewed.id, sourceLabel: viewed.nameBg, sourceType: 'constellation' as const };
 }
 
 // ─── STAR questions (bright named stars) ────────────────────────
 
 function genStarGenericQ(viewed: ViewedObject): QuizQuestion {
-  const pool: Omit<QuizQuestion, 'sourceObject' | 'sourceType'>[] = [
+  const pool: Omit<QuizQuestion, 'sourceObject' | 'sourceLabel' | 'sourceType'>[] = [
     {
       context: `Наблюдаваш звездата ${viewed.nameBg}.`,
       question: 'Какво определя цвета на една звезда?',
@@ -561,12 +561,12 @@ function genStarGenericQ(viewed: ViewedObject): QuizQuestion {
     },
   ];
   const q = pool[Math.floor(Math.random() * pool.length)];
-  return { ...q, sourceObject: viewed.id, sourceType: viewed.type };
+  return { ...q, sourceObject: viewed.id, sourceLabel: viewed.nameBg, sourceType: viewed.type };
 }
 
 // ─── GENERAL fallback ───────────────────────────────────────────
 
-const GENERAL_POOL: Omit<QuizQuestion, 'sourceObject' | 'sourceType'>[] = [
+const GENERAL_POOL: Omit<QuizQuestion, 'sourceObject' | 'sourceLabel' | 'sourceType'>[] = [
   {
     context: 'В навигатора виждаш 120 000 реални звезди.',
     question: 'Какво е светлинна година?',
@@ -625,7 +625,7 @@ function genMisconception(viewed: ViewedObject, pool: Misconception[]): QuizQues
   const { options, correctIndex } = makeOptions(correctText, [wrongText, 'Зависи от условията', 'Учените не са сигурни']);
 
   return {
-    sourceObject: viewed.id, sourceType: viewed.type,
+    sourceObject: viewed.id, sourceLabel: viewed.nameBg, sourceType: viewed.type,
     context: m.claim,
     question: 'Вярно ли е?',
     options, correctIndex,
@@ -660,7 +660,7 @@ export function generateQuestion(quizzableObjects: ViewedObject[]): QuizQuestion
       generators.push(() => genStarGenericQ(viewed));
       generators.push(() => {
         const q = SUN_QUESTIONS[Math.floor(Math.random() * SUN_QUESTIONS.length)];
-        return { ...q, sourceObject: viewed.id, sourceType: viewed.type };
+        return { ...q, sourceObject: viewed.id, sourceLabel: viewed.nameBg, sourceType: viewed.type };
       });
       break;
 
@@ -686,7 +686,7 @@ export function generateQuestion(quizzableObjects: ViewedObject[]): QuizQuestion
   // General fallback
   generators.push(() => {
     const q = GENERAL_POOL[Math.floor(Math.random() * GENERAL_POOL.length)];
-    return { ...q, sourceObject: viewed.id, sourceType: viewed.type };
+    return { ...q, sourceObject: viewed.id, sourceLabel: viewed.nameBg, sourceType: viewed.type };
   });
 
   const order = shuffled(generators);

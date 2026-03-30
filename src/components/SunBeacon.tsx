@@ -84,31 +84,13 @@ export function SunBeacon() {
     if (!isVisible.current) return;
     const store = useAppStore.getState();
 
-    // If we're in a star system → swap to galaxy, then fly to Sun
-    if (store.activeScene.type === 'star-detail') {
-      store.swapToGalaxy();
-      // Now in galaxy at saved camera position → fly to Sun
-      flyToTarget({
-        position: _sunPos.clone(),
-        label: 'Слънце',
-      });
-      return;
-    }
+    const needsReturn = store.activeScene.type !== 'galaxy';
 
-    // If in constellation detail → swap to galaxy, then fly to Sun
-    if (store.activeScene.type === 'constellation-detail') {
-      store.swapToGalaxy();
-      flyToTarget({
-        position: _sunPos.clone(),
-        label: 'Слънце',
-      });
-      return;
-    }
-
-    // Already in galaxy main scene → fly to Sun
+    // Fly to Sun — mid-flight swap if in star-detail/constellation-detail
     flyToTarget({
       position: _sunPos.clone(),
       label: 'Слънце',
+      returnToGalaxy: needsReturn || undefined,
     });
   }, []);
 

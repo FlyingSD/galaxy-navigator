@@ -1,6 +1,6 @@
 import { useRef, useMemo, useCallback, useEffect, memo } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
-import { Html, Text, Billboard } from '@react-three/drei';
+import { Text, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
 import { type PlanetData, type MoonData, orbitSpeedFromPeriod } from '../data/planets';
 import { useAppStore } from '../stores/useAppStore';
@@ -666,13 +666,7 @@ export const Planet = memo(function Planet({ data }: PlanetProps) {
         material={selRingMat}
       />
 
-      {isSelected && (
-        <Html position={[0, data.radius + 0.5, 0]} center>
-          <div className="bg-black/70 backdrop-blur px-3 py-1 rounded-full text-white text-sm whitespace-nowrap border border-white/20">
-            {data.nameBg}
-          </div>
-        </Html>
-      )}
+      {/* Selected label removed — Breadcrumb shows planet name */}
 
       {data.ring && ringGeo && ringMat && (
         <mesh rotation={[Math.PI / 2 + data.tilt, 0, 0]} geometry={ringGeo} material={ringMat} />
