@@ -4,25 +4,11 @@
 //
 // NOT connected to any UI yet — just the data plumbing.
 
-import { BG_TO_COSMIC_KEY } from './cosmicNamesBg';
-import { STAR_SYSTEMS } from './starSystems';
-import { PLANETS as PLANET_DATA } from './planets';
+import { resolveId } from './dataIndex';
 
 /** Resolve an ID that might be Bulgarian to an English key */
 function resolveKey(id: string): string {
-  // Already English (ASCII) — pass through
-  if (/^[a-z0-9\-_]+$/i.test(id)) return id;
-  // Planets: БГ → EN name
-  const planet = PLANET_DATA.find(p => p.nameBg === id);
-  if (planet) return planet.name.toLowerCase();
-  // Cosmic objects: БГ → EN key
-  if (BG_TO_COSMIC_KEY[id]) return BG_TO_COSMIC_KEY[id];
-  // Star systems: БГ → system id
-  for (const sys of Object.values(STAR_SYSTEMS)) {
-    if (sys.nameBg === id) return sys.id;
-  }
-  // Default kebab-case
-  return id.toLowerCase().replace(/[+]/g, '-').replace(/\s+/g, '-');
+  return resolveId(id) ?? id.toLowerCase().replace(/[+]/g, '-').replace(/\s+/g, '-');
 }
 
 // ---------------------------------------------------------------------------
