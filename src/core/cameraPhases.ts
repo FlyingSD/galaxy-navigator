@@ -298,8 +298,6 @@ export function handleFlying(refs: CameraRefs, dt: number, camera: THREE.Camera)
   }
   flightState.totalDistance = totalDist;
   flightState.remainingDistance = totalDist * (1 - eased);
-  // True instantaneous speed: distance moved this frame / dt
-  const frameDist = _flightCurrent.distanceTo(worldOffset.lengthSq() > 0 ? worldOffset : _flightCurrent);
   // We already copied _flightCurrent → worldOffset above, so compute from previous frame
   // Use derivative of eased position: totalDist * d(eased)/dt
   const prevEased = sCurve(Math.max(0, t - dt / refs.flightDuration.current));

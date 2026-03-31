@@ -13,6 +13,7 @@ import { useAppStore } from '../stores/useAppStore';
 import { isPointerOverGlobe } from '../stores/useMinimapStore';
 import { usePanelStore } from '../stores/usePanelStore';
 import { useEngagementStore } from '../stores/useEngagementStore';
+import { BRIGHT_NAMES_BG } from '../data/brightStars';
 
 const _hdToSystem = hdToSystem as Record<string, string>;
 
@@ -328,7 +329,7 @@ export function StarInteraction() {
         const distLy = starDistanceLy(star);
         const hasExo = (star.hr ? HR_TO_SYSTEM[star.hr] != null : false) ||
           (star.hd ? _hdToSystem[String(star.hd)] != null : false);
-        const starName = star.name ?? (star.hr ? `HR ${star.hr}` : star.hd ? `HD ${star.hd}` : 'Звезда');
+        const starName = (star.hr && BRIGHT_NAMES_BG[star.hr]) ? BRIGHT_NAMES_BG[star.hr] : star.name ?? (star.hr ? `HR ${star.hr}` : star.hd ? `HD ${star.hd}` : 'Звезда');
         setSelectedInfo({
           name: starName,
           mag: `m${star.mag.toFixed(1)}`,

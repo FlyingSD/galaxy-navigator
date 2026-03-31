@@ -137,13 +137,13 @@ export function ConstellationLabels() {
             onDoubleClick={() => handleDoubleClick(c)}
             onPointerOver={(e) => {
               document.body.style.cursor = 'pointer';
-              const mesh = e.object as THREE.Mesh;
-              (mesh.material as THREE.MeshBasicMaterial).color.set(LABEL_COLOR_HOVER);
+              const mat = (e.object as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
+              mat?.color?.set(LABEL_COLOR_HOVER);
             }}
             onPointerOut={(e) => {
               document.body.style.cursor = 'default';
-              const mesh = e.object as THREE.Mesh;
-              (mesh.material as THREE.MeshBasicMaterial).color.set(LABEL_COLOR);
+              const mat = (e.object as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
+              mat?.color?.set(LABEL_COLOR);
             }}
           >
             {c.nameBg}
