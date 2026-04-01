@@ -9,7 +9,7 @@
 import { PLANETS, SUN_DATA } from '../data/planets';
 import { STAR_SYSTEMS } from '../data/starSystems';
 import { computeConstellationCenters } from '../data/constellationNames';
-import { COSMIC_KEY_TO_BG } from '../data/cosmicNamesBg';
+import { getByType } from '../data/dataIndex';
 import type { ViewedObjectType } from '../stores/useEngagementStore';
 
 // ─── Types ─────────────────────────────────────────────────────
@@ -52,18 +52,26 @@ function buildCatalog(): QuestTarget[] {
   catalog.push({ id: 'Sun', type: 'star', nameBg: SUN_DATA.nameBg });
 
   // 8 planets — type: planet → loadPlanetContent → edu.solarSystem
+  // Moons excluded — not clickable as separate 3D objects
   for (const p of PLANETS) {
     catalog.push({ id: p.name, type: 'planet', nameBg: p.nameBg });
-    // Moons — type: moon → loadPlanetContent → resolveKey → cosmic.moons
-    for (const m of p.moons) {
-      if (m.nameBg) catalog.push({ id: m.name, type: 'moon', nameBg: m.nameBg });
-    }
   }
 
-  // 21 curated star systems — type: system → loadStarContent → edu.stars
+  // All star systems — curated (21) + dataIndex (4,589 from NASA exoplanets)
+  // Latin/catalog names OK (e.g. "TOI-178", "HD-110067")
+  const addedSystems = new Set<string>();
   for (const sys of Object.values(STAR_SYSTEMS)) {
     catalog.push({ id: sys.id, type: 'system', nameBg: sys.nameBg });
+    addedSystems.add(sys.id);
   }
+  for (const entry of getByType('system')) {
+    if (addedSystems.has(entry.id)) continue;
+    catalog.push({ id: entry.id, type: 'system', nameBg: entry.bg });
+  }
+
+  // Individual stars excluded — StarInteraction records capitalized names
+  // (e.g. "Sirius") but dataIndex uses kebab-case ("sirius"). ID mismatch
+  // means quest completion won't trigger. Fix: normalize IDs in engagement.
 
   // Constellations — type: constellation → loadConstellationContent
   const centers = computeConstellationCenters();
@@ -71,19 +79,8 @@ function buildCatalog(): QuestTarget[] {
     catalog.push({ id: c.abbr, type: 'constellation', nameBg: c.nameBg });
   }
 
-  // Cosmic objects — type must match what Codex loadContent expects
-  const COSMIC_ENTRIES: Array<{ keys: string[]; type: ViewedObjectType }> = [
-    { type: 'planet', keys: ['pluto','eris','makemake','haumea','sedna'] }, // dwarfPlanets
-    { type: 'planet', keys: ['ceres','vesta','pallas','eros','bennu','ryugu','psyche','itokawa','apophis','oumuamua'] }, // asteroids
-    { type: 'planet', keys: ['halley','hale-bopp','neowise','churyumov-gerasimenko','shoemaker-levy-9','encke','borisov','mcnaught','109p-swift-tuttle','19p-borrelly','81p-wild','9p-tempel-1'] }, // comets
-  ];
-
-  for (const { keys, type } of COSMIC_ENTRIES) {
-    for (const key of keys) {
-      const nameBg = COSMIC_KEY_TO_BG[key];
-      if (nameBg) catalog.push({ id: key, type, nameBg });
-    }
-  }
+  // Cosmic objects (comets, asteroids, dwarf planets) excluded —
+  // they have no 3D visual, so quests can't be completed via click.
 
   cachedCatalog = catalog;
   return catalog;
