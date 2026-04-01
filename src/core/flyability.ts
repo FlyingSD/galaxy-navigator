@@ -59,6 +59,11 @@ export function isFlyable(type: string, label: string): boolean {
     const cached = getAllSystemsCached();
     if (cached?.some((s) => s.nameBg === label || s.name === label)) return true;
     if (HYG_STARS.some((s) => s.name === label)) return true;
+    // HR/HD designation match (e.g. "HR3347", "HR 5404", "HD12345")
+    const hrMatch = label.match(/^HR\s?(\d+)$/i);
+    if (hrMatch && HYG_STARS.some((s) => s.hr === Number(hrMatch[1]))) return true;
+    const hdMatch = label.match(/^HD\s?(\d+)$/i);
+    if (hdMatch && HYG_STARS.some((s) => s.hd === Number(hdMatch[1]))) return true;
     const parent = findParentByLabel(label);
     if (parent?.type === 'system') return true;
     return false;

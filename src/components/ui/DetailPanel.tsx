@@ -120,7 +120,14 @@ export function DetailPanel() {
         }
       }
       // 4. HYG catalog — create solo system and fly with StarDetail
-      const hygStar = HYG_STARS.find((s) => s.name === objLabel);
+      // Match by proper name OR by HR/HD designation (e.g. "HR3347", "HR 5404", "HD12345")
+      const hrMatch = objLabel.match(/^HR\s?(\d+)$/i);
+      const hdMatch = objLabel.match(/^HD\s?(\d+)$/i);
+      const hygStar = HYG_STARS.find((s) =>
+        s.name === objLabel
+        || (hrMatch && s.hr === Number(hrMatch[1]))
+        || (hdMatch && s.hd === Number(hdMatch[1]))
+      );
       if (hygStar) {
         const sysId = getOrCreateSoloSystem(hygStar);
         const gp: [number, number, number] = [hygStar.x, hygStar.y, hygStar.z];
