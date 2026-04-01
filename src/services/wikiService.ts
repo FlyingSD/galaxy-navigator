@@ -541,7 +541,7 @@ async function translateText(
         responseStatus: number
         responseData?: { translatedText: string }
       }>(
-        `https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk)}&langpair=en|bg`,
+        `${import.meta.env.PROD ? '/galaxy-navigator/api/translate-proxy.php' : 'https://api.mymemory.translated.net/get'}?q=${encodeURIComponent(chunk)}&langpair=en|bg`,
         signal,
       )
 

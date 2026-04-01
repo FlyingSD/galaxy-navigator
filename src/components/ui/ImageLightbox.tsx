@@ -10,9 +10,13 @@ interface ImageLightboxProps {
   onNavigate: (index: number) => void;
 }
 
-/** Upgrade NASA thumbnail URL to medium resolution for lightbox display */
-function toMediumUrl(thumbnailUrl: string): string {
-  return thumbnailUrl.replace(/~thumb\b/, '~medium');
+/** Upgrade NASA thumbnail URL — try ~large first, fallback chain in onError */
+function toLargeUrl(thumbnailUrl: string): string {
+  return thumbnailUrl.replace(/~thumb\b/, '~large');
+}
+
+function toOrigUrl(thumbnailUrl: string): string {
+  return thumbnailUrl.replace(/~thumb\b/, '~orig');
 }
 
 function formatDate(dateStr: string): string {
@@ -42,7 +46,9 @@ export function ImageLightbox({ images, currentIndex, onClose, onNavigate }: Ima
 
   if (!image) return null;
 
-  const mediumUrl = image.thumbnailUrl ? toMediumUrl(image.thumbnailUrl) : null;
+  const largeUrl = image.thumbnailUrl ? toLargeUrl(image.thumbnailUrl) : null;
+  const origUrl = image.thumbnailUrl ? toOrigUrl(image.thumbnailUrl) : null;
+  const thumbUrl = image.thumbnailUrl ?? null;
 
   return createPortal(
     <AnimatePresence>
@@ -75,10 +81,18 @@ export function ImageLightbox({ images, currentIndex, onClose, onNavigate }: Ima
             cursor: 'default',
           }}
         >
-          {mediumUrl && (
+          {largeUrl && (
             <img
-              src={mediumUrl}
+              src={largeUrl}
               alt={image.title}
+              onError={(e) => {
+                const img = e.currentTarget;
+                if (origUrl && img.src !== origUrl) {
+                  img.src = origUrl;
+                } else if (thumbUrl && img.src !== thumbUrl) {
+                  img.src = thumbUrl;
+                }
+              }}
               style={{
                 maxWidth: '100%', maxHeight: '70vh',
                 objectFit: 'contain', borderRadius: 4,

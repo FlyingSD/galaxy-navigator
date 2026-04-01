@@ -11,7 +11,9 @@ const NASA_API_KEY = import.meta.env.VITE_NASA_API_KEY ?? '';
 const MARS_ROVER_BASE = 'https://api.nasa.gov/mars-photos/api/v1';
 const NASA_IMAGES_BASE = 'https://images-api.nasa.gov';
 const LL2_BASE = 'https://lldev.thespacedevs.com/2.3.0';
-const EXOPLANET_TAP = 'https://exoplanetarchive.ipac.caltech.edu/TAP/sync';
+const EXOPLANET_TAP_DIRECT = 'https://exoplanetarchive.ipac.caltech.edu/TAP/sync';
+const EXOPLANET_TAP_PROXY = '/galaxy-navigator/api/exoplanet-proxy.php';
+const EXOPLANET_TAP = import.meta.env.PROD ? EXOPLANET_TAP_PROXY : EXOPLANET_TAP_DIRECT;
 
 const FETCH_TIMEOUT_MS = 8_000;
 
@@ -228,7 +230,9 @@ export async function enrichMission(
 // JPL Small-Body Database (SBDB) — asteroids & comets
 // ---------------------------------------------------------------------------
 
-const SBDB_BASE = 'https://ssd-api.jpl.nasa.gov/sbdb.api';
+const SBDB_DIRECT = 'https://ssd-api.jpl.nasa.gov/sbdb.api';
+const SBDB_PROXY = '/galaxy-navigator/api/sbdb-proxy.php';
+const SBDB_BASE = import.meta.env.PROD ? SBDB_PROXY : SBDB_DIRECT;
 
 export interface SmallBodyData {
   fullname: string;

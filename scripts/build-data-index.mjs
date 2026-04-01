@@ -563,8 +563,8 @@ export function resolveId(input: string): string | null {
   // 1. Direct ID match
   if (DATA_INDEX[input]) return input;
 
-  // 2. Kebab-case match (spaces → dashes, +/- preserved as -, lowercase)
-  const kebab = input.toLowerCase().replace(/[+]/g, '-').replace(/[\\s_]+/g, '-').replace(/[^a-z0-9\\u0400-\\u04ff.-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
+  // 2. Kebab-case match (spaces/dots/+ → dashes, lowercase)
+  const kebab = input.toLowerCase().replace(/[+.]/g, '-').replace(/[\\s_]+/g, '-').replace(/[^a-z0-9\\u0400-\\u04ff-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
   if (DATA_INDEX[kebab]) return kebab;
 
   // 3. BG name match

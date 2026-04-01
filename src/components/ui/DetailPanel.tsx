@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { usePanelStore } from '../../stores/usePanelStore';
 import { useAppStore } from '../../stores/useAppStore';
 import { StellarCodex, type CodexMeta } from './StellarCodex';
+import { UniversalSearch, type SearchResult } from './UniversalSearch';
 import { flyToTarget } from '../../core/flyTo';
 import { flyToConstellation, flyToBrightStar, flyToSystem } from '../../core/navigationHandlers';
 import { getAllSystemsCached } from '../../data/exoplanetLoader';
@@ -214,6 +215,25 @@ export function DetailPanel() {
     }
   }, []);
 
+  const handleSearchSelect = useCallback((result: SearchResult) => {
+    const typeMap: Record<string, 'planet' | 'star' | 'constellation' | 'dso'> = {
+      star: 'star', system: 'star', planet: 'planet', moon: 'planet',
+      nebula: 'dso', dso: 'dso', constellation: 'constellation',
+      spacecraft: 'dso', comet: 'dso', asteroid: 'dso',
+    };
+    const rgbMap: Record<string, [number, number, number]> = {
+      star: [232, 168, 64], system: [62, 218, 224], planet: [74, 222, 128],
+      moon: [74, 222, 128], constellation: [232, 168, 64],
+      nebula: [224, 96, 85], dso: [224, 96, 85], spacecraft: [74, 222, 128],
+      comet: [170, 102, 255], asteroid: [170, 102, 255],
+    };
+    usePanelStore.getState().selectObject({
+      label: result.label,
+      type: typeMap[result.type] ?? 'dso',
+      rgb: rgbMap[result.type] ?? [62, 218, 224],
+    });
+  }, []);
+
   if (!selectedObject || codexState === 'hidden') return null;
 
   const shouldSlide = !hasAnimatedRef.current;
@@ -267,10 +287,11 @@ export function DetailPanel() {
       <div style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 3, background: accentColor, zIndex: 2, transition: 'background 1.2s ease', boxShadow: `0 0 12px rgba(${r},${g},${b},0.35)` }} />
       <div style={{ position: 'absolute', top: 0, right: 3, bottom: 0, width: 24, background: `linear-gradient(to left, rgba(${r},${g},${b},0.3), transparent)`, zIndex: 1, pointerEvents: 'none', transition: 'background 1.2s ease' }} />
 
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px 12px', flexShrink: 0 }}>
-        <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.60)', fontFamily: "'Outfit', system-ui, sans-serif" }}>КОДЕКС</span>
-        <div style={{ display: 'flex', gap: 4 }}>
+      {/* Header — КОДЕКС | search | minimize close */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 20px 12px', flexShrink: 0 }}>
+        <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.60)', fontFamily: "'Outfit', system-ui, sans-serif", flexShrink: 0 }}>КОДЕКС</span>
+        <UniversalSearch onSelect={handleSearchSelect} compact placeholder="Търси обект..." />
+        <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
           <button onClick={handleMinimize} style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.35)', fontSize: 14, cursor: 'pointer', padding: '4px 10px', borderRadius: 4, transition: 'all 0.15s', fontFamily: "'Outfit', system-ui, sans-serif" }} onMouseEnter={(e) => { e.currentTarget.style.color = '#fff'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)'; }} onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.35)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)'; }} title="Минимизирай">—</button>
           <button onClick={handleClose} style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.35)', fontSize: 14, cursor: 'pointer', padding: '4px 10px', borderRadius: 4, transition: 'all 0.15s', fontFamily: "'Outfit', system-ui, sans-serif" }} onMouseEnter={(e) => { e.currentTarget.style.color = '#fff'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)'; }} onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.35)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)'; }} title="Затвори">×</button>
         </div>

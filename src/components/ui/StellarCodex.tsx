@@ -6,7 +6,7 @@ import {
   getSystemContent, getConceptContent, getCosmicObjectContent,
   getCosmicExtraContent,
 } from '../../data/contentAccess';
-import { wikiSmartFetch } from '../../services/wikiService';
+import { wikiSmartFetch, translateArticle } from '../../services/wikiService';
 import { getWikiTitle, hasWikiMapping } from '../../services/wikiMappings';
 import { PLANETS } from '../../data/planets';
 import { CONSTELLATION_NAMES_BG } from '../../data/constellationNames';
@@ -107,8 +107,9 @@ export function StellarCodex({ title, onMeta }: { title?: string; onMeta?: (meta
           if (!cancelled && wikiEnriched) { current = wikiEnriched; setData(current); }
         }
 
-        // JPL SBDB enrichment for asteroids/comets
-        if (objType === 'dso') {
+        // JPL SBDB enrichment — only for actual small bodies (asteroids/comets)
+        const entryType = getEntry(label)?.type;
+        if (entryType === 'asteroid' || entryType === 'comet') {
           const sbdb = await fetchSmallBody(resolveEnglishName(label));
           if (!cancelled && sbdb) {
             const facts = [...current.facts];
@@ -987,19 +988,24 @@ async function enrichFromWiki(staticData: CodexData, label: string, objType: str
         article = null;
       }
     } else if (objType === 'dso') {
-      // DSO — add "(nebula)" or "(galaxy)" or try as-is
+      // DSO — only search with astronomical suffixes to avoid wrong articles
       article = await wikiSmartFetch(label + ' (nebula)');
       if (!article) article = await wikiSmartFetch(label + ' (galaxy)');
-      if (!article) article = await wikiSmartFetch(label);
-      if (article && article.isDisambiguation) article = null;
+      if (!article) article = await wikiSmartFetch(label + ' (cluster)');
+      // Only try bare label if it looks like an astronomical name (not a Bulgarian phrase)
+      if (!article && isSafeCatalogName(label)) {
+        article = await wikiSmartFetch(label);
+      }
+      if (article && (article.isDisambiguation || !articleMatchesQuery(article.title, label))) {
+        article = null;
+      }
     }
     // For other unmapped objects — do NOT fuzzy search Wikipedia.
 
     if (!article || article.isDisambiguation) return null;
 
-    // Use article as-is — MyMemory translation disabled (CORS issues in production)
-    // EN articles will show in English, which is acceptable (99.6% of static data is BG)
-    const finalArticle = article;
+    // Translate EN articles to BG via MyMemory (proxied in production)
+    const finalArticle = article.lang === 'en' ? await translateArticle(article) : article;
 
     // Parse sections from the full extract
     const wikiSections = parseWikiSections(finalArticle.extract);
