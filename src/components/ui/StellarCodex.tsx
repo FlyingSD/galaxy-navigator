@@ -722,6 +722,47 @@ function generateStarFallback(label: string): CodexData | null {
   };
 }
 
+/** Convert structured starSystems.ts data into human-readable fact strings.
+ *  If componentLabel is provided (e.g. "Спика А"), shows that star's specific data. */
+function starSystemFacts(systemId: string, componentLabel?: string): string[] {
+  const sys = STAR_SYSTEMS[systemId];
+  if (!sys) return [];
+  const facts: string[] = [];
+
+  // Find specific star component if label provided (e.g. "Спика А" → match "Спика A")
+  const targetStar = componentLabel
+    ? sys.stars.find((s) => s.nameBg === componentLabel || s.name === componentLabel)
+    : null;
+
+  if (targetStar) {
+    // Per-star facts
+    facts.push(`${targetStar.nameBg}: спектрален клас ${targetStar.type}`);
+    facts.push(`Температура: ${targetStar.temperature.toLocaleString('bg-BG')} K`);
+    facts.push(`Маса: ${targetStar.mass} слънчеви маси`);
+    facts.push(`Радиус: ${targetStar.radius} слънчеви радиуса`);
+  } else {
+    // System-level facts
+    if (sys.stars.length > 0) {
+      const star = sys.stars[0];
+      facts.push(`Спектрален клас: ${star.type}, температура ${star.temperature.toLocaleString('bg-BG')} K`);
+    }
+    if (sys.stars.length > 1) {
+      facts.push(`Система с ${sys.stars.length} звезди: ${sys.stars.map((s) => s.nameBg).join(', ')}`);
+    }
+  }
+
+  facts.push(`Разстояние: ${sys.distanceLy.toLocaleString('bg-BG')} светлинни години`);
+
+  if (sys.planets.length > 0) {
+    facts.push(`${sys.planets.length} известни планети`);
+    const habitable = sys.planets.filter((p) => p.habitable);
+    if (habitable.length > 0) {
+      facts.push(`В обитаемата зона: ${habitable.map((p) => p.nameBg).join(', ')}`);
+    }
+  }
+  return facts;
+}
+
 async function loadStarContent(label: string): Promise<CodexData> {
   const id = resolveToId(label);
   const content = await getSystemContent(id);
@@ -734,11 +775,12 @@ async function loadStarContent(label: string): Promise<CodexData> {
       observation: null,
       features: null,
       thumbnail: content.thumbnail ?? null,
-      facts: content.facts ?? [],
+      facts: [...starSystemFacts(id), ...(content.facts ?? [])],
     };
   }
 
-  // Star component fallback: "Антарес A" → strip trailing component letter → "Антарес" → system
+  // Star component fallback: "Спика А" → strip trailing component letter → "Спика" → system
+  // Pass original label so starSystemFacts can show per-star data
   const parentLabel = label.replace(/\s+[A-Za-zА-Яа-я]$/, '');
   if (parentLabel !== label) {
     const parentId = resolveToId(parentLabel);
@@ -752,7 +794,7 @@ async function loadStarContent(label: string): Promise<CodexData> {
         observation: null,
         features: null,
         thumbnail: parentContent.thumbnail ?? null,
-        facts: parentContent.facts ?? [],
+        facts: [...starSystemFacts(parentId, label), ...(parentContent.facts ?? [])],
       };
     }
   }

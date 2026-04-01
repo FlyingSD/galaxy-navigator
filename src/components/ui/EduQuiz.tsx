@@ -48,7 +48,7 @@ export interface QuizQuestion {
 }
 
 interface EduQuizProps {
-  onGenerateQuestion: () => QuizQuestion | null;
+  onGenerateBatch: (count: number) => QuizQuestion[];
 }
 
 /** Auto-dismiss notification after this time (ms) */
@@ -57,12 +57,15 @@ const AUTO_DISMISS_MS = 25_000;
 /** How often to check engagement thresholds (ms) */
 const CHECK_INTERVAL_MS = 10_000;
 
+/** Questions per batch */
+const BATCH_SIZE = 4;
+
 // Visual states: hidden → notification → expanded → minimized
 type QuizVisual = 'hidden' | 'notification' | 'expanding' | 'expanded' | 'minimized';
 
 // ─── Component ─────────────────────────────────────────────────
 
-export function EduQuiz({ onGenerateQuestion }: EduQuizProps) {
+export function EduQuiz({ onGenerateBatch }: EduQuizProps) {
   const notificationVisible = useEngagementStore((s) => s.notificationVisible);
   const quizActive = useEngagementStore((s) => s.quizActive);
   const [visual, setVisual] = useState<QuizVisual>('hidden');
@@ -72,6 +75,9 @@ export function EduQuiz({ onGenerateQuestion }: EduQuizProps) {
   const [showResult, setShowResult] = useState(false);
   const [sessionCorrect, setSessionCorrect] = useState(0);
   const [sessionTotal, setSessionTotal] = useState(0);
+  // Batch state
+  const [batch, setBatch] = useState<QuizQuestion[]>([]);
+  const [batchIndex, setBatchIndex] = useState(0);
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ─── Compute effective visual: store state + local minimized ──
@@ -115,18 +121,22 @@ export function EduQuiz({ onGenerateQuestion }: EduQuizProps) {
     };
   }, [effectiveVisual]);
 
-  // ─── Accept: notification → expanding → expanded + open Codex ──
+  // ─── Accept: generate batch → show first question ──────────────
   const handleAccept = useCallback(() => {
-    const q = onGenerateQuestion();
-    if (!q) return;
-    setQuestion(q);
+    const questions = onGenerateBatch(BATCH_SIZE);
+    if (questions.length === 0) return;
+    setBatch(questions);
+    setBatchIndex(0);
+    setQuestion(questions[0]);
     setSelectedIndex(null);
     setAnswered(false);
+    setSessionCorrect(0);
+    setSessionTotal(0);
     useEngagementStore.getState().acceptQuiz();
-    openCodexForQuestion(q);
+    openCodexForQuestion(questions[0]);
     setVisual('expanding');
     setTimeout(() => setVisual('expanded'), 50);
-  }, [onGenerateQuestion]);
+  }, [onGenerateBatch]);
 
   // ─── Answer ──────────────────────────────────────────────────
   const handleAnswer = useCallback(
@@ -147,6 +157,8 @@ export function EduQuiz({ onGenerateQuestion }: EduQuizProps) {
   // ─── Close (dismiss completely) ──────────────────────────────
   const handleClose = useCallback(() => {
     setQuestion(null);
+    setBatch([]);
+    setBatchIndex(0);
     setAnswered(false);
     setSelectedIndex(null);
     setShowResult(false);
@@ -167,22 +179,27 @@ export function EduQuiz({ onGenerateQuestion }: EduQuizProps) {
       setVisual('expanded');
       openCodexForQuestion(question);
     } else {
-      const q = onGenerateQuestion();
-      if (q) {
-        setQuestion(q);
+      // Re-generate batch if none exists
+      const questions = onGenerateBatch(BATCH_SIZE);
+      if (questions.length > 0) {
+        setBatch(questions);
+        setBatchIndex(0);
+        setQuestion(questions[0]);
         setSelectedIndex(null);
         setAnswered(false);
-        openCodexForQuestion(q);
+        openCodexForQuestion(questions[0]);
         setVisual('expanding');
         setTimeout(() => setVisual('expanded'), 50);
       }
     }
-  }, [question, onGenerateQuestion]);
+  }, [question, onGenerateBatch]);
 
-  // ─── Next question (or show result if none left) ────────────
+  // ─── Next question in batch (or show result) ───────────────
   const handleNext = useCallback(() => {
-    const q = onGenerateQuestion();
-    if (q) {
+    const nextIdx = batchIndex + 1;
+    if (nextIdx < batch.length) {
+      setBatchIndex(nextIdx);
+      const q = batch[nextIdx];
       setQuestion(q);
       setSelectedIndex(null);
       setAnswered(false);
@@ -190,7 +207,7 @@ export function EduQuiz({ onGenerateQuestion }: EduQuizProps) {
     } else {
       setShowResult(true);
     }
-  }, [onGenerateQuestion]);
+  }, [batch, batchIndex]);
 
   // ─── Dismiss notification ────────────────────────────────────
   const handleDismissNotification = useCallback(() => {
@@ -445,6 +462,16 @@ export function EduQuiz({ onGenerateQuestion }: EduQuizProps) {
             </button>
           </div>
         </div>
+
+        {/* Progress indicator */}
+        {batch.length > 1 && (
+          <div style={{
+            fontSize: 11, color: 'rgba(255,190,60,0.6)', marginBottom: 8,
+            fontFamily: "'JetBrains Mono', monospace", letterSpacing: '0.05em',
+          }}>
+            ВЪПРОС {batchIndex + 1} / {batch.length}
+          </div>
+        )}
 
         {/* Context */}
         <div style={{

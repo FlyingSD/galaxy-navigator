@@ -23,7 +23,7 @@ import { OnboardComputer } from './components/ui/OnboardComputer';
 import { NoteGraph } from './components/ui/NoteGraph';
 import { EduQuiz } from './components/ui/EduQuiz';
 import { EduQuest } from './components/ui/EduQuest';
-import { generateQuestion } from './core/quizGenerator';
+import { generateQuizBatch } from './core/quizGenerator';
 import { useEngagementStore } from './stores/useEngagementStore';
 import { useZoomLevel } from './hooks/useZoomLevel';
 import { updateCameraDistance } from './core/cameraDistance';
@@ -262,10 +262,10 @@ function App() {
     useAppStore.getState().swapToGalaxy();
   }, []);
 
-  // Quiz generator callback
-  const handleGenerateQuestion = useCallback(() => {
+  // Quiz batch generator callback
+  const handleGenerateBatch = useCallback((count: number) => {
     const quizzable = useEngagementStore.getState().getQuizzableObjects();
-    return generateQuestion(quizzable);
+    return generateQuizBatch(quizzable, count);
   }, []);
 
   // Zoom-level visibility helpers
@@ -460,7 +460,7 @@ function App() {
       {appEntered && <NoteGraph />}
 
       {/* Edu Quiz — self-positioning: notification bottom-right, expanded center, minimized under codex */}
-      {appEntered && <EduQuiz onGenerateQuestion={handleGenerateQuestion} />}
+      {appEntered && <EduQuiz onGenerateBatch={handleGenerateBatch} />}
 
       {/* Edu Quest — exploration missions: notification bottom-center, tracker top-right */}
       {appEntered && <EduQuest />}
