@@ -86,10 +86,6 @@ npm run dev
 - Octree spatial index for raycasting across 119K stars
 - Single draw calls — `THREE.Points` for stars, `THREE.LineSegments` for constellations
 
-## Third-Party Licenses
-
-Some GLSL shaders are adapted from [Cosmos Journeyer](https://github.com/BarthPaleologue/CosmosJourneyer) by Barthélemy Paléologue (AGPL-3.0). See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
-
 ## Author
 
 **Кристиан Тимневски** — [Учебен център Светлинки](https://svetlinki.com), София, България
