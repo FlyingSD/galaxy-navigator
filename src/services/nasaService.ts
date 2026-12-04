@@ -7,7 +7,7 @@
 // 3. TheSpaceDevs LL2 — rich history/details for major missions
 // ---------------------------------------------------------------------------
 
-const NASA_API_KEY = import.meta.env.VITE_NASA_API_KEY ?? '';
+const NASA_API_KEY = import.meta.env.VITE_NASA_API_KEY || 'DEMO_KEY'; // DEMO_KEY: NASA's shared, rate-limited key
 const MARS_ROVER_BASE = 'https://api.nasa.gov/mars-photos/api/v1';
 const NASA_IMAGES_BASE = 'https://images-api.nasa.gov';
 const LL2_BASE = 'https://lldev.thespacedevs.com/2.3.0';

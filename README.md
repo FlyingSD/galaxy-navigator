@@ -4,7 +4,7 @@ Interactive 3D atlas of the universe — from the Milky Way and constellations d
 
 **Live:** [svetlinki.com/galaxy-navigator](https://svetlinki.com/galaxy-navigator/)
 
-`main` matches the live version. An Earth close-up view (terrain, map layers, seismic data) is an unreleased prototype kept on the [`prototype/earth-closeup`](../../tree/prototype/earth-closeup/earth-prototype) branch.
+`main` contains the live version and its latest fixes. An Earth close-up view (terrain, map layers, seismic data) is an unreleased prototype kept on the [`prototype/earth-closeup`](../../tree/prototype/earth-closeup/earth-prototype) branch.
 
 ## Features
 
@@ -56,6 +56,25 @@ Interactive 3D atlas of the universe — from the Milky Way and constellations d
 npm install --legacy-peer-deps   # three-shadertoy-material declares an old three.js peer
 npm run dev
 ```
+
+No API keys are required to run it locally.
+
+### Configuration
+
+Copy `.env.example` to `.env` if you want to change the defaults:
+
+| Variable | Required | Purpose |
+|----------|----------|---------|
+| `VITE_NASA_API_KEY` | No | Free key from [api.nasa.gov](https://api.nasa.gov), used only for Mars rover mission data. Falls back to NASA's shared, rate-limited `DEMO_KEY`. |
+| `VITE_BASE` | No | Base path of the build, e.g. `/galaxy-navigator/` when hosted under a sub-path. |
+
+### External services
+
+All of these are public and need no key: NASA Image Library, NASA Exoplanet Archive (TAP), JPL Small-Body Database, TheSpaceDevs Launch Library, Wikipedia and Wikidata, MyMemory and Lingva for EN→BG translation, and FormSubmit for the contact form.
+
+### Production
+
+`npm run dev` calls these services directly. A production build calls the Exoplanet Archive, JPL and translation services through small PHP proxies in `public/api/` (CORS and a translation cache). They are copied into the build output, so the host needs PHP, and the app expects them at `/galaxy-navigator/api/`. Edit the allowed origins at the top of each proxy for your domain.
 
 ## Scripts
 
