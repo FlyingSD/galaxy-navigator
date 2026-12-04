@@ -51,7 +51,7 @@ Interactive 3D atlas of the universe — from the Milky Way and constellations d
 ## Quick Start
 
 ```bash
-npm install
+npm install --legacy-peer-deps   # three-shadertoy-material declares an old three.js peer
 npm run dev
 ```
 
