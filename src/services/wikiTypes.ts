@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Wikipedia integration — shared TypeScript types
-// Ported from earth-prototype
+// Ported from the Earth close-up prototype (branch prototype/earth-closeup)
 // ---------------------------------------------------------------------------
 
 /** Language of article content */

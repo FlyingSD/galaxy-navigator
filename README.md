@@ -1,8 +1,10 @@
 # Galactic Navigator
 
-Interactive 3D atlas of the universe — from the Milky Way and constellations down to the Solar System, planet surfaces, and Earth's countries. Built for education, powered by real NASA data.
+Interactive 3D atlas of the universe — from the Milky Way and constellations down to the Solar System and planet surfaces. Built for education, powered by real NASA data.
 
 **Live:** [svetlinki.com/galaxy-navigator](https://svetlinki.com/galaxy-navigator/)
+
+`main` matches the live version. An Earth close-up view (terrain, map layers, seismic data) is an unreleased prototype kept on the [`prototype/earth-closeup`](../../tree/prototype/earth-closeup/earth-prototype) branch.
 
 ## Features
 
