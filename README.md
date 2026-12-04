@@ -92,4 +92,8 @@ npm run dev
 
 ## License
 
-Copyright © 2024–2026 Кристиан Тимневски. All rights reserved.
+Copyright © 2024–2026 Кристиан Тимневски.
+
+Licensed under the [GNU Affero General Public License v3.0](LICENSE). You may use, study and modify the code, but every copy or modified version, including one that runs as a web service, must keep this copyright notice and be published with its source code under the same license.
+
+Third-party code, textures and data are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
