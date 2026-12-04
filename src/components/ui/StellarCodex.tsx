@@ -604,10 +604,12 @@ async function loadPlanetContent(label: string): Promise<CodexData> {
     };
   }
 
-  // Exoplanet fallback: "TRAPPIST-1 d" → system "trappist-1"
-  // Strip trailing designation (letter/number) to get system ID
-  const systemId = label.replace(/\s+[a-zA-Z\d]+$/, '').toLowerCase().replace(/\s+/g, '-');
-  if (systemId !== planetId) {
+  // Exoplanet fallback: find parent system via dataIndex or label stripping
+  // e.g. "Проксима b" → parent "alpha-centauri", "TRAPPIST-1 d" → "trappist-1"
+  const entry = getEntry(label);
+  const systemId = entry?.parent
+    ?? label.replace(/\s+[a-zA-Z\d]+$/, '').toLowerCase().replace(/\s+/g, '-');
+  if (systemId && systemId !== planetId) {
     const sysContent = await getSystemContent(systemId);
     if (sysContent?.intro) {
       return {
@@ -780,11 +782,15 @@ async function loadStarContent(label: string): Promise<CodexData> {
     };
   }
 
-  // Star component fallback: "Спика А" → strip trailing component letter → "Спика" → system
-  // Pass original label so starSystemFacts can show per-star data
-  const parentLabel = label.replace(/\s+[A-Za-zА-Яа-я]$/, '');
-  if (parentLabel !== label) {
-    const parentId = resolveToId(parentLabel);
+  // Star component fallback: find parent system via dataIndex or label stripping
+  // e.g. "Проксима Кентавър (C)" → parent "alpha-centauri", "Спика А" → strip "А" → "Спика"
+  const entry = getEntry(label);
+  const parentId = entry?.parent ?? (() => {
+    // Legacy: strip trailing component letter or "(X)" suffix
+    const stripped = label.replace(/\s+(\([A-Za-zА-Яа-я]+\)|[A-Za-zА-Яа-я])$/, '');
+    return stripped !== label ? resolveToId(stripped) : null;
+  })();
+  if (parentId) {
     const parentContent = await getSystemContent(parentId);
     if (parentContent?.intro) {
       return {
@@ -982,27 +988,33 @@ async function enrichFromWiki(staticData: CodexData, label: string, objType: str
         article = null;
       }
     } else if (objType === 'star') {
-      // Star proper names — add "(star)" suffix to disambiguate (Porrima → Porrima (star))
-      article = await wikiSmartFetch(label + ' (star)');
-      if (article && !articleMatchesQuery(article.title, label)) {
+      // Star proper names — use English name so EN Wikipedia fallback actually works
+      const enName = resolveEnglishName(label);
+      article = await wikiSmartFetch(enName + ' (star)');
+      if (!article) article = await wikiSmartFetch(enName);
+      if (article && !articleMatchesQuery(article.title, enName)) {
         article = null;
       }
     } else if (objType === 'dso') {
-      // DSO — only search with astronomical suffixes to avoid wrong articles
-      article = await wikiSmartFetch(label + ' (nebula)');
-      if (!article) article = await wikiSmartFetch(label + ' (galaxy)');
-      if (!article) article = await wikiSmartFetch(label + ' (cluster)');
-      // Only try bare label if it looks like an astronomical name (not a Bulgarian phrase)
-      if (!article && isSafeCatalogName(label)) {
-        article = await wikiSmartFetch(label);
+      // DSO — use English name with astronomical suffixes to avoid wrong articles
+      const enName = resolveEnglishName(label);
+      article = await wikiSmartFetch(enName + ' (nebula)');
+      if (!article) article = await wikiSmartFetch(enName + ' (galaxy)');
+      if (!article) article = await wikiSmartFetch(enName + ' (cluster)');
+      if (!article && isSafeCatalogName(enName)) {
+        article = await wikiSmartFetch(enName);
       }
-      if (article && (article.isDisambiguation || !articleMatchesQuery(article.title, label))) {
+      if (article && (article.isDisambiguation || !articleMatchesQuery(article.title, enName))) {
         article = null;
       }
     }
-    // For other unmapped objects — do NOT fuzzy search Wikipedia.
+    // Last resort — try bare label in Wikipedia (covers categories like "Екзопланети")
+    if (!article) {
+      article = await wikiSmartFetch(label);
+      if (article && article.isDisambiguation) article = null;
+    }
 
-    if (!article || article.isDisambiguation) return null;
+    if (!article) return null;
 
     // Translate EN articles to BG via MyMemory (proxied in production)
     const finalArticle = article.lang === 'en' ? await translateArticle(article) : article;

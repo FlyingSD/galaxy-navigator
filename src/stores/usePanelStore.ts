@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type PanelId = 'atlas' | 'codex' | 'poi' | 'info' | 'telemetry' | 'breadcrumb' | 'scale' | 'scale-nav';
+export type PanelId = 'atlas' | 'codex' | 'poi' | 'info' | 'telemetry' | 'breadcrumb' | 'scale' | 'scale-nav' | 'notegraph' | 'onboard';
 export type PanelState = 'hidden' | 'minimized' | 'open';
 export type PanelPosition = 'left' | 'right' | 'bottom';
 
@@ -19,6 +19,8 @@ export const PANEL_CONFIG: Record<PanelId, PanelConfig> = {
   breadcrumb: { position: 'bottom', title: 'LOCATION' },
   scale:      { position: 'right',  title: 'МАЩАБ' },
   'scale-nav': { position: 'left',   title: 'СПЕКТРАЛНА ЛЕНТА', exclusive: true },
+  notegraph:  { position: 'right',  title: 'БЕЛЕЖНИК' },
+  onboard:    { position: 'right',  title: 'ГАЛАКТИЧЕСКИ ИНТЕРНЕТ' },
 };
 
 const SMALL_SCREEN_WIDTH = 1400;
@@ -57,6 +59,7 @@ interface PanelStore {
 const INITIAL_PANELS: Record<PanelId, PanelState> = {
   atlas: 'minimized', codex: 'hidden', poi: 'hidden', info: 'hidden',
   telemetry: 'hidden', breadcrumb: 'hidden', scale: 'hidden', 'scale-nav': 'hidden',
+  notegraph: 'hidden', onboard: 'hidden',
 };
 
 const ALL_PANEL_IDS = Object.keys(PANEL_CONFIG) as PanelId[];

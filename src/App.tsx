@@ -9,6 +9,7 @@ import { useAppStore } from './stores/useAppStore';
 import { useMinimapStore } from './stores/useMinimapStore';
 import { usePanelStore } from './stores/usePanelStore';
 import { PLANETS } from './data/planets';
+import { getEntry } from './data/dataIndex';
 import { flyToTarget } from './core/flyTo';
 import { loadSession, restoreCameraFromSave, saveSessionNow } from './core/saveState';
 import { SolarCompass } from './components/ui/SolarCompass';
@@ -249,10 +250,21 @@ function App() {
     } else if (ps.flightMinimized) {
       ps.restoreAfterFlight();
       // PRD §9: Auto-open Codex with planet info on arrival
-      const planet = useAppStore.getState().selectedPlanet;
+      const state = useAppStore.getState();
+      const planet = state.selectedPlanet;
       if (planet) {
         const rgb: [number, number, number] = [62, 218, 224];
         ps.selectObject({ label: planet.nameBg ?? planet.name, type: 'planet', rgb });
+      } else if (state.activeScene.type === 'star-detail') {
+        // Auto-open Codex with star info on arrival at a star system
+        const entry = getEntry(state.activeScene.systemId);
+        if (entry) {
+          ps.selectObject({
+            label: entry.bg !== entry.en ? entry.bg : entry.en,
+            type: 'star',
+            rgb: [232, 168, 64],
+          });
+        }
       }
     }
   }, [flyTarget]);

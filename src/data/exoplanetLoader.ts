@@ -2,6 +2,7 @@
 // The JSON is fetched lazily on first access and cached.
 
 import { STAR_SYSTEMS, type StarSystem } from './starSystems';
+import { assetPath } from '../core/assetPath';
 
 /** Compact format from NASA TAP (public/data/exoplanets.json) */
 interface NasaPlanet {
@@ -103,7 +104,7 @@ export function getAllSystemsCached(): UnifiedSystem[] | null {
 
 async function doLoad(): Promise<UnifiedSystem[]> {
   // Fetch NASA data
-  const res = await fetch('/data/exoplanets.json');
+  const res = await fetch(assetPath('/data/exoplanets.json'));
   const nasaSystems = (await res.json()) as NasaSystem[];
 
   // Build curated systems set (keyed by id)

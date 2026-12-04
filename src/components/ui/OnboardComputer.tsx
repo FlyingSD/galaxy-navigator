@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { Orbit } from 'lucide-react';
+import { usePanelStore } from '../../stores/usePanelStore';
 import {
   wikiSmartFetch,
   wikiSuggest,
@@ -141,8 +142,12 @@ function WikidataCard({ data }: { data: WikidataInfo }) {
 // ── Main Component ──────────────────────────────────────────────────────────
 
 export function OnboardComputer() {
-  // Panel state
-  const [open, setOpen] = useState(false);
+  // Panel state (via store)
+  const panelState = usePanelStore((s) => s.panels.onboard);
+  const codexMinimized = usePanelStore((s) => s.panels.codex === 'minimized');
+  const notegraphMinimized = usePanelStore((s) => s.panels.notegraph === 'minimized');
+  const open = panelState === 'open';
+  const minimized = panelState === 'minimized';
 
   // Article state
   const [article, setArticle] = useState<WikiArticle | null>(null);
@@ -196,7 +201,7 @@ export function OnboardComputer() {
       if (e.key === 'Escape' && insidePanel) {
         e.stopPropagation();
         e.preventDefault();
-        setOpen(false);
+        usePanelStore.getState().minimize('onboard');
         return;
       }
 
@@ -341,45 +346,48 @@ export function OnboardComputer() {
     setTranslating(false);
   }, [article]);
 
-  // ── Toggle ──
-  const toggle = useCallback(() => {
-    setHovered(false);
-    setPos({ x: 0, y: 0 });
-    setOpen((v) => !v);
-  }, []);
-
   // ── Hover state for button ──
   const [hovered, setHovered] = useState(false);
 
   // ── Drag state ──
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const posRef = useRef(pos);
-  posRef.current = pos;
+  useEffect(() => { posRef.current = pos; }, [pos]);
+
+  // ── Panel actions ──
+  const handleOpen = useCallback(() => {
+    setHovered(false);
+    setPos({ x: 0, y: 0 });
+    usePanelStore.getState().open('onboard');
+  }, []);
+
+  const handleMinimize = useCallback(() => {
+    usePanelStore.getState().minimize('onboard');
+  }, []);
+
+  const handleClose = useCallback(() => {
+    usePanelStore.getState().close('onboard');
+  }, []);
 
 
   // ════════════════════════════════════════════════════════════════════════════
   // RENDER: Icon button (when closed)
   // ════════════════════════════════════════════════════════════════════════════
 
-  if (!open) {
+  // Hidden — button top-left
+  if (!open && !minimized) {
     return (
       <button
-        onClick={toggle}
+        onClick={handleOpen}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         style={{
-          position: 'fixed',
-          top: 16,
-          left: 16,
-          zIndex: 55,
-          height: 40,
-          display: 'flex',
-          alignItems: 'center',
+          position: 'fixed', top: 16, left: 16, zIndex: 55, height: 40,
+          display: 'flex', alignItems: 'center',
           gap: hovered ? 10 : 0,
           padding: hovered ? '0 16px 0 12px' : '0 10px',
           background: hovered ? 'rgba(10, 6, 20, 0.85)' : 'rgba(6, 4, 14, 0.6)',
-          backdropFilter: 'blur(12px)',
-          WebkitBackdropFilter: 'blur(12px)',
+          backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)',
           border: `1px solid ${hovered ? 'rgba(140, 80, 255, 0.6)' : 'rgba(140, 80, 255, 0.3)'}`,
           borderRadius: 20,
           color: hovered ? '#c084fc' : '#a855f7',
@@ -387,25 +395,60 @@ export function OnboardComputer() {
           transition: 'all 0.35s cubic-bezier(0.16, 1, 0.3, 1)',
           pointerEvents: 'auto',
           boxShadow: hovered
-            ? '0 0 12px rgba(140, 80, 255, 0.4), 0 0 30px rgba(140, 80, 255, 0.15), inset 0 0 8px rgba(140, 80, 255, 0.1)'
-            : '0 0 8px rgba(140, 80, 255, 0.2), 0 0 20px rgba(140, 80, 255, 0.06)',
-          overflow: 'hidden',
-          whiteSpace: 'nowrap',
+            ? '0 0 12px rgba(140, 80, 255, 0.4), 0 0 30px rgba(140, 80, 255, 0.15)'
+            : '0 0 8px rgba(140, 80, 255, 0.2)',
+          overflow: 'hidden', whiteSpace: 'nowrap',
         }}
       >
-        <Orbit size={20} strokeWidth={1.6} style={{ flexShrink: 0, transition: 'transform 0.35s cubic-bezier(0.16, 1, 0.3, 1)', transform: hovered ? 'rotate(90deg)' : 'rotate(0deg)' }} />
+        <Orbit size={20} strokeWidth={1.6} style={{ flexShrink: 0, transition: 'transform 0.35s', transform: hovered ? 'rotate(90deg)' : 'rotate(0deg)' }} />
         <span style={{
-          fontSize: 11,
-          fontWeight: 600,
+          fontSize: 11, fontWeight: 600,
           fontFamily: "'JetBrains Mono', monospace",
           letterSpacing: '0.06em',
           opacity: hovered ? 1 : 0,
           maxWidth: hovered ? 200 : 0,
           transition: 'opacity 0.3s ease, max-width 0.35s cubic-bezier(0.16, 1, 0.3, 1)',
-        }}>
-          ГАЛАКТИЧЕСКИ ИНТЕРНЕТ
-        </span>
+        }}>ГАЛАКТИЧЕСКИ ИНТЕРНЕТ</span>
       </button>
+    );
+  }
+
+  // Minimized — tab on right edge, stacked below codex + notegraph
+  if (minimized) {
+    let slotIndex = 0;
+    if (codexMinimized) slotIndex++;
+    if (notegraphMinimized) slotIndex++;
+    const topOffset = `calc(50% + ${slotIndex * 60}px)`;
+
+    return (
+      <div
+        data-ui-panel="onboard-computer"
+        onClick={handleOpen}
+        style={{
+          position: 'absolute', top: topOffset, right: 0,
+          zIndex: 25, pointerEvents: 'auto', cursor: 'pointer',
+          display: 'flex', alignItems: 'center', gap: 8,
+          padding: '10px 14px 10px 16px',
+          borderRadius: '8px 0 0 8px',
+          background: 'rgba(6,10,18,0.9)',
+          border: '1px solid rgba(168,85,247,0.25)',
+          borderRight: 'none',
+          boxShadow: '0 0 16px rgba(168,85,247,0.15)',
+          backdropFilter: 'blur(12px)',
+          transition: 'all 0.2s',
+        }}
+        onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'rgba(168,85,247,0.5)'; }}
+        onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'rgba(168,85,247,0.25)'; }}
+      >
+        <div style={{ width: 3, height: 28, borderRadius: 2, background: '#a855f7', boxShadow: '0 0 8px rgba(168,85,247,0.4)' }} />
+        <Orbit size={14} strokeWidth={1.6} color="#a855f7" />
+        <div>
+          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', color: 'rgba(255,255,255,0.4)', fontFamily: "'JetBrains Mono', monospace" }}>ГАЛ. ИНТЕРНЕТ</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#a855f7', fontFamily: "'Outfit', system-ui, sans-serif" }}>
+            {article ? article.title : 'Wikipedia'}
+          </div>
+        </div>
+      </div>
     );
   }
 
@@ -476,21 +519,38 @@ export function OnboardComputer() {
           }}>
             ГАЛАКТИЧЕСКИ ИНТЕРНЕТ
           </div>
-          <button
-            onClick={toggle}
-            style={{
-              width: 22, height: 22, display: 'flex',
-              alignItems: 'center', justifyContent: 'center',
-              borderRadius: '50%', border: 'none', background: 'transparent',
-              color: 'rgba(255,255,255,0.25)', fontSize: 12,
-              cursor: 'pointer', transition: 'all 0.15s',
-            }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.08)'; e.currentTarget.style.color = 'rgba(255,255,255,0.6)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'rgba(255,255,255,0.25)'; }}
+          <div style={{ display: 'flex', gap: 2 }}>
+            <button
+              onClick={handleMinimize}
+              style={{
+                width: 22, height: 22, display: 'flex',
+                alignItems: 'center', justifyContent: 'center',
+                borderRadius: '50%', border: 'none', background: 'transparent',
+                color: 'rgba(255,255,255,0.25)', fontSize: 12,
+                cursor: 'pointer', transition: 'all 0.15s',
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.08)'; e.currentTarget.style.color = 'rgba(255,255,255,0.6)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'rgba(255,255,255,0.25)'; }}
+              aria-label="Минимизирай"
+            >
+              —
+            </button>
+            <button
+              onClick={handleClose}
+              style={{
+                width: 22, height: 22, display: 'flex',
+                alignItems: 'center', justifyContent: 'center',
+                borderRadius: '50%', border: 'none', background: 'transparent',
+                color: 'rgba(255,255,255,0.25)', fontSize: 12,
+                cursor: 'pointer', transition: 'all 0.15s',
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.08)'; e.currentTarget.style.color = 'rgba(255,255,255,0.6)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'rgba(255,255,255,0.25)'; }}
             aria-label="Затвори"
           >
             ✕
-          </button>
+            </button>
+          </div>
         </div>
 
         {/* ── Content area (below drag bar) ── */}

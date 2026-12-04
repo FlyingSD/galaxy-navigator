@@ -46,8 +46,8 @@ function useEscState(): EscState | null {
   if (flyTarget) return { text: 'Спри полета', urgent: true };
   if (selectedPlanet || selectedExoplanet || cameraTarget) return { text: 'Деселектирай', urgent: false };
   if (focusedConstellation) return { text: 'Деселектирай съзвездие', urgent: false };
-  if (activeScene.type === 'star-detail') return { text: 'Назад към Млечен път', urgent: false };
-  if (activeScene.type === 'constellation-detail') return { text: 'Назад към Млечен път', urgent: false };
+  if (activeScene.type === 'star-detail') return { text: 'Назад към Слънчева система', urgent: false };
+  if (activeScene.type === 'constellation-detail') return { text: 'Назад към Слънчева система', urgent: false };
   if (activeScene.type === 'spacecraft-detail') return { text: 'Назад към система', urgent: false };
   return null;
 }
@@ -61,20 +61,20 @@ export function EscIndicator() {
     <div
       style={{
         position: 'fixed',
-        top: 14,
+        top: 4,
         right: 20,
-        zIndex: 100,
+        zIndex: 200,
         display: 'flex',
         alignItems: 'center',
-        gap: 8,
+        gap: 5,
         pointerEvents: 'none',
         animation: state.urgent ? 'neon-pulse 2s ease-in-out infinite' : undefined,
       }}
     >
       <kbd
         style={{
-          padding: '3px 7px',
-          fontSize: 11,
+          padding: '2px 5px',
+          fontSize: 9,
           fontWeight: 600,
           fontFamily: "'JetBrains Mono', monospace",
           color: state.urgent ? '#e06055' : 'rgba(255,255,255,0.5)',
@@ -88,7 +88,7 @@ export function EscIndicator() {
       </kbd>
       <span
         style={{
-          fontSize: 11,
+          fontSize: 9,
           fontWeight: 500,
           letterSpacing: '0.04em',
           fontFamily: "'JetBrains Mono', monospace",

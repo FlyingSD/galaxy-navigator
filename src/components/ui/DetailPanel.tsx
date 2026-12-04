@@ -30,8 +30,8 @@ const CHIP_ICONS: Record<string, string> = {
   dso: '◎', constellation: '✦', info: 'ℹ',
 };
 
-const CHIP_TYPE_MAP: Record<string, 'planet' | 'star' | 'constellation' | 'dso'> = {
-  star: 'star', system: 'star', planet: 'planet',
+const CHIP_TYPE_MAP: Record<string, 'planet' | 'star' | 'constellation' | 'dso' | 'moon'> = {
+  star: 'star', system: 'star', planet: 'planet', moon: 'moon',
   nebula: 'dso', dso: 'dso', constellation: 'constellation',
   info: 'dso', galaxy: 'dso',
 };

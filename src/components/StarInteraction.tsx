@@ -206,6 +206,7 @@ export function StarInteraction() {
   const pinSpriteRef = useRef<THREE.Sprite>(null);
   const frameSkip = useRef(0);
   const mouseRef = useRef({ x: 0, y: 0, moved: false });
+  const prevSceneType = useRef<string | null>(null);
   const [selectedInfo, setSelectedInfo] = useState<SelectedStarInfo | null>(null);
 
   const handleMore = useCallback(() => {
@@ -390,10 +391,8 @@ export function StarInteraction() {
     if (frameSkip.current < 3) return;
     frameSkip.current = 0;
 
-    if (!mouseRef.current.moved) return;
-    mouseRef.current.moved = false;
-
     // Disable hover during flight — stars flicker chaotically at warp speed
+    // Must check BEFORE mouseRef.moved gate so sprites get hidden even without mouse movement
     if (flightState.intensity > 0) {
       if (hoveredRef.current || starHoverState.hovered) {
         hoveredRef.current = null;
@@ -408,6 +407,9 @@ export function StarInteraction() {
       }
       return;
     }
+
+    if (!mouseRef.current.moved) return;
+    mouseRef.current.moved = false;
 
     // Active in galaxy AND star-detail views (enables star-to-star hops)
     const { activeScene } = useAppStore.getState();
@@ -495,7 +497,7 @@ export function StarInteraction() {
       } else {
         spriteRef.current.position.set(bestStar.x, bestStar.y, bestStar.z);
         spriteRef.current.visible = true;
-        const distScale = Math.max(0.1, d / (PARSEC_TO_UNIT * 4));
+        const distScale = Math.min(8, Math.max(0.1, d / (PARSEC_TO_UNIT * 4)));
         const s = Math.max(5, bestStar.size * 3) * distScale;
         spriteRef.current.scale.set(s, s, 1);
       }
@@ -515,7 +517,7 @@ export function StarInteraction() {
       } else {
         pinSpriteRef.current.position.set(sel.x, sel.y, sel.z);
         pinSpriteRef.current.visible = true;
-        const distScale = Math.max(0.1, d / (PARSEC_TO_UNIT * 4));
+        const distScale = Math.min(8, Math.max(0.1, d / (PARSEC_TO_UNIT * 4)));
         const s = Math.max(5, sel.size * 3) * distScale;
         pinSpriteRef.current.scale.set(s, s, 1);
       }
@@ -549,6 +551,43 @@ export function StarInteraction() {
       _skyPos.project(camera);
       starHoverState.hoveredScreenX = (_skyPos.x * 0.5 + 0.5) * size.width;
       starHoverState.hoveredScreenY = (-_skyPos.y * 0.5 + 0.5) * size.height;
+    }
+  });
+
+  // Per-frame visibility management — runs EVERY frame, not gated by mouse movement.
+  // Ensures sprites are hidden when they shouldn't be visible (star-detail, flight, etc.)
+  useFrame(() => {
+    const { activeScene } = useAppStore.getState();
+    const inStarDetail = activeScene.type === 'star-detail';
+    const inFlight = flightState.active || flightState.intensity > 0;
+
+    // Hide the galaxy-scale hover/pin sprites while in star-detail or mid-flight
+    // (they're positioned via galaxy coordinates — would flicker at warp speeds).
+    if (spriteRef.current && (inStarDetail || inFlight)) {
+      spriteRef.current.visible = false;
+    }
+    if (pinSpriteRef.current && (inStarDetail || inFlight)) {
+      pinSpriteRef.current.visible = false;
+    }
+
+    // Clear lingering galaxy-scene selection ONCE when transitioning INTO star-detail
+    // (if we ran this every frame, the user could never select a background star
+    // inside a star-detail scene — click would set state, next frame would wipe it).
+    const prevType = prevSceneType.current;
+    prevSceneType.current = activeScene.type;
+    if (
+      inStarDetail &&
+      prevType !== 'star-detail' &&
+      (selectedInfo || starHoverState.selected)
+    ) {
+      setSelectedInfo(null);
+      starHoverState.selected = null;
+      starHoverState.selectVersion++;
+      starHoverState.version++;
+      hoveredRef.current = null;
+      starHoverState.hovered = null;
+      starHoverState.active = false;
+      starHoverState.star = null;
     }
   });
 

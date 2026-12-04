@@ -5,6 +5,7 @@
 // NOT connected to any UI yet — just the data plumbing.
 
 import { resolveId } from './dataIndex';
+import { assetPath } from '../core/assetPath';
 
 /** Resolve an ID that might be Bulgarian to an English key */
 function resolveKey(id: string): string {
@@ -233,7 +234,7 @@ let _loadingCosmicObjects: Promise<RawCosmicObjects> | null = null;
 let _loadingCosmicExtras: Promise<RawCosmicExtras> | null = null;
 
 async function loadJSON<T>(path: string): Promise<T> {
-  const res = await fetch(path);
+  const res = await fetch(assetPath(path));
   return res.json() as Promise<T>;
 }
 

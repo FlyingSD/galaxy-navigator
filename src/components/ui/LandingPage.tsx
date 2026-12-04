@@ -40,6 +40,7 @@ interface LandingPageProps {
   onContinue: () => void;
   /** Called immediately on "Продължи" click, BEFORE fade — pre-positions camera */
   onContinueStart?: () => void;
+  /** Called immediately on "Ново изследване" click, BEFORE fade — starts intro fly-in */
   onShowHelp: () => void;
   sceneReady: boolean;
 }
@@ -52,6 +53,9 @@ export function LandingPage({ onEnter, onContinue, onContinueStart, onShowHelp, 
   const [showSettings, setShowSettings] = useState(false);
   const [musicOn, setMusicOn] = useState(isMusicEnabled);
   const [gfxOverride, setGfxOverride] = useState<number | null>(getGraphicsOverride);
+  const [showContactForm, setShowContactForm] = useState(false);
+  const [contactStatus, setContactStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [aboutTab, setAboutTab] = useState<'about' | 'dev'>('about');
   const starsRef = useRef<HTMLDivElement>(null);
   const mouseRef = useRef({ x: 0, y: 0, cx: 0, cy: 0 });
   const exitModeRef = useRef<'new' | 'continue'>('new');
@@ -527,108 +531,375 @@ export function LandingPage({ onEnter, onContinue, onContinueStart, onShowHelp, 
                     </button>
                   </div>
 
-                  <h3 style={{
-                    fontSize: 16, fontWeight: 700, color: '#f0f2f8',
-                    marginBottom: 4, letterSpacing: '0.04em',
-                  }}>
-                    ГАЛАКТИЧЕСКИ НАВИГАТОР
-                  </h3>
-                  <p style={{
-                    fontSize: 11, color: 'rgba(255,255,255,0.3)',
-                    letterSpacing: '0.12em', marginBottom: 20,
-                  }}>
-                    от Учебен център Светлинки
-                  </p>
-
-                  {/* What */}
-                  <p style={{ fontSize: 14, lineHeight: 1.75, marginBottom: 14 }}>
-                    Безплатен интерактивен 3D атлас на Вселената. От Млечния път
-                    до повърхността на планетите: 120 000 реални звезди, 88 съзвездия,
-                    8 планети с истински орбити и над 4 500 екзопланетни системи
-                    по данни от NASA.
-                  </p>
-
-                  {/* Why */}
-                  <h3 style={{
-                    fontSize: 13, fontWeight: 600, color: '#3edae0',
-                    letterSpacing: '0.08em', marginBottom: 8, marginTop: 20,
-                  }}>
-                    ЗАЩО
-                  </h3>
-                  <p style={{ fontSize: 13, lineHeight: 1.75, marginBottom: 14 }}>
-                    В българските училища астрономията се учи от учебник и плоски
-                    картинки. Децата заучават имена, но не усещат мащаба. Когато
-                    ученикът сам лети до Юпитер и вижда колко е голям, урокът остава.
-                  </p>
-
-                  {/* For whom */}
-                  <h3 style={{
-                    fontSize: 13, fontWeight: 600, color: '#a78bfa',
-                    letterSpacing: '0.08em', marginBottom: 8, marginTop: 20,
-                  }}>
-                    ЗА КОГО
-                  </h3>
-                  <p style={{ fontSize: 13, lineHeight: 1.75, marginBottom: 14 }}>
-                    От първокласници до професори. Целият интерфейс е на български.
-                  </p>
-
-                  {/* Who */}
-                  <h3 style={{
-                    fontSize: 13, fontWeight: 600, color: '#e8a840',
-                    letterSpacing: '0.08em', marginBottom: 8, marginTop: 20,
-                  }}>
-                    КОЙ
-                  </h3>
-                  <p style={{ fontSize: 13, lineHeight: 1.75, marginBottom: 14 }}>
-                    <span style={{ color: '#e8a840' }}>Кристиан Тимневски</span>{' '}
-                    няма нито ден формално обучение по програмиране. Целият код
-                    е написан с помощта на AI (Claude), от архитектурата до
-                    последния шейдър.
-                  </p>
-                  <p style={{ fontSize: 13, lineHeight: 1.75, marginBottom: 14 }}>
-                    <span style={{ color: '#e8a840' }}>Деница Илчева</span>{' '}
-                    е инструктор по ментална аритметика и човекът, заради който този
-                    проект съществува. Заедно водят{' '}
-                    <span style={{ color: '#e8a840' }}>Учебен център Светлинки</span>{' '}
-                    в София, където деца от 4 до 12 години учат математика с абакус
-                    и очевидно понякога летят до Юпитер.
-                  </p>
-
-                  {/* How */}
-                  <h3 style={{
-                    fontSize: 13, fontWeight: 600, color: '#60a5fa',
-                    letterSpacing: '0.08em', marginBottom: 8, marginTop: 20,
-                  }}>
-                    НАПРАВЕН С
-                  </h3>
-                  <div style={{ fontSize: 12, lineHeight: 2, marginBottom: 14, color: 'rgba(255,255,255,0.55)' }}>
-                    <span style={{ color: 'rgba(255,255,255,0.7)' }}>Код:</span> Claude (Anthropic) ·{' '}
-                    <span style={{ color: 'rgba(255,255,255,0.7)' }}>Визуали:</span> Gemini (Google) ·{' '}
-                    <span style={{ color: 'rgba(255,255,255,0.7)' }}>Музика:</span> Suno<br />
-                    <span style={{ color: 'rgba(255,255,255,0.7)' }}>Данни:</span> NASA Exoplanet Archive · HYG Star Catalog · Wikipedia<br />
-                    <span style={{ color: 'rgba(255,255,255,0.7)' }}>Стак:</span> React · Three.js · TypeScript · Vite
+                  {/* Tabs */}
+                  <div style={{ display: 'flex', gap: 4, marginBottom: 20 }}>
+                    {(['about', 'dev'] as const).map(tab => {
+                      const active = aboutTab === tab;
+                      const label = tab === 'about' ? 'За проекта' : 'За разработчици';
+                      return (
+                        <button
+                          key={tab}
+                          onClick={() => setAboutTab(tab)}
+                          style={{
+                            flex: 1, padding: '10px 0', borderRadius: 6, cursor: 'pointer',
+                            fontFamily: "'Outfit', system-ui, sans-serif",
+                            fontSize: 13, fontWeight: 600, letterSpacing: '0.04em',
+                            background: active ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.03)',
+                            border: `1px solid ${active ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.06)'}`,
+                            color: active ? '#fff' : 'rgba(255,255,255,0.4)',
+                            transition: 'all 0.2s',
+                          }}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
                   </div>
 
-                  {/* Contact + links */}
+                  {aboutTab === 'about' ? (
+                    <>
+                      <h3 style={{
+                        fontSize: 20, fontWeight: 700, color: '#f0f2f8',
+                        marginBottom: 4, letterSpacing: '0.04em',
+                      }}>
+                        ГАЛАКТИЧЕСКИ НАВИГАТОР
+                      </h3>
+                      <p style={{
+                        fontSize: 13, color: 'rgba(255,255,255,0.3)',
+                        letterSpacing: '0.12em', marginBottom: 24,
+                      }}>
+                        от Учебен център Светлинки
+                      </p>
+
+                      <p style={{ fontSize: 15, lineHeight: 1.75, marginBottom: 16 }}>
+                        Галактически Навигатор е безплатен интерактивен 3D атлас на
+                        Вселената с изцяло български интерфейс. Летиш до далечни звезди,
+                        изследваш екзопланетни системи, разглеждаш съзвездия с митологията
+                        зад тях и се разхождаш между планетите на Слънчевата система.
+                        Всичко е изградено върху реални данни от NASA и работи директно
+                        в браузъра, без инсталация.
+                      </p>
+
+                      <p style={{ fontSize: 14, lineHeight: 1.75, marginBottom: 16 }}>
+                        Проектът не замества учителя и не предлага готови уроци. Той е
+                        нагледно средство, което преподавателят може да отвори в час.
+                        Ученикът разглежда, чете и пита, а учителят обяснява.
+                      </p>
+
+                      <p style={{ fontSize: 14, lineHeight: 1.75, marginBottom: 16 }}>
+                        Вграденият „Галактически интернет" извлича статии от цялата
+                        Wikipedia на живо на български, не само за космоса. За разлика
+                        от генеративните модели, които работят вероятностно и могат да
+                        халюцинират, Wikipedia е детерминистична: написана и проверена
+                        от хора, с конкретни източници. Учителят получава достоверна
+                        основа, която в комбинация с AI дава много по-добър резултат
+                        от празен промпт. Качеството идва от данните.
+                      </p>
+
+                      <p style={{ fontSize: 14, lineHeight: 1.75, marginBottom: 16 }}>
+                        Зад проекта стоят{' '}
+                        <span style={{ color: '#e8a840' }}>Кристиан Тимневски</span> и{' '}
+                        <span style={{ color: '#e8a840' }}>Деница Илчева</span> от{' '}
+                        <span style={{ color: '#e8a840' }}>Учебен център Светлинки</span>{' '}
+                        в София, където деца от 4 до 12 години учат ментална аритметика
+                        с абакус. Кристиан няма нито ден формално обучение по
+                        програмиране, целият код е създаден от AI (Claude Code и Gemini). Деница е
+                        инструктор и човекът, заради който този проект изобщо съществува.
+                      </p>
+
+                      {/* Made with */}
+                      <div style={{
+                        marginTop: 20, paddingTop: 16,
+                        borderTop: '1px solid rgba(255,255,255,0.06)',
+                      }}>
+                        <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.15em', color: 'rgba(255,255,255,0.3)', marginBottom: 10 }}>
+                          НАПРАВЕН С
+                        </div>
+                        <div style={{ fontSize: 12, lineHeight: 2, color: 'rgba(255,255,255,0.55)' }}>
+                          <span style={{ color: 'rgba(255,255,255,0.7)' }}>Код:</span> Claude (Anthropic) ·{' '}
+                          <span style={{ color: 'rgba(255,255,255,0.7)' }}>Визуали:</span> Gemini (Google) ·{' '}
+                          <span style={{ color: 'rgba(255,255,255,0.7)' }}>Музика:</span> Suno<br />
+                          <span style={{ color: 'rgba(255,255,255,0.7)' }}>Данни:</span> NASA Exoplanet Archive · HYG Star Catalog · Wikipedia<br />
+                          <span style={{ color: 'rgba(255,255,255,0.7)' }}>Стак:</span> React · Three.js · TypeScript · Vite
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                      {([
+                        { title: 'Floating Origin', text: 'Камерата е винаги в нулата, светът се движи около нея. Без това обекти на милиони единици треперят от float32 грешки.' },
+                        { title: 'Octree', text: '120 000 звезди в пространствено дърво. Клик и hover работят за милисекунди вместо да обхождат всичко.' },
+                        { title: 'Спектрални цветове (CIE 1931)', text: 'Цветът на всяка звезда се изчислява физически: B-V индекс → температура → Planck спектър → CIE colour matching → RGB. Реална спектрална наука.' },
+                        { title: 'Процедурни екзопланети', text: 'Всяка от 4 500+ планети се генерира от реалните си NASA параметри. Детерминистично: същата планета винаги изглежда еднакво.' },
+                        { title: 'Camera State Machine', text: 'Четири фази на полет с логаритмична продължителност. Плавен преход между сцени с различен мащаб.' },
+                        { title: 'Voronoi глобус', text: 'Навигационната minimap генерира интерактивни клетки от Fibonacci spiral върху сфера. Всяка клетка е бутон.' },
+                        { title: 'LRU Texture Cache', text: 'Текстурите се зареждат при приближаване и се освобождават при отдалечаване с reference counting. Без това GPU паметта свършва.' },
+                        { title: '11 715 обекта в един каталог', text: 'Данни от 11 източника (NASA, HYG, Stellarium, Wikipedia) обединени в един searchable индекс с български и английски имена.' },
+                        { title: 'Engagement + Quiz', text: 'Системата следи какво си разглеждал и колко дълго. Куизът се генерира от обектите които реално си видял.' },
+                        { title: 'Note Graph', text: 'Бележките са нодове в 3D force-directed граф. Свързваш ги, тагваш ги (факт, въпрос, идея), въртиш графа в пространството.' },
+                      ]).map(item => (
+                        <div key={item.title}>
+                          <div style={{ fontSize: 13, fontWeight: 600, color: '#60a5fa', marginBottom: 4 }}>
+                            {item.title}
+                          </div>
+                          <div style={{ fontSize: 13, lineHeight: 1.65, color: 'rgba(255,255,255,0.55)' }}>
+                            {item.text}
+                          </div>
+                        </div>
+                      ))}
+
+                      <div style={{
+                        marginTop: 8, paddingTop: 16,
+                        borderTop: '1px solid rgba(255,255,255,0.06)',
+                        fontSize: 12, color: 'rgba(255,255,255,0.3)',
+                      }}>
+                        Целият код е създаден от AI (Claude Code и Gemini).
+                        React 19 · Three.js r183 · TypeScript · Vite 7 · Zustand · GLSL
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Contact links with icons */}
                   <div style={{
-                    fontSize: 12, lineHeight: 1.8, color: 'rgba(255,255,255,0.4)',
                     marginTop: 20, paddingTop: 16,
                     borderTop: '1px solid rgba(255,255,255,0.06)',
-                    display: 'flex', gap: 20, flexWrap: 'wrap',
                   }}>
-                    <a href="https://www.facebook.com/svetlinkiMA" target="_blank" rel="noopener noreferrer"
-                      style={{ color: 'rgba(255,255,255,0.5)', textDecoration: 'none', transition: 'color 0.2s' }}
-                      onMouseEnter={e => { e.currentTarget.style.color = '#e8a840'; }}
-                      onMouseLeave={e => { e.currentTarget.style.color = 'rgba(255,255,255,0.5)'; }}
-                    >Светлинки във Facebook</a>
-                    <a href="https://www.facebook.com/profile.php?id=100076733018531" target="_blank" rel="noopener noreferrer"
-                      style={{ color: 'rgba(255,255,255,0.5)', textDecoration: 'none', transition: 'color 0.2s' }}
-                      onMouseEnter={e => { e.currentTarget.style.color = '#60a5fa'; }}
-                      onMouseLeave={e => { e.currentTarget.style.color = 'rgba(255,255,255,0.5)'; }}
-                    >Бъгове и обратна връзка</a>
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                      <a href="https://www.facebook.com/svetlinkiMA" target="_blank" rel="noopener noreferrer"
+                        style={{
+                          display: 'flex', alignItems: 'center', gap: 8,
+                          color: 'rgba(255,255,255,0.5)', textDecoration: 'none',
+                          fontSize: 12, padding: '8px 14px', borderRadius: 8,
+                          background: 'rgba(255,255,255,0.04)',
+                          border: '1px solid rgba(255,255,255,0.06)',
+                          transition: 'all 0.2s',
+                        }}
+                        onMouseEnter={e => { e.currentTarget.style.color = '#e8a840'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.15)'; }}
+                        onMouseLeave={e => { e.currentTarget.style.color = 'rgba(255,255,255,0.5)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.06)'; }}
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                          <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+                        </svg>
+                        Светлинки
+                      </a>
+                      <a href="https://www.facebook.com/profile.php?id=100076733018531" target="_blank" rel="noopener noreferrer"
+                        style={{
+                          display: 'flex', alignItems: 'center', gap: 8,
+                          color: 'rgba(255,255,255,0.5)', textDecoration: 'none',
+                          fontSize: 12, padding: '8px 14px', borderRadius: 8,
+                          background: 'rgba(255,255,255,0.04)',
+                          border: '1px solid rgba(255,255,255,0.06)',
+                          transition: 'all 0.2s',
+                        }}
+                        onMouseEnter={e => { e.currentTarget.style.color = '#60a5fa'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.15)'; }}
+                        onMouseLeave={e => { e.currentTarget.style.color = 'rgba(255,255,255,0.5)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.06)'; }}
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                          <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+                        </svg>
+                        Кристиан Тимневски
+                      </a>
+                      <button
+                        onClick={() => { setShowContactForm(f => !f); setContactStatus('idle'); }}
+                        style={{
+                          display: 'flex', alignItems: 'center', gap: 8,
+                          color: showContactForm ? '#60a5fa' : 'rgba(255,255,255,0.5)',
+                          fontSize: 12, padding: '8px 14px', borderRadius: 8,
+                          background: showContactForm ? 'rgba(96,165,250,0.08)' : 'rgba(255,255,255,0.04)',
+                          border: `1px solid ${showContactForm ? 'rgba(96,165,250,0.2)' : 'rgba(255,255,255,0.06)'}`,
+                          cursor: 'pointer', fontFamily: "'Outfit', system-ui, sans-serif",
+                          transition: 'all 0.2s',
+                        }}
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="2" y="4" width="20" height="16" rx="2" />
+                          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                        </svg>
+                        Бъгове и идеи
+                      </button>
+                    </div>
+
                   </div>
 
 
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Contact form modal */}
+          <AnimatePresence>
+            {showContactForm && (
+              <motion.div
+                className="help-overlay-backdrop"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.25 }}
+                onClick={() => setShowContactForm(false)}
+                style={{ zIndex: 10001 }}
+              >
+                <motion.div
+                  className="help-overlay-panel glass glass-glow"
+                  initial={{ opacity: 0, y: 24, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 16, scale: 0.98 }}
+                  transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                  onClick={e => e.stopPropagation()}
+                  style={{ maxWidth: 480, width: '90%' }}
+                >
+                  {/* Header */}
+                  <div className="help-header">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(96,165,250,0.8)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="2" y="4" width="20" height="16" rx="2" />
+                        <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                      </svg>
+                      <span style={{ fontSize: 13, fontWeight: 700, letterSpacing: '0.08em', color: 'rgba(255,255,255,0.85)' }}>
+                        БЪГОВЕ И ИДЕИ
+                      </span>
+                    </div>
+                    <button className="help-close" onClick={() => setShowContactForm(false)} title="Затвори">
+                      ✕
+                    </button>
+                  </div>
+
+                  {contactStatus === 'sent' ? (
+                    <div style={{
+                      padding: '40px 32px', textAlign: 'center',
+                    }}>
+                      <div style={{ fontSize: 32, marginBottom: 12 }}>&#10003;</div>
+                      <div style={{ fontSize: 15, fontWeight: 600, color: 'rgba(255,255,255,0.85)', marginBottom: 6 }}>
+                        Съобщението е изпратено
+                      </div>
+                      <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.4)' }}>
+                        Благодаря! Ще отговоря скоро.
+                      </div>
+                    </div>
+                  ) : (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        setContactStatus('sending');
+                        const form = e.currentTarget;
+                        const fd = new FormData(form);
+                        try {
+                          const res = await fetch('https://formsubmit.co/ajax/kristiantimnevski@gmail.com', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                            body: JSON.stringify({
+                              email: fd.get('email'),
+                              _subject: fd.get('subject') || 'Галактически Навигатор — Обратна връзка',
+                              message: fd.get('message'),
+                            }),
+                          });
+                          if (res.ok) {
+                            setContactStatus('sent');
+                            form.reset();
+                          } else {
+                            setContactStatus('error');
+                          }
+                        } catch {
+                          setContactStatus('error');
+                        }
+                      }}
+                      style={{ padding: '4px 32px 28px', display: 'flex', flexDirection: 'column', gap: 14 }}
+                    >
+                      {/* Email */}
+                      <div>
+                        <label style={{ display: 'block', fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', color: 'rgba(255,255,255,0.4)', marginBottom: 6 }}>
+                          ИМЕЙЛ
+                        </label>
+                        <input
+                          name="email"
+                          type="email"
+                          required
+                          autoFocus
+                          placeholder="name@example.com"
+                          style={{
+                            width: '100%', padding: '10px 14px', borderRadius: 8, fontSize: 13,
+                            background: 'rgba(255,255,255,0.05)',
+                            border: '1px solid rgba(255,255,255,0.1)',
+                            color: '#fff', outline: 'none', boxSizing: 'border-box',
+                            fontFamily: "'Outfit', system-ui, sans-serif",
+                            transition: 'border-color 0.2s',
+                          }}
+                          onFocus={e => { e.currentTarget.style.borderColor = 'rgba(96,165,250,0.4)'; }}
+                          onBlur={e => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.1)'; }}
+                        />
+                      </div>
+
+                      {/* Subject */}
+                      <div>
+                        <label style={{ display: 'block', fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', color: 'rgba(255,255,255,0.4)', marginBottom: 6 }}>
+                          ТЕМА
+                        </label>
+                        <input
+                          name="subject"
+                          type="text"
+                          placeholder="Бъг, идея, предложение…"
+                          style={{
+                            width: '100%', padding: '10px 14px', borderRadius: 8, fontSize: 13,
+                            background: 'rgba(255,255,255,0.05)',
+                            border: '1px solid rgba(255,255,255,0.1)',
+                            color: '#fff', outline: 'none', boxSizing: 'border-box',
+                            fontFamily: "'Outfit', system-ui, sans-serif",
+                            transition: 'border-color 0.2s',
+                          }}
+                          onFocus={e => { e.currentTarget.style.borderColor = 'rgba(96,165,250,0.4)'; }}
+                          onBlur={e => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.1)'; }}
+                        />
+                      </div>
+
+                      {/* Message */}
+                      <div>
+                        <label style={{ display: 'block', fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', color: 'rgba(255,255,255,0.4)', marginBottom: 6 }}>
+                          СЪОБЩЕНИЕ
+                        </label>
+                        <textarea
+                          name="message"
+                          required
+                          placeholder="Разкажи подробно…"
+                          rows={5}
+                          style={{
+                            width: '100%', padding: '10px 14px', borderRadius: 8, fontSize: 13,
+                            background: 'rgba(255,255,255,0.05)',
+                            border: '1px solid rgba(255,255,255,0.1)',
+                            color: '#fff', outline: 'none', resize: 'vertical', boxSizing: 'border-box',
+                            fontFamily: "'Outfit', system-ui, sans-serif",
+                            transition: 'border-color 0.2s',
+                          }}
+                          onFocus={e => { e.currentTarget.style.borderColor = 'rgba(96,165,250,0.4)'; }}
+                          onBlur={e => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.1)'; }}
+                        />
+                      </div>
+
+                      {/* Submit row */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 4 }}>
+                        <button
+                          type="submit"
+                          disabled={contactStatus === 'sending'}
+                          style={{
+                            padding: '10px 28px', borderRadius: 8, fontSize: 13, fontWeight: 600,
+                            background: 'rgba(96,165,250,0.18)',
+                            border: '1px solid rgba(96,165,250,0.3)',
+                            color: '#60a5fa', cursor: contactStatus === 'sending' ? 'wait' : 'pointer',
+                            fontFamily: "'Outfit', system-ui, sans-serif",
+                            letterSpacing: '0.04em',
+                            transition: 'all 0.2s',
+                            opacity: contactStatus === 'sending' ? 0.6 : 1,
+                          }}
+                        >
+                          {contactStatus === 'sending' ? 'Изпращане…' : 'Изпрати'}
+                        </button>
+                        {contactStatus === 'error' && (
+                          <span style={{ fontSize: 12, color: 'rgba(250,100,100,0.7)' }}>
+                            Нещо се обърка — опитай пак
+                          </span>
+                        )}
+                      </div>
+                    </form>
+                  )}
                 </motion.div>
               </motion.div>
             )}

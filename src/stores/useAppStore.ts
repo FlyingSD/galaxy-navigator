@@ -13,6 +13,7 @@ import {
   lastFlightDirection,
   flightState,
 } from '../core/floatingOrigin';
+import { starHoverState } from '../core/starHoverState';
 import { useEngagementStore } from './useEngagementStore';
 
 interface CameraTarget {
@@ -363,9 +364,20 @@ export const useAppStore = create<AppState>((set, get) => ({
       previewLock: false,
       sceneFading: false,
     });
+    // Clear galaxy-level star selection (prevents pin sprite lingering in star-detail)
+    starHoverState.selected = null;
+    starHoverState.hovered = null;
+    starHoverState.active = false;
+    starHoverState.star = null;
+    starHoverState.selectVersion++;
+    starHoverState.version++;
+
     const eng = useEngagementStore.getState();
     eng.startViewing(systemId, 'system', systemId);
     eng.recordInfoRead(systemId);
+
+    // Codex auto-open on arrival is handled in App.tsx's flight-end effect,
+    // after restoreAfterFlight — calling it here gets overridden by the restore.
   },
 
   swapToSpacecraft: (spacecraftId) => {

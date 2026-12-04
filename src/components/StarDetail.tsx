@@ -23,7 +23,7 @@ import { worldOffset, cameraQuat, dragState, DRAG_THRESHOLD } from '../core/floa
 import { starLUT } from '../lib/starLUT';
 import { getSimTime } from '../core/simTime';
 
-// GLSL shaders (CosmosJourneyer, AGPLv3, adapted for Three.js)
+// GLSL shaders
 import starVert from '../shaders/sun.vert.glsl';
 import starFrag from '../shaders/sun.frag.glsl';
 import gasPlanetVert from '../shaders/gasPlanet.vert.glsl';
@@ -520,6 +520,31 @@ function HostStarMesh({
     }
   });
 
+  // Click = open/update codex with star info
+  const handleClick = useCallback(
+    (e: ThreeEvent<MouseEvent>) => {
+      if (dragState.distance > DRAG_THRESHOLD) return;
+      e.stopPropagation();
+      // Clear any exoplanet selection — this click is about the host star
+      useAppStore.getState().selectExoplanet(null);
+      // selectObject auto-opens the codex if hidden, or updates it if open
+      usePanelStore.getState().selectObject({
+        label: star.nameBg || star.name,
+        type: 'star',
+        rgb: [232, 168, 64],
+      });
+    },
+    [star],
+  );
+
+  const handlePointerOver = useCallback((_e: ThreeEvent<PointerEvent>) => {
+    document.body.style.cursor = 'pointer';
+  }, []);
+
+  const handlePointerOut = useCallback((_e: ThreeEvent<PointerEvent>) => {
+    document.body.style.cursor = 'default';
+  }, []);
+
   return (
     <group>
       {/* Star lighting for planets */}
@@ -527,7 +552,14 @@ function HostStarMesh({
       <pointLight color={color} intensity={20} distance={100} decay={2} />
 
       {/* Procedural star mesh */}
-      <mesh ref={meshRef} geometry={geometry} material={material} />
+      <mesh
+        ref={meshRef}
+        geometry={geometry}
+        material={material}
+        onClick={handleClick}
+        onPointerOver={handlePointerOver}
+        onPointerOut={handlePointerOut}
+      />
 
       {/* Glow — tinted by star color */}
       <sprite scale={[glowSize, glowSize, 1]}>

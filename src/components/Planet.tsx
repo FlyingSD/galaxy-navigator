@@ -20,7 +20,7 @@ import proceduralRingFrag from '../shaders/proceduralRing.frag.glsl';
 // Gas giants use texture + animated storm shader
 const GAS_GIANTS = new Set(['jupiter', 'saturn']);
 
-// Procedural ring parameters per planet (Cosmos Journeyer-style seeds)
+// Procedural ring parameters per planet
 // Real radii in km used as frequency scale; seed determines unique pattern
 const RING_SEEDS: Record<
   string,

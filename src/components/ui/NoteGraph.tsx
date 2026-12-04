@@ -3,6 +3,7 @@ import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Line, Text, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
 import { NotebookPen } from 'lucide-react';
+import { usePanelStore } from '../../stores/usePanelStore';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -591,7 +592,10 @@ function NoteEditorPanel({
 // ══════════════════════════════════════════════════════════════════════════════
 
 export function NoteGraph() {
-  const [open, setOpen] = useState(false);
+  const panelState = usePanelStore((s) => s.panels.notegraph);
+  const codexMinimized = usePanelStore((s) => s.panels.codex === 'minimized');
+  const open = panelState === 'open';
+  const minimized = panelState === 'minimized';
   const [hovered, setHovered] = useState(false);
   const [graphData, setGraphData] = useState<GraphData>(loadGraph);
 
@@ -625,7 +629,7 @@ export function NoteGraph() {
         e.preventDefault();
         if (editingId) { setEditingId(null); return; }
         if (linkMode) { setLinkMode(false); setLinkFrom(null); return; }
-        setOpen(false);
+        usePanelStore.getState().minimize('notegraph');
         return;
       }
       if (!inside) return;
@@ -644,15 +648,23 @@ export function NoteGraph() {
 
   // ── Actions ──
 
-  const toggle = useCallback(() => {
+  const handleOpen = useCallback(() => {
     setHovered(false);
     setPos({ x: 0, y: 0 });
     setSize({ w: 700, h: 500 });
-    setOpen((v) => !v);
+    usePanelStore.getState().open('notegraph');
     setEditingId(null);
     setSelectedId(null);
     setLinkMode(false);
     setLinkFrom(null);
+  }, []);
+
+  const handleMinimize = useCallback(() => {
+    usePanelStore.getState().minimize('notegraph');
+  }, []);
+
+  const handleClose = useCallback(() => {
+    usePanelStore.getState().close('notegraph');
   }, []);
 
   const addNote = useCallback(() => {
@@ -758,10 +770,11 @@ export function NoteGraph() {
   // RENDER: Button (closed)
   // ═══════════════════════════════════════════════════════════════════════════
 
-  if (!open) {
+  // Hidden — button top-left
+  if (!open && !minimized) {
     return (
       <button
-        onClick={toggle}
+        onClick={handleOpen}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         style={{
@@ -793,6 +806,43 @@ export function NoteGraph() {
           transition: 'opacity 0.3s ease, max-width 0.35s cubic-bezier(0.16, 1, 0.3, 1)',
         }}>БЕЛЕЖНИК</span>
       </button>
+    );
+  }
+
+  // Minimized — tab on right edge, stacked below codex
+  if (minimized) {
+    const slotIndex = codexMinimized ? 1 : 0;
+    const topOffset = `calc(50% + ${slotIndex * 60}px)`;
+
+    return (
+      <div
+        data-ui-panel="note-graph"
+        onClick={handleOpen}
+        style={{
+          position: 'absolute', top: topOffset, right: 0,
+          zIndex: 25, pointerEvents: 'auto', cursor: 'pointer',
+          display: 'flex', alignItems: 'center', gap: 8,
+          padding: '10px 14px 10px 16px',
+          borderRadius: '8px 0 0 8px',
+          background: 'rgba(6,10,18,0.9)',
+          border: '1px solid rgba(74,222,128,0.25)',
+          borderRight: 'none',
+          boxShadow: '0 0 16px rgba(74,222,128,0.15)',
+          backdropFilter: 'blur(12px)',
+          transition: 'all 0.2s',
+        }}
+        onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'rgba(74,222,128,0.5)'; }}
+        onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'rgba(74,222,128,0.25)'; }}
+      >
+        <div style={{ width: 3, height: 28, borderRadius: 2, background: '#4ade80', boxShadow: '0 0 8px rgba(74,222,128,0.4)' }} />
+        <NotebookPen size={14} strokeWidth={1.6} color="#4ade80" />
+        <div>
+          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', color: 'rgba(255,255,255,0.4)', fontFamily: "'JetBrains Mono', monospace" }}>БЕЛЕЖНИК</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#4ade80', fontFamily: "'Outfit', system-ui, sans-serif" }}>
+            {graphData.nodes.length} бележки
+          </div>
+        </div>
+      </div>
     );
   }
 
@@ -871,8 +921,14 @@ export function NoteGraph() {
             style={{ ...btnS, border: 'none', background: 'transparent', fontSize: 16, fontWeight: 700, padding: '2px 8px', color: 'rgba(255,255,255,0.4)' }}>
             ?
           </button>
-          <button onClick={toggle}
-            style={{ ...btnS, border: 'none', background: 'transparent', fontSize: 16, padding: '2px 8px', color: 'rgba(255,255,255,0.4)' }}>
+          <button onClick={handleMinimize}
+            style={{ ...btnS, border: 'none', background: 'transparent', fontSize: 14, padding: '2px 8px', color: 'rgba(255,255,255,0.4)' }}
+            title="Минимизирай">
+            —
+          </button>
+          <button onClick={handleClose}
+            style={{ ...btnS, border: 'none', background: 'transparent', fontSize: 16, padding: '2px 8px', color: 'rgba(255,255,255,0.4)' }}
+            title="Затвори">
             ✕
           </button>
         </div>

@@ -6,6 +6,7 @@ import { STAR_SYSTEMS } from '../../data/starSystems';
 import { getCosmicObjectsByCategory, getCosmicExtrasByCategory, type EducationalEntry } from '../../data/contentAccess';
 import { AnimatedDashedLine } from './HudAnimations';
 import { flyToConstellation, flyToBrightStar, flyToSystem } from '../../core/navigationHandlers';
+import { assetPath } from '../../core/assetPath';
 import type { UnifiedSystem } from '../../data/exoplanetLoader';
 
 // ─── Shared types ────────────────────────────────────────────────────────────
@@ -77,7 +78,7 @@ async function loadIAUConstellations(): Promise<ConstellationEntry[]> {
   if (_iauConstellations) return _iauConstellations;
   _loadingIau ??= (async () => {
     try {
-      const res = await fetch('/data/constellations.json');
+      const res = await fetch(assetPath('/data/constellations.json'));
       const data = (await res.json()) as { features: { id: string; properties: { name: string } }[] };
       const known = new Map(RENDERED_CONSTELLATIONS.map((c) => [c.abbr, c.nameBg]));
       const seen = new Set<string>();
@@ -307,7 +308,7 @@ export function DeepSpaceContent({ search, onDetail, rgb }: ContentProps) {
   const [structures, setStructures] = useState<Record<string, EducationalEntry>>({});
 
   useEffect(() => {
-    fetch('/data/dsos.bright.json')
+    fetch(assetPath('/data/dsos.bright.json'))
       .then((r) => r.json())
       .then((geojson: { features: BrightDSOFeature[] }) => setBrightDSOs(geojson.features))
       .catch(() => setBrightDSOs([]));
@@ -475,7 +476,7 @@ let _exoLoading: Promise<ExoSystem[]> | null = null;
 async function loadExoSystems(): Promise<ExoSystem[]> {
   if (_exoCache) return _exoCache;
   _exoLoading ??= (async () => {
-    const res = await fetch('/data/exoplanets.json');
+    const res = await fetch(assetPath('/data/exoplanets.json'));
     const data = (await res.json()) as { name: string; distanceLy?: number; planets?: { habitable?: boolean; facility?: string }[]; hasHabitable?: boolean }[];
     return data.map((s) => ({
       name: s.name,
