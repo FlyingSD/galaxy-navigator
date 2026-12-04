@@ -41,11 +41,12 @@ interface LandingPageProps {
   /** Called immediately on "Продължи" click, BEFORE fade — pre-positions camera */
   onContinueStart?: () => void;
   /** Called immediately on "Ново изследване" click, BEFORE fade — starts intro fly-in */
+  onEnterStart?: () => void;
   onShowHelp: () => void;
   sceneReady: boolean;
 }
 
-export function LandingPage({ onEnter, onContinue, onContinueStart, onShowHelp, sceneReady }: LandingPageProps) {
+export function LandingPage({ onEnter, onContinue, onContinueStart, onEnterStart, onShowHelp, sceneReady }: LandingPageProps) {
   const [exiting, setExiting] = useState(false);
   const [showReady, setShowReady] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -72,8 +73,9 @@ export function LandingPage({ onEnter, onContinue, onContinueStart, onShowHelp, 
     if (!showReady || exiting) return;
     exitModeRef.current = mode;
     if (mode === 'continue' && onContinueStart) onContinueStart();
+    if (mode === 'new' && onEnterStart) onEnterStart();
     setExiting(true);
-  }, [showReady, exiting, onContinueStart]);
+  }, [showReady, exiting, onContinueStart, onEnterStart]);
 
   const handleEnter = useCallback(() => fadeOutAndExit('new'), [fadeOutAndExit]);
   const handleContinue = useCallback(() => fadeOutAndExit('continue'), [fadeOutAndExit]);

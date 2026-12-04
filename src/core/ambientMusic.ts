@@ -118,6 +118,16 @@ export function startAmbientMusic(): void {
     { ctx?: AudioContext } | undefined;
   _ctx = landing?.ctx && landing.ctx.state !== 'closed' ? landing.ctx : new AudioContext();
 
+  // Ensure context is running — may be suspended after HDMI/Miracast display change
+  if (_ctx.state === 'suspended') void _ctx.resume();
+
+  // Resume audio when page becomes visible again (handles display/audio device changes)
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && _ctx && _ctx.state === 'suspended') {
+      void _ctx.resume();
+    }
+  });
+
   _masterGain = _ctx.createGain();
   _masterGain.gain.setValueAtTime(_muted ? 0 : AMBIENT_GAIN, _ctx.currentTime);
   _masterGain.connect(_ctx.destination);

@@ -93,6 +93,15 @@ function App() {
     }
   }, [HELP_SEEN_KEY]);
 
+  // Called IMMEDIATELY on "Ново изследване" click — before LandingPage fade starts.
+  // Starts intro fly-in BEHIND the fading LandingPage (doesn't wait for onExitComplete).
+  // This prevents the intro from getting stuck if the fade animation is disrupted
+  // (e.g., HDMI/Miracast display change pausing requestAnimationFrame).
+  const handleEnterStart = useCallback(() => {
+    useAppStore.getState().setAppEntered();
+    void import('./core/starPositions').then(m => m.startDeferredProcessing());
+  }, []);
+
   // Called IMMEDIATELY on "Продължи" click — before LandingPage fade starts.
   // Pre-positions camera + restores scene so the fly-in runs BEHIND the fade.
   const handleContinueStart = useCallback(() => {
@@ -460,6 +469,7 @@ function App() {
           onEnter={handleEnterApp}
           onContinue={handleContinueApp}
           onContinueStart={handleContinueStart}
+          onEnterStart={handleEnterStart}
           onShowHelp={() => setShowHelp(true)}
           sceneReady={sceneReady}
         />
