@@ -16,6 +16,9 @@ const vertexShader = `
   }
 `;
 
+// Lens flare adapted from Cosmos Journeyer's lensflare.glsl
+// (https://github.com/BarthPaleologue/CosmosJourneyer, AGPL-3.0,
+// © 2024 Barthélemy Paléologue), itself based on https://www.shadertoy.com/view/wlcyzj
 const fragmentShader = `
   uniform float visibility;
   uniform vec2 sunScreenPos;

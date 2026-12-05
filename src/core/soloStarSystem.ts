@@ -1,7 +1,7 @@
 /**
  * Creates a minimal UnifiedSystem from any HYG star record.
  * Used by StarInteraction (3D click) and DetailPanel (Codex navigation)
- * so that StarDetail can render a procedural star for ANY of the 120K HYG stars.
+ * so that StarDetail can render a procedural star for ANY of the 80K+ HYG stars.
  */
 import { starDistanceLy, type StarPosition } from './starPositions';
 import { registerDynamicSystem } from '../data/exoplanetLoader';
