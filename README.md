@@ -1,12 +1,32 @@
+<div align="center">
+
 # Galactic Navigator
 
-Interactive 3D atlas of the universe — from the Milky Way and constellations down to the Solar System and planet surfaces. Built for education, powered by real NASA data.
+**Interactive 3D atlas of the universe:** 120,000 real stars, the Solar System and 4,500+ exoplanet systems, right in the browser.
 
-![Galactic Navigator: flight from the landing screen into the Solar System](docs/media/demo.gif)
+[**▶ Live demo**](https://svetlinki.com/galaxy-navigator/) · [Screenshots](#screenshots) · [How it works](docs/ARCHITECTURE.md) · [Quick start](#quick-start)
 
-**Live:** [svetlinki.com/galaxy-navigator](https://svetlinki.com/galaxy-navigator/)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
+![Three.js](https://img.shields.io/badge/Three.js-r183-000000?logo=threedotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)
+![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
+
+<img src="docs/media/demo.gif" alt="Flight from the start screen into the Solar System" width="820">
+
+</div>
+
+Built as a free educational tool for [Svetlinki learning centre](https://svetlinki.com) in Sofia. The interface and content are in Bulgarian; Wikipedia articles fall back to English.
 
 `main` contains the live version and its latest fixes. An Earth close-up view (terrain, map layers, seismic data) is an unreleased prototype kept on the [`prototype/earth-closeup`](../../tree/prototype/earth-closeup/earth-prototype) branch.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![The Solar System with the asteroid belt](docs/media/solar-system.jpg) | ![Saturn with the Codex panel](docs/media/saturn-codex.jpg) |
+| **The Solar System** with real orbits, the asteroid belt and constellation lines | **Saturn and the Codex**: facts, mythology, observation notes and images for every object |
+| ![The TRAPPIST-1 exoplanet system](docs/media/trappist-1.jpg) | ![Start screen with the Milky Way](docs/media/landing.jpg) |
+| **TRAPPIST-1**, one of 4,500+ systems from the NASA Exoplanet Archive | **The start screen** with the Milky Way |
 
 ## Features
 
@@ -39,6 +59,17 @@ Interactive 3D atlas of the universe — from the Milky Way and constellations d
 - Click → info panel, double-click → fly to orbit
 - Warp transitions between galaxy, star systems, and constellations
 - Solar compass and HUD minimap
+
+## Technical highlights
+
+- **120,000 real stars in one draw call.** The catalogue is decoded and coloured in a Web Worker and handed to the GPU as transferable buffers; clicks are resolved with an octree instead of testing every star.
+- **A smooth start.** Star objects and the octree are built in small chunks after the user enters, shaders are compiled before the first frame, and the scene and UI load as separate chunks.
+- **Precision at galactic scale.** A floating origin keeps the camera at (0, 0, 0) and moves the world instead, so nothing jitters thousands of parsecs from the Sun.
+- **Exoplanets generated from real data.** Planets that have never been photographed get a look derived from their measured properties and their host star.
+- **Bulgarian first.** Codex texts come from Bulgarian Wikipedia with an English fallback and server-side cached translation.
+- **Runs on modest hardware.** GPU tier detection, adaptive resolution, KTX2 textures with an LRU cache and Draco-compressed models.
+
+More in **[How it works](docs/ARCHITECTURE.md)**.
 
 ## Tech Stack
 
@@ -89,6 +120,14 @@ All of these are public and need no key: NASA Image Library, NASA Exoplanet Arch
 | `npm run format` | Prettier |
 | `npm run test` | Vitest |
 
+## Documentation
+
+| | |
+|---|---|
+| [How it works](docs/ARCHITECTURE.md) | Startup, scenes, rendering, state and data |
+| [All documentation](docs/README.md) | Coordinate system, data flow, code map |
+| [Third-party licenses](THIRD_PARTY_LICENSES.md) | Shader code, textures, models and data |
+
 ## Data Sources
 
 | Source | Data |
@@ -100,14 +139,6 @@ All of these are public and need no key: NASA Image Library, NASA Exoplanet Arch
 | [Wikipedia](https://bg.wikipedia.org/) | Educational content (BG + EN) |
 | [Stellarium](https://stellarium.org/) | Constellation mythology and sky cultures |
 | [NASA Image Library](https://images.nasa.gov/) | Mission images and descriptions |
-
-## Performance
-
-- LOD system — texture and geometry detail scale with zoom level
-- TextureManager — LRU cache (max 40), automatic GPU disposal
-- GPU tier detection — auto-adjusts quality for low-end hardware
-- Octree spatial index for raycasting across 119K stars
-- Single draw calls — `THREE.Points` for stars, `THREE.LineSegments` for constellations
 
 ## Author
 
