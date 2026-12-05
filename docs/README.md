@@ -1,16 +1,14 @@
 # Documentation
 
-Start with **[ARCHITECTURE.md](ARCHITECTURE.md)**: it is the up-to-date overview of how the app works.
+| Document | Read it when you want to know |
+|----------|-------------------------------|
+| [ROADMAP.md](ROADMAP.md) | What state the project is in, what is broken and what comes next |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | How the app is built, and the rules the code relies on |
+| [COORDINATE_SYSTEM.md](COORDINATE_SYSTEM.md) | How units, scale, the floating origin and the camera work |
+| [DECISIONS.md](DECISIONS.md) | Why the main pieces are built the way they are |
+| [../CONTRIBUTING.md](../CONTRIBUTING.md) | How to set up, run, check, rebuild the data and build for production |
+| [../THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md) | Whose code, textures, data and music the project uses |
 
-| Document | What is inside |
-|----------|----------------|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Startup, scenes and navigation, rendering, state, data and performance |
-| [DATA_FLOW.md](DATA_FLOW.md) | How data moves from the catalogues to the scene and the UI, in more detail |
-| [COORDINATE_SYSTEM.md](COORDINATE_SYSTEM.md) | Coordinate systems, units and scale |
-| [DEVELOPER_MAP.md](DEVELOPER_MAP.md) | Where things live in the code |
-| [CODE_CONNECTIONS.md](CODE_CONNECTIONS.md) | How the modules depend on each other |
-| [stack/STACK_REFERENCE.md](stack/STACK_REFERENCE.md) | The libraries used and how |
-| [stack/USE_CASES.md](stack/USE_CASES.md) | Why each library was chosen |
-| [codex-data/](codex-data/) | Source data read by the build scripts |
+Other folders here: `media/` holds the screenshots and the demo GIF used in the README, and `codex-data/` holds source datasets that `scripts/merge-codex-data.mjs` merges into the Codex texts (`bg-quality-report`, `dso-discoveries`, `nasa-apod-archive`, `stellarium-bg-translations` and `surface-features` are not used by any script at the moment).
 
-The detailed notes were written during development and are partly in Bulgarian, like the app itself.
+The documents describe purpose, rules and reasons and point to the files that hold the details. They avoid line numbers, counts of code, detailed file trees and call graphs, which go stale with every change; exact figures live in the dated roadmap or next to the constant they come from. If you change behaviour that a document describes, update it in the same commit.
